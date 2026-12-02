@@ -19,7 +19,8 @@ node_modules/
 # 本地备份与临时产物（可随时重新生成，不进版本库）
 *.bak
 *.bak.xlsx
-output/台账_初审前备份.xlsx
+output/台账_*备份*.xlsx
+output/*.bak.xlsx
 output/规则台账_62行判定口径补全.bak.xlsx
 
 # Office 打开文件时产生的锁文件（Excel / WPS / 腾讯文档）
