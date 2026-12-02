@@ -14,12 +14,16 @@
 | `fix/<名字>-<内容>` | 修错 | 例：`fix/a-R020口径` |
 
 ```bash
-git pull                      # 动手前第一件事
-git checkout -b fix/a-R020口径
+git switch main
+git pull --ff-only origin main
+git switch -c fix/a-R020口径
 # ...改文件...
-git add -A && git commit -m "fix: R020 口径改为... "
+git add <明确列出的文件>
+git commit -m "fix: R020 口径改为..."
 git push -u origin fix/a-R020口径
 ```
+
+在 GitHub 上用该分支创建 Pull Request，至少由另一位成员检查后合并到 `main`。合并后所有人更新本地 `main`，再从最新 `main` 创建下一条短期分支。不要多人共用一个个人分支，也不要直接向 `main` 推送。若仓库管理员可配置分支规则，为 `main` 开启“必须通过 Pull Request 合并”。
 
 改完就推，**分支活不过两天**。攒三天的分支合并时必然打架。
 
@@ -112,9 +116,10 @@ git diff --cached --name-only | grep -E "DS_Store|\.bak|key|token"
 ## 七、每天收工前
 
 ```bash
-git pull            # 拿别人的改动
-git add -A && git commit -m "chore: 今日进展"
-git push            # 让别人能拿到你的
+git switch main
+git pull --ff-only origin main
 ```
+
+未完成的工作也应及时提交并推送到自己的分支，便于备份和接力；不要用 `git add -A` 把临时文件、编辑器锁文件或密钥一起提交。合并后再更新 `main`。
 
 **本地 commit 不等于备份到远端。** 没 push 之前，别人看不到，你的机器出问题就全丢了。
