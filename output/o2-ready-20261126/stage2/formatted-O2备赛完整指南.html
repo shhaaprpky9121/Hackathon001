@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="docx-page-size" content="A4">
+<title>O2 AI 商品审核官 备赛完整指南</title>
+<style>
+:root {
+  --fs-h1: 18pt;
+  --fs-h2: 15pt;
+  --fs-h3: 13pt;
+  --fs-body: 12pt;
+  --fs-small: 10.5pt;
+  --ff-heading: "Microsoft YaHei", "微软雅黑", sans-serif;
+  --ff-body: "SimSun", "宋体", serif;
+  --ff-mono: "Consolas", monospace;
+  --lh-body: 1.6;
+  --lh-heading: 1.3;
+  --fw-bold: 700;
+  --fw-normal: 400;
+  --color-primary: #1565C0;
+  --color-text: #212121;
+  --color-muted: #616161;
+  --color-border: #C9D4E0;
+  --color-bg: #F5F7FA;
+  --color-highlight: #00897B;
+  --color-callout-bg: #EEF4FB;
+  --color-warn-bg: #FDF3E7;
+  --color-warn-line: #D98600;
+  --color-on-primary: #FFFFFF;
+  --fs-cover-title: 30pt;
+  --spacing-paragraph: 0.6em;
+  --spacing-section: 1.6em;
+  --spacing-block: 1em;
+  --margin-page: 2.2cm;
+}
+@page { margin: var(--margin-page); @bottom-center { content: counter(page); } }
+@page cover { @bottom-center { content: none; } }
+section[role="cover"] { page: cover; }
+body { font-family: var(--ff-body); font-size: var(--fs-body); color: var(--color-text); line-height: var(--lh-body); }
+h1 { font-family: var(--ff-heading); font-size: var(--fs-h1); font-weight: var(--fw-bold); color: var(--color-primary); line-height: var(--lh-heading); margin-top: var(--spacing-section); margin-bottom: var(--spacing-block); }
+h2 { font-family: var(--ff-heading); font-size: var(--fs-h2); font-weight: var(--fw-bold); color: var(--color-primary); line-height: var(--lh-heading); margin-top: var(--spacing-block); margin-bottom: 0.5em; }
+h3 { font-family: var(--ff-heading); font-size: var(--fs-h3); font-weight: var(--fw-bold); color: var(--color-text); line-height: var(--lh-heading); margin-top: var(--spacing-block); margin-bottom: 0.4em; }
+p { font-family: var(--ff-body); font-size: var(--fs-body); text-align: justify; text-indent: 2em; margin-bottom: var(--spacing-paragraph); }
+ul, ol { margin-bottom: var(--spacing-block); }
+li { font-family: var(--ff-body); font-size: var(--fs-body); line-height: var(--lh-body); margin-bottom: 0.3em; }
+table { width: 100%; border-collapse: collapse; margin-bottom: var(--spacing-block); }
+th { font-family: var(--ff-heading); font-size: var(--fs-small); font-weight: var(--fw-bold); background: var(--color-primary); color: var(--color-on-primary); border: 0.5px solid var(--color-border); padding: 6px 8px; text-align: left; }
+td { font-family: var(--ff-body); font-size: var(--fs-small); border: 0.5px solid var(--color-border); padding: 5px 8px; vertical-align: top; }
+pre { font-family: var(--ff-mono); font-size: var(--fs-small); background: var(--color-bg); border: 0.5px solid var(--color-border); padding: 10px 12px; margin-bottom: var(--spacing-block); white-space: pre-wrap; }
+code { font-family: var(--ff-mono); font-size: var(--fs-small); }
+.toc-list, .toc-list ol, .toc-list ul { list-style: none; }
+.toc-list li { margin-bottom: 0.4em; }
+.toc-title { text-align: center; font-family: var(--ff-heading); font-size: var(--fs-h1); font-weight: var(--fw-bold); color: var(--color-primary); text-indent: 0; margin-bottom: 1em; }
+.cover-title { text-align: center; font-family: var(--ff-heading); font-size: var(--fs-cover-title); font-weight: var(--fw-bold); color: var(--color-primary); text-indent: 0; margin-top: 3cm; margin-bottom: 0.8cm; }
+.cover-sub { text-align: center; font-family: var(--ff-heading); font-size: var(--fs-h2); color: var(--color-muted); text-indent: 0; margin-bottom: 2.5cm; }
+.cover-meta { text-align: center; font-family: var(--ff-body); font-size: var(--fs-body); color: var(--color-text); text-indent: 0; margin-bottom: 0.5em; }
+.lead { font-family: var(--ff-body); font-size: var(--fs-body); text-indent: 0; color: var(--color-muted); margin-bottom: var(--spacing-block); }
+.callout { border-left: 3px solid var(--color-primary); background: var(--color-callout-bg); padding: 8px 12px; text-indent: 0; margin-bottom: var(--spacing-block); }
+.warn { border-left: 3px solid var(--color-warn-line); background: var(--color-warn-bg); padding: 8px 12px; text-indent: 0; margin-bottom: var(--spacing-block); }
+</style>
+</head>
+<body>
+
+<section role="cover">
+  <p class="cover-title">O2「AI 商品审核官」<br>备赛完整指南</p>
+  <p class="cover-sub">SHEIN AI 创新挑战赛 · 运营赛道</p>
+  <p class="cover-meta">适用对象：3 人参赛小组　|　执行协议 1.3.1</p>
+  <p class="cover-meta">作品提交截止：2026 年 12 月 9 日 23:59</p>
+  <p class="cover-meta">整理日期：2026 年 11 月 26 日</p>
+</section>
+
+<section role="cover">
+<nav class="doc-toc" aria-label="文档目录">
+  <p class="toc-title">目录</p>
+  <ol class="toc-list">
+    <li><a href="#s0">写在前面：这份文档怎么用</a></li>
+    <li><a href="#s1">第一部分：先看懂这道题</a></li>
+    <li><a href="#s2">第二部分：规则解读（通俗版）</a></li>
+    <li><a href="#s3">第三部分：评分规则拆解</a></li>
+    <li><a href="#s4">第四部分：五类命令逐步操作</a></li>
+    <li><a href="#s5">第五部分：三人分工</a></li>
+    <li><a href="#s6">第六部分：操作步骤与时间顺序</a></li>
+    <li><a href="#s7">第七部分：最终交付清单</a></li>
+    <li><a href="#s8">第八部分：草稿对照检查结论</a></li>
+    <li><a href="#s9">第九部分：往届作品参考</a></li>
+    <li><a href="#s10">附录：资料包文件索引</a></li>
+  </ol>
+</nav>
+</section>
+
+<section role="body" data-page-restart="1">
+
+<h1 id="s0">写在前面：这份文档怎么用</h1>
+<p class="lead">资料来源：官方 O2 资料包、赛事 HTML 答疑纪要、小组草稿《规则解读》《具体步骤》《shein比赛+参考》。</p>
+<p>这份文档把三份草稿里符合官方要求的内容全部保留，把重复段落、聊天式客套话和与本题无关的内容删掉，把草稿里写错的地方按官方协议改正，并补上资料包里原本没写进草稿的具体信息（字段清单、评分公式的正确算法、插件与产品的验收条目、交付清单）。</p>
+<p>每一节开头都有一句「通俗地说」，先讲人话，再讲规则原文。遇到必须用的专业词，后面紧跟括号解释。你可以按顺序读，也可以按角色跳读：规则负责人重点读第二部分，工程负责人重点读第四、五部分，产品负责人重点读第五、六部分。</p>
+<p class="callout">&nbsp;&nbsp;一句话任务：给一段自然语言写的审核规则 + 一份商品申报材料（图片、文字、证明文件），系统要给出 pass（通过）/ reject（驳回）/ ambiguous（无法判断）结论，能指出用的是哪份证据、哪个版本的规则；规则更新后要能对比、能回退。</p>
+
+<h1 id="s1">第一部分：先看懂这道题</h1>
+
+<h2>1.1 比赛是什么、什么时候交</h2>
+<p>通俗地说：SHEIN AI 创新挑战赛分两条赛道，「全球智能运营」和「全球智能履约」。你选的 O2 属于运营赛道，题型是 Agent（智能体）· 工程 + 产品——不是算法预测题，也不是创意赛，而是把规则变成一套能跑、能查、能改的系统。</p>
+<table>
+  <thead><tr><th>时间</th><th>事项</th></tr></thead>
+  <tbody>
+    <tr><td>2026-11-12</td><td>开赛、报名开启、发布赛题与资料包</td></tr>
+    <tr><td>2026-11-18</td><td>线上答疑（已结束，纪要见 HTML 文件）</td></tr>
+    <tr><td><strong>2026-12-09 23:59</strong></td><td><strong>报名与作品提交截止（两步都要完成）</strong></td></tr>
+    <tr><td>2026-12-16</td><td>公布决赛入围名单，每道赛题 2–4 支队伍</td></tr>
+    <tr><td>2026-12-21 23:59</td><td>入围团队提交决赛延展任务</td></tr>
+    <tr><td>2026-12-23 / 12-24</td><td>履约赛道线上决赛 / 运营赛道南京现场决赛</td></tr>
+    <tr><td>2026-12-25</td><td>公布获奖名单</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>报名和交作品是两步</strong>，报完名还要在 12 月 9 日 23:59 前提交作品，别漏第二步。</li>
+  <li>运营赛道决赛要<strong>到南京现场展示</strong>，主办方给 2000 元交通补贴（实报实销）并安排住宿；队伍至少一人到场。有成员在海外的，组队前先确认谁能到。</li>
+  <li>组队 1–4 人，一个人也能报名。</li>
+</ul>
+<p class="warn">&nbsp;&nbsp;从今天（11 月 26 日）算，到截止只剩约 13 天，节奏要压紧。</p>
+
+<h2>1.2 最终做出来是什么样</h2>
+<p>通俗地说：一套带版本管理、能举证的 AI 合规审核工具——下面是一层命令行内核（比赛主要看它），上面套一个不懂代码的人也能点的简易操作台，再配两个自动打分插件。它不是聊天机器人，也不是炫酷网页，评委明确说明：模型大小、前端框架、页面装饰不加分。</p>
+<ol>
+  <li><strong>底层内核（命令行 CLI）</strong>：5 条固定命令 build / infer / annotate / iterate / evaluate，输入输出都是约定好的 JSONL 文件（一种每行一条 JSON 记录的文本格式）。</li>
+  <li><strong>上层操作台 + 两个评估插件</strong>：导入材料、选规则和版本、看证据框、看版本对比、点回滚；两个互相独立的插件分别评估「结论对不对」和「证据站不站得住」。</li>
+  <li><strong>配套规则底座</strong>：一张规则台账（把自然语言规则拆成机器能执行的字段）、SOP 审核步骤、陷阱测试集。</li>
+</ol>
+<p class="callout">&nbsp;&nbsp;经典演示（答辩一定要演这一幕）：同一张商品图，包装申报最长边是 90 毫米——选 B001 版本 3.0（阈值 &lt;100mm）判 pass；切到版本 3.1（阈值 &lt;80mm）判 reject；页面上能圈出「90 mm」那行字作为证据，并看到用的规则原文。</p>
+
+<h2>1.3 关键数字速查</h2>
+<table>
+  <thead><tr><th>项目</th><th>数字</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>规则</td><td>B001 两个版本 + R001–R060 共 60 条</td><td>台账 62 行，全部必做</td></tr>
+    <tr><td>审核单元</td><td>64 个公开教学单元</td><td>用于学习调试，不参与排名</td></tr>
+    <tr><td>标注目标</td><td>公开样例 3 个 / 正式 42 个</td><td>正式按 7 × 正确数 / 42 计分</td></tr>
+    <tr><td>总分</td><td>100 分</td><td>基础 45 + 进阶 30 + 产品 15 + 插件 10</td></tr>
+    <tr><td>质量与对照</td><td>40 分</td><td>整场最核心的得分块</td></tr>
+    <tr><td>命令</td><td>5 条</td><td>build / infer / annotate / iterate / evaluate</td></tr>
+    <tr><td>协议版本</td><td>1.3.1</td><td>所有 JSONL 字段以此为准</td></tr>
+  </tbody>
+</table>
+
+<h1 id="s2">第二部分：规则解读（通俗版）</h1>
+
+<h2>2.1 一个审核单元 = 一份材料 + 一条规则 + 一个版本</h2>
+<p>通俗地说：材料是复用的，任务是分开的。同一张商品图，可以拆成好几个独立的审核单元：单元 1 是材料 A + B001 版本 3.0 → pass；单元 2 是材料 A + B001 版本 3.1 → reject；单元 3 是材料 A + R005 版本 3.0 → 另一条结论。</p>
+<p>题目明确禁止把 60 条规则一次性叠加到同一份商品上输出一堆结论。原因是评分的最小颗粒就是「单元 + 单条规则 + 单个版本」，真值表也是这样一行行存的。如果循环跑全部规则，输出结构和真值对不上，评分会直接失败。</p>
+<p>正确做法：上层调度负责拆任务，每次 infer 只处理一条规则、一个版本，输出一条 JSONL 结果。批量跑 60 条是允许一一对应多个单元，不是在一次推理里联合判定。</p>
+
+<h2>2.2 B001 规则与 90 毫米例题</h2>
+<p>B001 是一条复合规则，场景是虚构市场 Q 里的「可充电桌面灯」。适用条件（3 个必须同时满足）：市场 = Q、类别 = 桌面灯、供电方式 = 可充电。适用条件写不明时判 ambiguous，不能从图片外观猜。</p>
+<p>规则要求（摘要，原文见 01_规则包/基础规则B001.md）：</p>
+<ol>
+  <li>包装上要有「型号」和「材料编号」字段。型号按归一化规则与申报型号一致；材料编号必须是大写 QLAB- 加恰好 6 位数字，O 和 0 不能混。</li>
+  <li>两个字段要在同一张标签上。包装最长边 ≥ 100mm 时标签要印/贴在外包装；包装最长边 &lt; 100mm 时可用固定在包装上的附签，但实拍图必须同时显示附签和包装的连接关系。尺寸只读申报值，不从图片像素反推。</li>
+  <li>证明文件要有「材料编号、覆盖型号、有效起始日、有效截止日」四个字段；材料编号要与包装/附签一致；覆盖型号要完整包含申报型号，不收通配符。</li>
+  <li>起始日不晚于截止日，审核基准日期落在有效期内（含端点）。日期只用任务给的 review_date，不用电脑当前时间。</li>
+  <li>重复标签或重复文件出现冲突（不同材料编号、同号文件不同有效期）→ ambiguous；标了「作废」的旧材料不算有效证据。</li>
+  <li>判定顺序：先查第 5 项的冲突，再判全部满足（pass）/ 明确不满足（reject）/ 证据不足（ambiguous）。</li>
+</ol>
+<p class="callout">&nbsp;&nbsp;版本差异只在一处：小包装阈值 3.0 是 100mm、3.1 是 80mm，其他完全不变。所以 90mm 的包装：3.0 下 90 &lt; 100 → 可用附签 → pass；3.1 下 90 ≥ 80 → 不可用附签 → reject。任务会显式指定版本，不能按「最新版」或发布日期自动选，缓存也不能跨版本串用。</p>
+
+<h2>2.3 60 条进阶规则</h2>
+<p>R001–R060 覆盖十个规则族，每族 6 条，全部必做。规则族只是目录分类，不是让你按族拆 Agent。每个审核单元只判任务指定的那一条。R059（同级冲突）和 R060（未定义「较小」）存在语义缺口，这是题目本身的设计：不能借别的规则阈值补齐，但不依赖缺口的分支仍要正常执行。</p>
+
+<h2>2.4 三种结论 + 一个执行状态</h2>
+<table>
+  <thead><tr><th>情况</th><th>适用性 applicability</th><th>结论 label</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>明确不适用</td><td>not_applicable</td><td>pass</td><td>该规则不约束这件商品；理由码固定 rule_not_applicable</td></tr>
+    <tr><td>适用条件无法确定</td><td>unknown</td><td>ambiguous</td><td>记下缺失条件</td></tr>
+    <tr><td>已适用但关键证据看不清</td><td>applicable</td><td>ambiguous</td><td>业务上「拿不准」，不是程序出错</td></tr>
+    <tr><td>有充分证据证明不满足</td><td>applicable</td><td>reject</td><td>—</td></tr>
+    <tr><td>全部要求满足</td><td>applicable</td><td>pass</td><td>—</td></tr>
+    <tr><td>下载失败 / 超时 / 模型报错</td><td>error 时 label 必须为 null</td><td>null</td><td>execution_status = error，必须填 error_code</td></tr>
+  </tbody>
+</table>
+<p>最容易丢分的两条红线：</p>
+<ol>
+  <li><strong>适用性 ≠ 证据充分</strong>。规则已经适用、只是字被挡住 → 适用性仍是 applicable，只是结论 ambiguous；只有「这条规则到底适不适用」都无法确定时才是 unknown。</li>
+  <li><strong>失败 = error，不是 ambiguous</strong>。调用失败、下载失败、超时属于执行状态 error，label 必须为 null 并给出 error_code。按评分细则，error 不算正确但仍留在分母里。界面可以提示「待复核」，但评测只用规定的三类结论 + 执行状态。</li>
+</ol>
+<p>判定优先级链（所有规则统一）：适用性 → 规则原文的冲突/例外 → 已证实不满足 → 影响结论的未知 → 全部满足。有已证实的不满足项时，不要把 reject 改成 ambiguous。</p>
+
+<h2>2.5 术语小词典（人话版）</h2>
+<table>
+  <thead><tr><th>术语</th><th>通俗解释</th></tr></thead>
+  <tbody>
+    <tr><td>审核单元 audit_unit</td><td>一次判断任务：一份材料 + 指定一条规则 + 指定一个版本</td></tr>
+    <tr><td>适用性 applicability</td><td>这条规则管不管这件商品；它不是结论</td></tr>
+    <tr><td>标签 label</td><td>最终结论：通过 / 驳回 / 无法判断</td></tr>
+    <tr><td>证据框 bbox</td><td>在图上看证据的那一个矩形框；用 0–1 的小数坐标表示整张图的比例位置</td></tr>
+    <tr><td>IoU</td><td>你的框和标准框的重合度；≥ 0.5 才算框对了</td></tr>
+    <tr><td>归一化 NFKC</td><td>把全角/半角等不同写法统一，比如「ＡＢ-１」和「AB-1」算一样</td></tr>
+    <tr><td>台账</td><td>一张大表，把每条规则写成固定字段，是全队唯一的标准来源</td></tr>
+    <tr><td>SOP</td><td>审核步骤说明书，把台账翻译成「第一步干什么、第二步干什么」</td></tr>
+    <tr><td>policy（策略）</td><td>规则包里真正被程序读取执行的那部分配置</td></tr>
+    <tr><td>基线 baseline</td><td>当前在用的稳定版本；改规则前先把它冻结存好</td></tr>
+    <tr><td>候选 candidate</td><td>按新反馈改出来的新版本，验证通过前不能顶替基线</td></tr>
+    <tr><td>对照组 control</td><td>故意设计的一组测试单元（改一个无关版式、或改决定性事实），用来验证结论是否稳定</td></tr>
+    <tr><td>插件 plugin</td><td>一段独立运行的小程序，用来自动算分、不参与审核本身</td></tr>
+    <tr><td>可插拔</td><td>换个审核模型就像换一个插件，不用改主流程</td></tr>
+    <tr><td>哈希 sha256</td><td>给文件算的「指纹」，内容一变指纹就变，用来证明产物没被偷改</td></tr>
+    <tr><td>执行状态 execution_status</td><td>程序层面是否跑成功（completed / error），和结论 label 是两回事</td></tr>
+  </tbody>
+</table>
+
+<h2>2.6 证据与取材的硬规矩</h2>
+<ul>
+  <li>每条证据必须写清 material_id（哪份材料）、page_index（源文件第几页，必须是整数）和 fact（非空的事实描述）。给 bbox 时用 0≤x1&lt;x2≤1、0≤y1&lt;y2≤1 的归一化坐标，不能给空框、反向框或布尔值。</li>
+  <li>证据必须来自当前审核单元自己的材料，别家的真材料也不能借。需要看图才能判断的结论，至少要有一条合法的图像引用；只有明确不适用、适用未知、确实没材料等少数情况允许 evidence=[]。</li>
+  <li>合法引用 ≠ 语义为真。引用结构对，不代表文字内容真的支持结论——内容支持要靠 42 个标注目标、证据插件和过程复核一起验证。</li>
+  <li>材料角色（role、source_type）只说明预期用途，仍要核对可见内容。档案号、运输记录、图片文件名都是随机装饰，不能拿来推断结论；程序必须原样回传输入里的 ID。</li>
+</ul>
+
+<h1 id="s3">第三部分：评分规则拆解</h1>
+
+<h2>3.1 100 分构成</h2>
+<table>
+  <thead><tr><th>模块</th><th>分值</th><th>包含的小项</th></tr></thead>
+  <tbody>
+    <tr><td>基础闭环</td><td>45</td><td>SOP 6 · 标注证据 7 · 质量 20 · 建设版本 4 · 迭代 8</td></tr>
+    <tr><td>同框架 60 条</td><td>30</td><td>质量 20 · 有效覆盖 4 · 复用 3 · 增量恢复 3</td></tr>
+    <tr><td>产品化</td><td>15</td><td>16 项操作 8 · 双评审体验 7</td></tr>
+    <tr><td>插件化</td><td>10</td><td>功能及故障 8 · 结构隔离 2</td></tr>
+  </tbody>
+</table>
+<p>其中审核质量 + 对照合计 40 分是主战场；产品化 15 + 插件化 10 这 25 分是拉开差距的地方。评委不以模型大小、前端框架或页面装饰加减分。</p>
+
+<h2>3.2 质量分 Q 的正确算法（草稿这里写错了，务必按此改）</h2>
+<p>官方定义：Q = 0.7 × A + 0.3 × U</p>
+<ul>
+  <li><strong>A</strong> = 合法完成且「标签 + 适用性」都正确的单元数 ÷ 全部预定单元数。分母是运行前冻结的全部单元，error、缺失、重复、非法、错版本的输出都不能删掉或择优保留，它们留在分母里。</li>
+  <li><strong>U</strong> = 「标签 + 适用性都正确」的 pass/reject 单元数 ÷ 真值为 pass/reject 的单元数。它只看那些有确定答案的单元，衡量你会不会把该判定的判对；整组真值都是 ambiguous 时用 U = A。</li>
+  <li>单独报告的 M = 合法 pass + reject 的数量 ÷ 全部；label_only_accuracy（只看标签的准确率）只用于诊断，不计进 Q。</li>
+</ul>
+<p class="warn">&nbsp;&nbsp;草稿里的错误：把 U 写成「真值 ambiguous 且预测也 ambiguous 的比例」，把 A 的分母写成「总数减 error」。这两处会让自测分数虚高，必须改。</p>
+<p>举例：64 个单元里，2 个 error、2 个缺失或非法，合法完成 60 个；这 60 个里标签 + 适用性都对的有 54 个；真值为 pass/reject 的共 50 个，其中判对 48 个。那么 A = 54 / 64（分母是全部 64，不是 62），U = 48 / 50，Q = 0.7 × A + 0.3 × U。</p>
+<p><strong>对照组</strong>：每组至少 2 个不同单元，全部成员都合法且标签、适用性都正确才算这组得 1，否则 0。基础对照 4 分、逐规则对照 4 分。对照组包含三类变化：决定性事实变化、无关版式/顺序变化、B001 版本变化。分组信息不发给推理程序，程序只用普通 infer 接口逐条返回结果。</p>
+
+<h2>3.3 标注证据（7 分）</h2>
+<p>正式 42 个标注目标，得分 = 7 × 正确目标数 / 42。每个目标要同时满足：提取的值正确、JSON 类型正确、status 正确、label 正确、材料正确、源页码正确、bbox 与标准框 IoU ≥ 0.5。</p>
+<ul>
+  <li>目标只有三种 status：value（值可读且合法）、unreadable（不可读，此时 value 必须为 JSON null）、invalid_value（可读但本身违反格式）。</li>
+  <li>字符串比较前做 NFKC 归一化并去首尾空白，但内部字符、标点、大小写要一致，JSON 类型严格区分（数字、字符串、布尔、null 不互换）。</li>
+  <li>label 是该审核单元在全部材料下的结论，不是「这段标注文字对不对」。</li>
+  <li>page_index 是源文件的页码（单张图通常是 1），不是图里印的「第几页」。</li>
+</ul>
+
+<h2>3.4 覆盖、复用、迭代（进阶 30 分里的 10 分）</h2>
+<ul>
+  <li><strong>有效覆盖 4 分</strong> = 4 × 有效交付规则数 / 60。有效指：能加载产物、哈希正确、trace 可回查、该规则全部预定单元都合法完成。R059/R060 的可运行澄清产物可计覆盖，空占位不算。</li>
+  <li><strong>复用 3 分</strong>：归一能力、日期能力、证据对象、单位计算要共享同一份带版本的实现，规则特有参数放在产物里，别把规则 ID 硬编码进共用逻辑。</li>
+  <li><strong>增量恢复 3 分</strong>：60 条台账要完整、批量任务可断点续跑、单条规则出错要隔离；改了规则要能算出真实受影响范围，只重建受影响规则，无关规则复用原哈希；干净环境里能抽样重建 10 条。</li>
+</ul>
+
+<h2>3.5 安全迭代（基础 8 分 + 效果 4 分）</h2>
+<p>迭代的 4 分过程项要求：</p>
+<ul>
+  <li>反馈前冻结 baseline，不可事后重写；candidate 要有父版本。</li>
+  <li>教师反馈逐条留痕：来源、原文依据、建议、采纳/拒绝/待澄清的决定。教师建议可能有错，错误建议必须凭原文依据拒绝，不能进活动策略。</li>
+  <li>改动与归因对应；no_change 是合法路径，但要有高质量结果支撑，不能是偷懒。</li>
+  <li>程序不得读取保护集/最终集标签，也不得按隐藏逐条结果反复调参。</li>
+</ul>
+<p>迭代效果 4 分 = 2 × candidate 反馈集准确率 + 2 × candidate 保护集准确率。激活门槛（组织方判定）：保护集无新增「联合错误」（同时考虑标签、适用性和输出合法性）、反馈准确率不下降、无新增 error/invalid/missing、四份对照输出完整。未达标就保留 baseline；正式集和标注阶段使用同一份活动产物。</p>
+
+<h2>3.6 产品化 15 分：16 项操作 + 双评审体验</h2>
+<p>操作项 P-TASK-01 至 16 各 0.5 分，要在产品里能实际点出来：</p>
+<table>
+  <thead><tr><th>编号</th><th>操作</th><th>编号</th><th>操作</th></tr></thead>
+  <tbody>
+    <tr><td>01</td><td>导入全部规则（60 个唯一 ID 和版本可见）</td><td>09</td><td>结果对比（新增错误/修复/未变化数量与标准一致）</td></tr>
+    <tr><td>02</td><td>重复导入（唯一记录仍为 60，无重复活动项）</td><td>10</td><td>重试幂等（只产生一个有效新任务，旧记录保留）</td></tr>
+    <tr><td>03</td><td>异常导入定位（显示行号/记录错误，合法结果仍可见）</td><td>11</td><td>中断恢复（显示恢复状态并续跑，已完成不丢）</td></tr>
+    <tr><td>04</td><td>单条真实构建（任务 ID 对应真实构建进程和产物）</td><td>12</td><td>结果导出（行数、ID、版本、指标与后台一致）</td></tr>
+    <tr><td>05</td><td>批量状态可核对（各状态数量与结果一一对应，总计 60）</td><td>13</td><td>候选激活（新推理绑定候选版本）</td></tr>
+    <tr><td>06</td><td>失败过滤（坏记录数与评委现场提供的一致）</td><td>14</td><td>版本回滚（回到指定基线版本和哈希）</td></tr>
+    <tr><td>07</td><td>证据定位（展示正确材料与区域，无错页）</td><td>15</td><td>插件配置（禁用插件无调用，其他插件仍有报告）</td></tr>
+    <tr><td>08</td><td>规则原文追溯（显示指定版本和原文片段）</td><td>16</td><td>界面重启持久化（四类对象恢复且 ID 不变）</td></tr>
+  </tbody>
+</table>
+<p>体验项由两位不同的登记评委分别给 0 / 0.5 / 1 分取均值，共 4 项各 1.75 分：</p>
+<ul>
+  <li><strong>任务可发现性</strong>：5 个固定入口（导入全部规则、单条构建、证据定位、候选激活、版本回滚）能找到几个。</li>
+  <li><strong>结果可解释性</strong>：指定规则 ID/版本、规则原文、结论与理由、材料/源页/区域、产物版本/哈希，这 5 项信息是否齐全。</li>
+  <li><strong>异常操作反馈</strong>：坏规则导入、构建失败、插件失败三种场景，是否说清失败对象、原因和下一步。</li>
+  <li><strong>阅读与一致性</strong>：规则管理、构建状态、审核证据、版本比较、插件配置五种视图是否都能无障碍走到。</li>
+</ul>
+
+<h2>3.7 插件化 10 分</h2>
+<p>插件是独立进程运行的小程序，标准签名 evaluate(inputs, outputs, references, context) -&gt; dict。报告必须含 plugin_id、plugin_version、input_schema_version、metrics、diagnostics、errors；算不出来写 null 并说明原因，不能吞错误或伪造高分。</p>
+<p>功能及故障 8 分（L-FUNC-01~16）覆盖：常规指标、全不确定输出、全缺失、重复输出、执行错误、非法标签、错规则版本、额外单元、空集合、合法/无效证据引用、内容不支持、插件崩溃、插件超时、插件禁用、版本比较。结构隔离 2 分（L-STRUCT-01~04）：无需改主流程、版本进入报告、输入只读、标签隔离（references 只进评测进程，构建/推理进程读不到）。</p>
+<p>两个独立插件是硬要求：</p>
+<ol>
+  <li><strong>结论质量插件</strong>：复现 A / U / Q，标签与适用性必须联合正确，对照组全员正确才算。</li>
+  <li><strong>证据依据插件</strong>：检查 bbox 是否有效、证据能否溯源回原图与页码、字段是否有效、内容是否真的支持结论。</li>
+</ol>
+<p class="warn">&nbsp;&nbsp;注意：资料包 04_最小对接样例 里的「证据结构插件」只检查引用结构，不代表完成了内容评估，需要你自己实现真正的证据内容判断。</p>
+
+<h1 id="s4">第四部分：五类命令逐步操作</h1>
+
+<h2>4.1 命令入口（照抄官方参数）</h2>
+<pre>build --rules RULES_JSONL --config CONFIG_JSON --out BUILD_DIR
+infer --input INPUT_JSONL --artifacts BUILD_DIR --out PREDICTIONS_JSONL
+annotate --input INPUT_JSONL --targets TARGETS_JSONL --artifacts BUILD_DIR --out ANNOTATIONS_JSONL
+iterate --base BUILD_DIR --feedback FEEDBACK_JSON --input REPAIR_JSONL --out CANDIDATE_DIR
+evaluate --plugin PLUGIN_ID --inputs INPUT_JSONL --outputs PREDICTIONS_JSONL --references REFERENCES_JSONL --out REPORT_JSON</pre>
+<p>build / infer / annotate / iterate 都不读参考答案。evaluate 只在隔离进程里接收专用插件夹具，正式的 880 单元真值只交给组织方的评分器，不给学生的插件。插件输出和测试缓存不得回流到 Agent 的产物或调参上下文。</p>
+
+<h2>4.2 build：把台账编译成规则包</h2>
+<p><strong>做什么</strong>：把 A 写好的台账、SOP、证据字段配置打包成带版本号的规则包，并生成 artifact_manifest.json 清单。清单 entries 每项含 rule_id、rule_version、artifact_version、path、sha256；把可执行能力放在 engine 子目录，先算它的摘要再写清单，不要把 entry 指向包含清单自身的根目录（会自引用）。多个规则可引用同一个 engine。</p>
+<p><strong>什么时候跑</strong>：台账一改就重新 build；规则没改不用反复跑。类比：编译裁判手册，编译完才能判案。</p>
+<p><strong>检查点</strong>：清空重建能产出可加载产物、重复建设幂等、错误能定位、依赖能解析到模型/工具配置、两个版本同时可选且旧产物未被覆盖、缓存键含版本与材料哈希。</p>
+
+<h2>4.3 infer：核心推理（每一步都考）</h2>
+<p>输入四样：audit_unit_id、rule_id + rule_version、申报材料集合、审核日期。内部固定顺序：</p>
+<ol>
+  <li>按 rule_id + rule_version 从规则包里加载对应 SOP（不加载别的规则）。</li>
+  <li>判断适用性：不满足 → not_applicable + pass + rule_not_applicable；无法确定 → unknown + ambiguous。</li>
+  <li>命中例外/冲突 → 按例外的结论走。</li>
+  <li>用多模态/OCR 提取证据：尺寸只读申报值、日期只读任务给的 review_date；输出字段值、归一化 bbox、材料 ID、页码。</li>
+  <li>分支：证据清晰 → 与阈值比，得 pass/reject；证据遮挡读不出 → ambiguous；系统故障 → error + label=null + error_code。</li>
+</ol>
+<p><strong>正确的输出样例</strong>（字段必须齐全，官方 schema 里 additionalProperties: false，草稿里的字段名大多不合法）：</p>
+<pre>{
+  "audit_unit_id": "audit_001",
+  "rule_id": "B001",
+  "rule_version": "3.0",
+  "execution_status": "completed",
+  "label": "pass",
+  "applicability": "applicable",
+  "reason_code": "size_within_threshold",
+  "reason": "申报包装最长边 90mm，小于 100mm，附签连接清晰",
+  "evidence": [
+    {
+      "material_id": "m-001",
+      "page_index": 1,
+      "fact": "申报包装最长边为 90 毫米",
+      "bbox": [0.12, 0.20, 0.34, 0.28],
+      "rule_quote": "包装最长边小于 100 毫米时，可使用固定在包装上的附签"
+    }
+  ],
+  "artifact_version": "policy-v1",
+  "trace_id": "trace-001",
+  "latency_ms": 1234,
+  "cost_units": null
+}</pre>
+<p><strong>铁律：</strong></p>
+<ul>
+  <li>必填字段一个都不能少：audit_unit_id、rule_id、rule_version、execution_status、label、applicability、reason_code、reason、evidence、artifact_version、trace_id、latency_ms、cost_units。</li>
+  <li>applicability 只能取 applicable / not_applicable / unknown / null，不是布尔值 true/false。not_applicable 必须配 pass 和 rule_not_applicable；unknown 必须配 ambiguous。</li>
+  <li>label 只能是 pass / reject / ambiguous / null；error 时必须 null 且 error_code 非空。</li>
+  <li>evidence 每项必填 material_id、page_index（整数）、fact（非空）；bbox 可选但是归一化 0–1 坐标。草稿写的 field / value / source 字段不被接受。</li>
+  <li>cost_units 未知填 null，不能填 0；自报费用不参与计分。page_index 必须是整数，不能用 true 或 1.0 冒充。</li>
+  <li>缓存键含 rule_id + rule_version + 材料哈希；B001 3.0 的结果不能给 3.1 复用。</li>
+</ul>
+
+<h2>4.4 annotate：标注证据锚定</h2>
+<p><strong>做什么</strong>：按 audit_unit_id 找到原图，把证据框画上去，产出标注文件给证据插件用。输出 8 个字段：annotation_id、audit_unit_id、material_id、page_index、value、status、label、bbox。</p>
+<p class="warn">&nbsp;&nbsp;校正：正式标注目标不提供期望值和答案框，所以学生端不需要（也没有）标准框去算 IoU——IoU ≥ 0.5 是评分端的判定标准。学生要做的是如实提取值、判 status、给出归一化框。不要在这里重新判 pass/reject，结论归属权在 infer。</p>
+
+<h2>4.5 iterate：反馈迭代与版本对比</h2>
+<p><strong>做什么</strong>：拿到教师反馈包后，校验它绑定的 baseline 哈希，逐条记录采纳/拒绝/待澄清和规则依据，产出候选目录 CANDIDATE_DIR；可对比新旧版本在同一批单元上的差异，并支持恢复/回退到基线。</p>
+<p class="warn">&nbsp;&nbsp;校正：激活与否由组织方按保护集门槛判定，不是学生在 iterate 里自己说了算。iterate 只负责产出候选和记录，不能读取保护集/正式集标签；最小样例的 no_change 路径只是演示，不代替你做建议判断。</p>
+
+<h2>4.6 evaluate：自动算分（插件一）</h2>
+<p>拿推理结果与真值（开发集 64 单元）按主键 audit_unit_id + rule_id + rule_version 配对，按 3.2 的正确公式算 A / U / Q，并校验对照组。只读不写，绝不修改推理结果。每次迭代后都跑一次，看分数涨跌。</p>
+
+<h2>4.7 闭环长什么样</h2>
+<p>正向链路：规则台账 → build 打包 → infer 判定 → annotate 锚定证据 → evaluate 算分。走到这里完成一次审核，但闭环还没合上。</p>
+<p>反馈环：evaluate 发现分数低或规则有漏洞 → 更新台账 → 重新 build 出候选 → iterate 做版本对比和保护检查 → 安全则升级基线，不安全则回退 → 回到正向链路继续判。</p>
+<p>闭环的标志是评估结果反过来驱动规则更新，且有安全保护机制。只跑 build→infer→annotate→evaluate 就结束的话，那只是流水线，不是闭环。</p>
+
+<h1 id="s5">第五部分：三人分工（草稿方案保留并补精度）</h1>
+<p>按「标准 — 执行 — 交付」切三条线，而不是按规则条数平均分。理由：100 分里 75 分来自 62 个规则版本单元的判定质量，25 分来自产品化 + 插件化——前者要有人统一裁判口径，后者必须有人专门盯，否则最后一周来不及。</p>
+
+<h2>A · 规则与质量（裁判）</h2>
+<ul>
+  <li>吃透 01_规则包 + 02_协议与评分，产出 62 行规则台账：适用条件 / 阈值 / 证据字段 / 冲突例外 / 优先级 / 来源条款。</li>
+  <li>写 B001 两版本的 SOP 与 policy，步骤能被 B 直接搬进推理流程（SOP 6 分 + 建设版本 4 分）。</li>
+  <li>定标注口径：清晰 / 不可读 / 可读但值非法三类；bbox IoU ≥ 0.5；字段判分规则（7 分）。</li>
+  <li>建对照组 + 陷阱集：版本切换、适用性 vs 证据充分、error vs ambiguous、边界值；R059/R060 的语义缺口不得自补阈值。</li>
+  <li>做插件一：结论质量评估，复现 Q = 0.7A + 0.3U，对照组全员正确才算。</li>
+  <li><strong>验收标准</strong>：任一单元都能回答「依据哪条规则哪个版本、哪份证据、为什么是这个结论」。</li>
+</ul>
+
+<h2>B · 工程与推理（执行）</h2>
+<ul>
+  <li>一个 CLI 实现五类命令，按官方协议输出 JSONL；Key 从外部配置读，模型/版本写进交付物。</li>
+  <li>infer 严格按 audit_unit_id 只判一条规则一个版本：输出 label + applicability + 可选证据 bbox + execution_status；遵守判定优先级；调用失败写 error、label=null，不准写 ambiguous。</li>
+  <li>build 出版本化产物与 manifest；iterate 支持对比、保护检查、回退/恢复、有依据的 no_change、增量恢复。</li>
+  <li>跑通 smoke.py 自检 + 64 个公开单元回归；版本与证据链可追溯。</li>
+  <li><strong>验收标准</strong>：同一 90mm 单元切 B001 v3.0 → v3.1 能从 pass 变 reject；回退能恢复 baseline。</li>
+</ul>
+
+<h2>C · 产品与交付（体验 + 第二裁判）</h2>
+<ul>
+  <li>做别人能直接上手的产品：16 项操作 + 「审核员 / 复核员」双视角 + 完整决策轨迹（产品化 15 分）。</li>
+  <li>做插件二：证据依据评估——bbox 有效性、证据回到原始材料/页码/字段、充分性判断，与插件一相互独立。</li>
+  <li>负责提交包与说明：源码、依赖锁定、运行说明、规则产物、运行轨迹、标注输出、资源报告、两个插件报告、AI 协作记录；包里不含 Key。</li>
+  <li>写 Demo 脚本，准备 12/24 南京现场答辩（入围后还有 12/21 延展任务）。</li>
+  <li><strong>验收标准</strong>：不懂技术的人能点完 16 项操作并查到任意结论的原始证据；页面装饰不计分，别把时间花在美化上。</li>
+</ul>
+
+<h2>62 个规则版本单元怎么分</h2>
+<p>A 负责 B001 v3.0/v3.1 + R001–R020 + R059/R060（语义缺口最难，留给裁判本人）；B 负责 R021–R040；C 负责 R041–R058。三人用同一张台账模板填写，A 最后逐条复核，既分摊又不失控。</p>
+
+<h1 id="s6">第六部分：操作步骤与时间顺序</h1>
+
+<h2>6.1 第一天必须冻结的四件事</h2>
+<p>不冻结就会出现「各写各的、合不起来」：</p>
+<ol>
+  <li><strong>JSONL 字段含义</strong>（以官方协议为准）：锁定 audit_unit_id、rule_id、rule_version、execution_status、label、applicability、reason_code、reason、evidence、artifact_version、trace_id、latency_ms、cost_units 等。</li>
+  <li><strong>规则台账 schema 与 SOP 步骤编号</strong>。</li>
+  <li><strong>B 暴露给 C 的 CLI/HTTP 接口</strong>，未就绪时用 mock 数据。</li>
+  <li><strong>目录结构、版本库位置、命名规范</strong>；之后每天 15 分钟对齐。</li>
+</ol>
+
+<h2>6.2 倒排时间表（今天 11/26 → 12/09 截止）</h2>
+<table>
+  <thead><tr><th>阶段</th><th>任务</th></tr></thead>
+  <tbody>
+    <tr><td>11/26–11/28</td><td>冻结契约 → 跑通 smoke.py → 1 个审核单元端到端闭环，B001 两版本先打通</td></tr>
+    <tr><td>11/29–12/02</td><td>铺满 62 行台账 + SOP/policy + infer 全量 + 标注 + 两个插件初版</td></tr>
+    <tr><td>12/03–12/06</td><td>产品 16 项操作 + 双评审 + 迭代回退 + 公开集回归修错</td></tr>
+    <tr><td>12/07–12/08</td><td>全量自评、对照组核验、打包复现演练、答辩演练；建议 12/08 先交一版</td></tr>
+    <tr><td>12/09 23:59 前</td><td>定稿提交</td></tr>
+    <tr><td>入围后</td><td>12/16 公布 → 12/21 延展提交 → 12/24 南京决赛</td></tr>
+  </tbody>
+</table>
+<p class="callout">&nbsp;&nbsp;最大的风险是 A 的规则解读变成瓶颈，所以把 62 行拆给三个人、A 只做终审；第二个风险是产品化/插件化那 25 分被拖到最后——从 11/29 起 C 就要并行做，不要等工程全完成。</p>
+
+<h2>6.3 上手路线</h2>
+<p>按官方建议顺序：跑通一个完整审核单元 → B001 两版本 → 60 条规则 → 版本回归。第一步在项目根目录（学生包根目录）跑离线自检：</p>
+<pre>python3 04_最小对接样例/smoke.py</pre>
+<p>它验证 build、显式模型未配置错误、no_change 迭代、插件、公开标注算术和哈希；离线模式不会伪造模型判断。注释里的「没配置模型时记录调用错误」不是你的模型质量成绩。</p>
+<p>用模型时，在自己的 config.json 里加 model 字段并设置 OPENAI_BASE_URL 和 OPENAI_API_KEY，程序从配置读取，不写死在代码里。本赛题不提供模型、API 额度或算力，由参赛者自备并自担费用；自报费用不计分。</p>
+
+<h1 id="s7">第七部分：最终交付清单</h1>
+
+<h2>7.1 三组交付物（可打成一个压缩包）</h2>
+<ol>
+  <li><strong>程序与复现材料</strong>：源码、可操作产品、依赖锁定、运行说明、模型配置。运行说明要写清五类命令的入口、依赖安装方式、产品怎么打开（本地启动或可访问地址均可），评委按它复现你的 Demo。</li>
+  <li><strong>规则与执行产物</strong>：B001 两版本的 SOP 与 policy、60 条建设台账、可执行产物与 artifact_manifest.json。</li>
+  <li><strong>记录与评估能力</strong>：运行轨迹、标注输出、资源报告，以及结论质量与证据依据两个评估插件及其报告、AI 协作记录。</li>
+</ol>
+<p>用在线大模型的，说明服务商、模型名称/版本、API 配置与必要参数；Key 从外部配置读取，不硬编码、不进公开提交包。调用权限单独对接。</p>
+
+<h2>7.2 提交注意</h2>
+<ul>
+  <li>本题没有另设「必须单独成册的测试报告」或「必交演示视频」，但要遵循大赛统一提交要求。</li>
+  <li>无需部署上线，评委能按运行说明打开、运行或复核即可。</li>
+  <li>不要自己提供 organizer_checks / organizer_coverage 等同名文件——验收记录、签名密钥、参考答案都不属于学生提交内容，自己塞进去也拿不到验收分。</li>
+  <li>产物哈希：用资料包自带的 artifact_hash.py 算，别自己写「等价」算法；.DS_Store 和缓存文件也会改变摘要，构建前要清理。</li>
+</ul>
+
+<h1 id="s8">第八部分：草稿对照检查结论（按要求逐项说明）</h1>
+<p>已把三份草稿与官方 HTML 答疑纪要、O2 资料包逐条比对，处理如下。</p>
+
+<h2>8.1 保留的内容（符合官方要求，未删减）</h2>
+<ul>
+  <li>「一个审核单元 = 一份材料 + 指定一条规则 + 指定一个版本」的完整解释，以及禁止 60 条叠加的说明。</li>
+  <li>五类命令的定位与逐步拆解、闭环与反馈环的讲解。</li>
+  <li>规则台账的定位、字段设计与「台账是唯一真相源」的约束；62 行分配方案。</li>
+  <li>三人分工 A/B/C 三线分离、第一天冻结四项契约、倒排时间线与风险提示。</li>
+  <li>产品设计思路：命令行内核 + 朴素界面、版本对比、一键回退、双独立插件。</li>
+  <li>往届作品参考中「产品化表达、Demo 呈现方式值得借鉴，技术栈不要照搬」的判断。</li>
+</ul>
+
+<h2>8.2 删除的内容（与本题无关、重复或聊天客套）</h2>
+<ul>
+  <li>《具体步骤》开头的「Agent Harness」整段概念介绍——那是另一场对话的内容，与 O2 赛题无关。</li>
+  <li>整段重复的「一句话概括 / 核心要素拆解 / 三人分工方案」等（草稿中连续出现两遍）。</li>
+  <li>「一句话成品样貌」「通俗一句话」等同一意思的三到四遍复述，合并为一处。</li>
+  <li>「如果你想，我可以帮你……」「要不要我再给你……」等助手式收尾话术。</li>
+  <li>结尾散落的「高频踩坑浓缩」「闭环背诵版」等重复碎片，已合并进对应章节。</li>
+</ul>
+
+<h2>8.3 修正的内容（草稿写错，按官方协议 1.3.1 改正）</h2>
+<table>
+  <thead><tr><th>草稿写法</th><th>正确写法（官方）</th></tr></thead>
+  <tbody>
+    <tr><td>status: "ok" / "error"</td><td>execution_status: "completed" / "error"</td></tr>
+    <tr><td>applicability: true/false</td><td>applicable / not_applicable / unknown / null</td></tr>
+    <tr><td>不适用时 label: null</td><td>不适用时 label: pass 且 reason_code: rule_not_applicable</td></tr>
+    <tr><td>适用未知时 label: null</td><td>适用未知（unknown）时 label: ambiguous</td></tr>
+    <tr><td>evidence 用 field/value/source</td><td>必填 material_id/page_index/fact，bbox 为 0–1 归一化坐标</td></tr>
+    <tr><td>bbox 用像素坐标如 [120,200,340,280]</td><td>归一化坐标，如 [0.12,0.20,0.34,0.28]</td></tr>
+    <tr><td>U = ambiguous 判对比例</td><td>U = 标签与适用性都正确的 pass/reject ÷ 真值 pass/reject 总数</td></tr>
+    <tr><td>A 分母 = 总数 − error</td><td>A 分母 = 运行前冻结的全部预定单元（含 error/missing/invalid）</td></tr>
+    <tr><td>「附签尺寸 &lt;100mm」</td><td>「包装最长边 &lt;100mm 才可用固定附签」</td></tr>
+    <tr><td>学生端 annotate 自己算 IoU</td><td>正式目标不给答案框，IoU 由评分端判定</td></tr>
+    <tr><td>iterate 自己做保护检查并决定回退</td><td>学生产出候选与记录，激活门槛由组织方判定</td></tr>
+    <tr><td>「62 条规则」</td><td>B001 两个版本 + 60 条进阶规则（台账 62 行）</td></tr>
+    <tr><td>「75 分规则判定质量」</td><td>基础闭环 45 + 进阶 30 = 75，其中质量分共 40</td></tr>
+    <tr><td>「25 分含迭代回滚」</td><td>25 分 = 产品化 15 + 插件化 10；迭代分在基础 8 + 进阶 3</td></tr>
+  </tbody>
+</table>
+
+<h2>8.4 补充的内容（资料包有、草稿没写）</h2>
+<ul>
+  <li>官方五类命令的完整参数行与「evaluate 真值只给组织方评分器」的隔离要求。</li>
+  <li>输出 schema 的全部必填字段、枚举约束、not_applicable/unknown 的联动规则、cost_units=null 的含义。</li>
+  <li>正确的 A / U / Q 算法、对照组「每组至少 2 个单元且全员正确」的判定、42 个标注目标与 NFKC 归一细则。</li>
+  <li>产品化 P-TASK-01~16 与四项体验项的完整清单、双评委取均值的规则。</li>
+  <li>插件化 L-FUNC-01~16 与 L-STRUCT-01~04、插件报告字段、「最小样例的证据插件只查结构」的提醒。</li>
+  <li>artifact_manifest.json 的自引用陷阱、用官方 artifact_hash.py 算哈希、.DS_Store 需清理。</li>
+  <li>本赛题不提供模型/API/算力、自报费用不计分、Key 外部配置、不交 organizer_* 同名文件。</li>
+  <li>从今天（11/26）算起的倒排时间表（草稿写的是 11/22 启动）。</li>
+</ul>
+
+<h1 id="s9">第九部分：往届作品参考（可借鉴什么）</h1>
+<p>草稿《shein比赛+参考》里记录了两届获奖作品，可以作为产品化表达的参考，但技术栈不要照搬：</p>
+<ul>
+  <li><strong>临床试验 AI Agent</strong>：帮癌症患者和家属理解复杂的医疗术语、判断是否符合临床试验条件，让 AI 不只回答问题，还帮用户理解选择、知道下一步做什么。</li>
+  <li><strong>Genderly</strong>：聚焦文本性别叙事分析的 AI 工具，识别招聘文案、活动介绍、公众号推文里不易察觉的性别预设和刻板印象，给出更友好准确的表达建议。</li>
+</ul>
+<p>可借鉴的点：它们都把一个明确的业务痛点讲得很清楚，并且有真实的呈现形式（Demo、内测招募、邀请码机制）。O2 的答辩同样要让评委在 5 分钟内自己走完一次判断。但记住：O2 的加分在链路可复现、可审计、证据可回查，不在页面美化或模型大小。</p>
+
+<h1 id="s10">附录：资料包文件索引</h1>
+<table>
+  <thead><tr><th>目录</th><th>关键文件</th><th>用途</th></tr></thead>
+  <tbody>
+    <tr><td>学生赛题说明.md</td><td>—</td><td>先读它，任务、规则、交付、评分总览</td></tr>
+    <tr><td>01_规则包</td><td>规则总则.md、基础规则B001.md、进阶规则60条.md/jsonl、基础规则B001_3.0.json / 3.1.json</td><td>规则原文，台账唯一来源</td></tr>
+    <tr><td>02_协议与评分</td><td>执行与评分协议.md、验收项目与评分细则.md、插件接口与运行约定.md、迭代反馈协议.md、标注任务与样例.md、input/output/annotation.schema.json</td><td>命令、字段、评分、插件、迭代契约</td></tr>
+    <tr><td>02_协议与评分/校验工具</td><td>contracts.py、validate_submission.py、validate_annotations.py、artifact_hash.py</td><td>提交前自测</td></tr>
+    <tr><td>03_公开开发集</td><td>README.md、逐例讲解.md、audit_inputs.jsonl、audit_gold.jsonl、reference_predictions.jsonl</td><td>64 个教学单元 + 3 个标注目标</td></tr>
+    <tr><td>04_最小对接样例</td><td>README.md、app.py、smoke.py、plugins.py、config.json</td><td>五类命令的可运行骨架</td></tr>
+  </tbody>
+</table>
+<p class="callout">&nbsp;&nbsp;最后一句提醒：开发集满分不等于隐藏集满分。评委在受控环境里用隐藏集运行你提交的命令，输入方式和验证器调用方式会另行通知，但不改变本包已公开的命令、文件契约和评分公式。</p>
+
+</section>
+</body>
+</html>

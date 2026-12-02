@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""从官方公开集生成前端用的数据文件 data.js（单文件、离线可用）。"""
+import json, os
+
+BASE = "/Users/s/Desktop/黑客松/shein/O2_AI商品审核官_资料包"
+PUB = os.path.join(BASE, "03_公开开发集")
+OUT = "/Users/s/Desktop/黑客松/shein/产品审核台/data.js"
+REL = "assets/"
+
+
+def load_jsonl(p):
+    with open(p, encoding="utf-8") as f:
+        return [json.loads(l) for l in f if l.strip()]
+
+
+rules = []
+for r in load_jsonl(os.path.join(BASE, "01_规则包", "进阶规则60条.jsonl")):
+    rules.append({
+        "id": r["rule_id"], "version": r["version"], "family": r["rule_family"],
+        "title": r["title"], "text": r["rule_text"],
+    })
+for v in ("3.0", "3.1"):
+    d = json.load(open(os.path.join(BASE, "01_规则包", f"基础规则B001_{v}.json"), encoding="utf-8"))
+    rules.append({
+        "id": d.get("rule_id", "B001"), "version": v, "family": "基础规则",
+        "title": d.get("title", "包装与证明文件完整性"), "text": d["rule_text"],
+    })
+rules.sort(key=lambda x: (x["id"] != "B001", x["id"], x["version"]))
+
+inputs = {u["audit_unit_id"]: u for u in load_jsonl(os.path.join(PUB, "inputs", "audit_inputs.jsonl"))}
+gold = {g["audit_unit_id"]: g for g in load_jsonl(os.path.join(PUB, "references", "audit_gold.jsonl"))}
+pred = {p["audit_unit_id"]: p for p in load_jsonl(os.path.join(PUB, "reference_predictions.jsonl"))}
+
+units = []
+for uid, u in inputs.items():
+    g = gold.get(uid, {})
+    p = pred.get(uid, {})
+    ev = []
+    for e in g.get("evidence", []):
+        for f in e.get("visible_facts", []):
+            ev.append({
+                "mid": e["material_id"], "page": e["page_index"],
+                "fact": f.get("text", ""), "bbox": f.get("bbox"),
+                "readable": f.get("readable", True),
+            })
+    mats = [{
+        "mid": m["material_id"], "role": m["role"], "page": m["page_index"],
+        "path": REL + os.path.basename(m["relative_path"]),
+    } for m in u["materials"]]
+    md = u.get("metadata", {})
+    units.append({
+        "uid": uid,
+        "sample": u["sample_id"],
+        "rule": u["rule_id"],
+        "version": u["rule_version"],
+        "date": u["review_date"],
+        "meta": {
+            "market": md.get("market"), "category": md.get("category"),
+            "power": md.get("power_mode"), "model": md.get("declared_model"),
+            "edge": md.get("package_longest_edge_mm"),
+        },
+        "mats": mats,
+        "gold": {"label": g.get("label"), "app": g.get("applicability"), "reason": g.get("reason", "")},
+        "pred": {"label": p.get("label"), "app": p.get("applicability"), "reason": p.get("reason", "")},
+        "evidence": ev,
+        "case": g.get("case_name", ""),
+    })
+units.sort(key=lambda x: (x["rule"] != "B001", x["rule"], x["version"]))
+
+pairs = []
+for uid in inputs:
+    if inputs[uid]["rule_id"] != "B001":
+        continue
+    edge = inputs[uid]["metadata"].get("package_longest_edge_mm")
+    if edge in (79, 90):
+        pairs.append({"uid": uid, "edge": edge, "version": inputs[uid]["rule_version"],
+                      "label": gold[uid]["label"], "reason": gold[uid]["reason"]})
+
+data = {"rules": rules, "units": units, "pairs": pairs,
+        "meta": {"units": len(units), "rules": len(rules)}}
+
+with open(OUT, "w", encoding="utf-8") as f:
+    f.write("window.DATA = ")
+    json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    f.write(";\n")
+
+print("rules", len(rules), "units", len(units), "pairs", len(pairs))
+print("size %.1f KB" % (os.path.getsize(OUT) / 1024))

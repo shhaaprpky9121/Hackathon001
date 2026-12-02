@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="docx-page-size" content="A4">
+<title>O2 资料包逐文件说明书（小白版）</title>
+<style>
+:root {
+  --fs-h1: 18pt;
+  --fs-h2: 15pt;
+  --fs-h3: 13pt;
+  --fs-body: 12pt;
+  --fs-small: 10.5pt;
+  --ff-heading: "Microsoft YaHei", "微软雅黑", sans-serif;
+  --ff-body: "SimSun", "宋体", serif;
+  --ff-mono: "Consolas", monospace;
+  --lh-body: 1.6;
+  --lh-heading: 1.3;
+  --fw-bold: 700;
+  --fw-normal: 400;
+  --color-primary: #1565C0;
+  --color-text: #212121;
+  --color-muted: #616161;
+  --color-border: #C9D4E0;
+  --color-bg: #F5F7FA;
+  --color-highlight: #00897B;
+  --color-callout-bg: #EEF4FB;
+  --color-warn-bg: #FDF3E7;
+  --color-warn-line: #D98600;
+  --color-on-primary: #FFFFFF;
+  --fs-cover-title: 28pt;
+  --spacing-paragraph: 0.6em;
+  --spacing-section: 1.6em;
+  --spacing-block: 1em;
+  --margin-page: 2.2cm;
+}
+@page { margin: var(--margin-page); @bottom-center { content: counter(page); } }
+@page cover { @bottom-center { content: none; } }
+section[role="cover"] { page: cover; }
+body { font-family: var(--ff-body); font-size: var(--fs-body); color: var(--color-text); line-height: var(--lh-body); }
+h1 { font-family: var(--ff-heading); font-size: var(--fs-h1); font-weight: var(--fw-bold); color: var(--color-primary); line-height: var(--lh-heading); margin-top: var(--spacing-section); margin-bottom: var(--spacing-block); }
+h2 { font-family: var(--ff-heading); font-size: var(--fs-h2); font-weight: var(--fw-bold); color: var(--color-primary); line-height: var(--lh-heading); margin-top: var(--spacing-block); margin-bottom: 0.5em; }
+h3 { font-family: var(--ff-heading); font-size: var(--fs-h3); font-weight: var(--fw-bold); color: var(--color-text); line-height: var(--lh-heading); margin-top: var(--spacing-block); margin-bottom: 0.4em; }
+p { font-family: var(--ff-body); font-size: var(--fs-body); text-align: justify; text-indent: 2em; margin-bottom: var(--spacing-paragraph); }
+ul, ol { margin-bottom: var(--spacing-block); }
+li { font-family: var(--ff-body); font-size: var(--fs-body); line-height: var(--lh-body); margin-bottom: 0.3em; }
+table { width: 100%; border-collapse: collapse; margin-bottom: var(--spacing-block); }
+th { font-family: var(--ff-heading); font-size: var(--fs-small); font-weight: var(--fw-bold); background: var(--color-primary); color: var(--color-on-primary); border: 0.5px solid var(--color-border); padding: 6px 8px; text-align: left; }
+td { font-family: var(--ff-body); font-size: var(--fs-small); border: 0.5px solid var(--color-border); padding: 5px 8px; vertical-align: top; }
+pre { font-family: var(--ff-mono); font-size: var(--fs-small); background: var(--color-bg); border: 0.5px solid var(--color-border); padding: 10px 12px; margin-bottom: var(--spacing-block); white-space: pre-wrap; }
+code { font-family: var(--ff-mono); font-size: var(--fs-small); }
+.toc-list, .toc-list ol, .toc-list ul { list-style: none; }
+.toc-list li { margin-bottom: 0.4em; }
+.toc-title { text-align: center; font-family: var(--ff-heading); font-size: var(--fs-h1); font-weight: var(--fw-bold); color: var(--color-primary); text-indent: 0; margin-bottom: 1em; }
+.cover-title { text-align: center; font-family: var(--ff-heading); font-size: var(--fs-cover-title); font-weight: var(--fw-bold); color: var(--color-primary); text-indent: 0; margin-top: 3cm; margin-bottom: 0.8cm; }
+.cover-sub { text-align: center; font-family: var(--ff-heading); font-size: var(--fs-h2); color: var(--color-muted); text-indent: 0; margin-bottom: 2.5cm; }
+.cover-meta { text-align: center; font-family: var(--ff-body); font-size: var(--fs-body); color: var(--color-text); text-indent: 0; margin-bottom: 0.5em; }
+.lead { font-family: var(--ff-body); font-size: var(--fs-body); text-indent: 0; color: var(--color-muted); margin-bottom: var(--spacing-block); }
+.callout { border-left: 3px solid var(--color-primary); background: var(--color-callout-bg); padding: 8px 12px; text-indent: 0; margin-bottom: var(--spacing-block); }
+.warn { border-left: 3px solid var(--color-warn-line); background: var(--color-warn-bg); padding: 8px 12px; text-indent: 0; margin-bottom: var(--spacing-block); }
+</style>
+</head>
+<body>
+
+<section role="cover">
+  <p class="cover-title">O2 资料包<br>逐文件说明书（小白版）</p>
+  <p class="cover-sub">SHEIN AI 创新挑战赛 · 运营赛道</p>
+  <p class="cover-meta">看这份文档不需要任何技术背景</p>
+  <p class="cover-meta">覆盖资料包全部 66 个文件与文件夹</p>
+  <p class="cover-meta">整理日期：2026 年 11 月 28 日</p>
+</section>
+
+<section role="cover">
+<nav class="doc-toc" aria-label="文档目录">
+  <p class="toc-title">目录</p>
+  <ol class="toc-list">
+    <li><a href="#s0">写在前面：为什么会有这么多文件</a></li>
+    <li><a href="#s1">第一部分：先建立一个整体印象</a></li>
+    <li><a href="#s2">第二部分：五个文件夹分别扮演什么角色</a></li>
+    <li><a href="#s3">第三部分：逐文件说明</a></li>
+    <li><a href="#s3a">3.1　最外层（4 个文件）</a></li>
+    <li><a href="#s3b">3.2　01_规则包（9 个文件）</a></li>
+    <li><a href="#s3c">3.3　02_协议与评分（30 个文件）</a></li>
+    <li><a href="#s3d">3.4　03_公开开发集（9 类）</a></li>
+    <li><a href="#s3e">3.5　04_最小对接样例（14 个文件）</a></li>
+    <li><a href="#s4">第四部分：你现在只需要看这六个文件</a></li>
+    <li><a href="#s5">第五部分：最容易误会的七个文件</a></li>
+    <li><a href="#s6">第六部分：这些文件是怎么串起来的</a></li>
+  </ol>
+</nav>
+</section>
+
+<section role="body" data-page-restart="1">
+
+<h1 id="s0">写在前面：为什么会有这么多文件</h1>
+<p class="lead">这份资料包里一共 66 个文件和文件夹，但真正"要读"的只有六个，其余都是配套工具、模板和练习题。</p>
+<p>先把一件事说清楚：这些文件不是让你从头读到尾的。它们分三种用途——<strong>告诉你规矩</strong>、<strong>给你练习</strong>、<strong>帮你检查</strong>。你只要知道每个文件属于哪一种，就不会被数量吓到。</p>
+<p>另外提醒一句：包里 100 多张图片不是"素材库"，而是 64 道题的题干。每张图都是一个虚构商品的包装或证明文件，你要从里面读出型号、编号、日期这些东西。它们散落在 <code>inputs/assets/</code> 下面，按商品编号分文件夹存放。</p>
+<p class="callout">&nbsp;&nbsp;读这份文档的方法：先看第一部分建立印象，再看第二部分知道哪个文件夹管什么，需要查某个具体文件时再翻第三部分。第四、五部分是给赶时间的人准备的。</p>
+
+<h1 id="s1">第一部分：先建立一个整体印象</h1>
+<p>通俗地说：这个资料包就像一套完整的"考试工具箱"。它有教材、有考场规则、有带答案的样卷、还有交作业用的模板和自检工具。</p>
+<p>它想让你干的事只有一件：<strong>做一套系统，给它一条审核规则和一件商品，它能判断这件商品合格、不合格、还是判断不了，并且能说清依据在哪张图的哪个位置。</strong></p>
+<p>为此它把材料拆成了五块，每块解决一个问题：</p>
+<table>
+  <thead><tr><th>你的疑问</th><th>由哪块回答</th></tr></thead>
+  <tbody>
+    <tr><td>要按什么标准审？标准原文在哪？</td><td>01_规则包</td></tr>
+    <tr><td>怎么交？交成什么格式？每一分怎么给？</td><td>02_协议与评分</td></tr>
+    <tr><td>我做得对不对？能不能自己先算个分？</td><td>03_公开开发集</td></tr>
+    <tr><td>从哪开始动手？有没有现成的架子？</td><td>04_最小对接样例</td></tr>
+    <tr><td>这题到底问什么、什么时候交？</td><td>最外层的说明文件</td></tr>
+  </tbody>
+</table>
+<p>这五块是配套的，缺一块就做不下去。比如你只看规则包，会不知道输出要写成什么样；只看样例，会不知道规则原文到底怎么规定的。</p>
+
+<h1 id="s2">第二部分：五个文件夹分别扮演什么角色</h1>
+<p>用最直白的话给每个文件夹贴个标签：</p>
+<table>
+  <thead><tr><th>位置</th><th>打个比方</th><th>它在这个比赛里的作用</th></tr></thead>
+  <tbody>
+    <tr><td>最外层</td><td>书的封面和目录</td><td>告诉你题目问什么、什么时候交、这个包有没有被人改过</td></tr>
+    <tr><td>01_规则包</td><td>教材正文</td><td>你要执行的 62 条标准，一个字都不能自己编</td></tr>
+    <tr><td>02_协议与评分</td><td>考场规则 + 答题卡格式 + 评分标准</td><td>规定怎么交、交成什么形状、每分怎么算</td></tr>
+    <tr><td>03_公开开发集</td><td>带答案的样卷（64 道）</td><td>练手用，做完能自己对答案、自己算分</td></tr>
+    <tr><td>04_最小对接样例</td><td>交作业的模板 + 自检工具</td><td>照着它的形状做，第一天就能跑通一遍</td></tr>
+  </tbody>
+</table>
+<p class="warn">&nbsp;&nbsp;一个容易踩的坑：<strong>真正打分的是"隐藏卷"，不是这 64 道样卷。</strong>官方配置里写明了隐藏集是 880 个审核单元、42 个标注目标、16 个修复单元、64 个保护单元，覆盖全部 60 条进阶规则。样卷只给了 11 条规则，剩下 50 条你根本没有例子可看。</p>
+
+<h1 id="s3">第三部分：逐文件说明</h1>
+<p>下面按文件夹顺序，把每个文件说清楚三件事：<strong>它是什么</strong>、<strong>要你拿它干什么</strong>、<strong>什么时候会用到</strong>。</p>
+
+<h2 id="s3a">3.1　最外层（4 个文件）</h2>
+<table>
+  <thead><tr><th>文件</th><th>这是什么（人话）</th><th>要你拿它干嘛</th></tr></thead>
+  <tbody>
+    <tr><td>README.md</td><td>资料包的首页，一张目录</td><td>第一次打开时看，搞清楚每个文件夹装了什么。五分钟就够</td></tr>
+    <tr><td>学生赛题说明.md</td><td>题目正本。讲清楚要做什么、交什么、怎么评分、有哪些红线</td><td><strong>第一个要读的文件。</strong>三个人都要读一遍，别只让一个人读</td></tr>
+    <tr><td>学生赛题说明.docx</td><td>和上面那份内容一样的 Word 版</td><td>方便打印或转发。内容没差别，不用两份都读</td></tr>
+    <tr><td>文件SHA256.json</td><td>一份"指纹清单"，记录每个文件的数字指纹</td><td>怀疑文件下载坏了或被改动时，用它核对。平时用不到</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s3b">3.2　01_规则包（9 个文件）</h2>
+<p>这个文件夹是整个比赛的地基。它装的是"审核标准"，一共 62 条：B001 一个基础规则（有两个版本 3.0 和 3.1），加上 R001 到 R060 六十条进阶规则。</p>
+<p>同一个内容它给了两种形态：<strong>.md 是给人读的</strong>，排版好看、能直接看懂；<strong>.json / .jsonl 是给程序读的</strong>，一行一条、字段固定。内容完全一样，别以为有两套标准。</p>
+<table>
+  <thead><tr><th>文件</th><th>这是什么（人话）</th><th>要你拿它干嘛</th></tr></thead>
+  <tbody>
+    <tr><td>规则总则.md</td><td>所有规则共用的"总纲"。比如文字怎么比较、日期怎么算、三种结论分别什么意思</td><td><strong>必读。</strong>62 条规则都建立在它上面，不读会反复犯错</td></tr>
+    <tr><td>规则口径补充说明.md</td><td>答疑汇总。专门解释那些"说到一半容易想歪"的边界情况</td><td><strong>必读。</strong>很多坑它已经提前填了，读了能少走弯路</td></tr>
+    <tr><td>基础规则B001.md</td><td>B001 的人读版。它是一条"复合规则"，里面含 6 项要求</td><td>读一遍，弄清一条规则里怎么会同时有多项要求</td></tr>
+    <tr><td>基础规则B001_3.0.json</td><td>B001 的 3.0 版，给程序读</td><td>建库时按这个版本产出判断逻辑</td></tr>
+    <tr><td>基础规则B001_3.1.json</td><td>B001 的 3.1 版，只改了一个数值门槛</td><td>和 3.0 对比用。两版差别极小，但结论会翻过来</td></tr>
+    <tr><td>基础规则版本.jsonl</td><td>把 3.0 和 3.1 并排放在一个文件里，一行一个版本</td><td>做"版本对比"功能时直接读它</td></tr>
+    <tr><td>规则目录.json</td><td>62 条规则的清单目录，只有编号和标题</td><td>核对有没有漏做某条规则时用</td></tr>
+    <tr><td>进阶规则60条.md</td><td>R001–R060 的人读版，按十个族分组</td><td>逐条读，边读边填台账</td></tr>
+    <tr><td>进阶规则60条.jsonl</td><td>R001–R060 的机器版，一行一条，带原文</td><td>程序直接读它做建库，不用你手抄</td></tr>
+  </tbody>
+</table>
+<p class="callout">&nbsp;&nbsp;注意"规则族"这三个字。60 条规则被分成 F01 到 F10 十个族，比如 F01 是"实拍证据完整性"、F07 是"参数与数值关系"。<strong>族只是目录分类，不是让你按族拆成十个模块。</strong>原文明说了这句话，别想歪。</p>
+
+<h2 id="s3c">3.3　02_协议与评分（30 个文件）</h2>
+<p>这个文件夹最长，但它的作用很单一：<strong>规定"怎么交"和"怎么给分"</strong>。里面的文件可以分成五小类，认清了就不乱。</p>
+
+<h3>第一类：讲规则的文档（4 个）</h3>
+<table>
+  <thead><tr><th>文件</th><th>这是什么（人话）</th><th>要你拿它干嘛</th></tr></thead>
+  <tbody>
+    <tr><td>执行与评分协议.md</td><td>主协议。定义五个动作：建库、推理、标注、迭代、评估</td><td><strong>必读。</strong>整套系统的骨架就写在里面</td></tr>
+    <tr><td>验收项目与评分细则.md</td><td>100 分怎么分配，每一项检查什么</td><td><strong>必读。</strong>照着它逐条打勾，比盲目优化模型有效得多</td></tr>
+    <tr><td>评分配置.json</td><td>上面那份的"数字版"：45 + 30 + 15 + 10 分，以及各小项分值</td><td>做进度表时对分数用，确认哪块还没拿</td></tr>
+    <tr><td>元数据字段字典.md</td><td>输入里 metadata 那堆字段分别什么意思（市场、类别、供电、尺寸、申报型号……）</td><td><strong>必读。</strong>不读它，你连"该读哪个字段"都不知道</td></tr>
+  </tbody>
+</table>
+
+<h3>第二类：格式说明书（6 个 JSON 模板）</h3>
+<p>这些文件叫"schema"，中文就是"格式说明书"。它们不装数据，只规定"必须有哪些字段、字段是什么类型"。你可以理解成答题卡的格子：格子不能少，也不能自己加。</p>
+<table>
+  <thead><tr><th>文件</th><th>管什么</th><th>要你拿它干嘛</th></tr></thead>
+  <tbody>
+    <tr><td>input.schema.json</td><td>一道题长什么样：单元编号、商品编号、规则编号、版本、审核日期、申报信息、材料清单</td><td>写读取逻辑时对照，确保每个必填字段都读到了</td></tr>
+    <tr><td>output.schema.json</td><td>你的答案长什么样：结论、适用性、理由码、证据列表、产物版本</td><td><strong>最重要的一份。</strong>字段名错一个，整条答案作废</td></tr>
+    <tr><td>annotation.schema.json</td><td>标注答案长什么样：材料编号、页码、值、状态、框的坐标</td><td>做"框出证据"这个功能时对照</td></tr>
+    <tr><td>annotation_task.schema.json</td><td>标注任务长什么样：要你从哪张图里取什么</td><td>读任务、准备标注时用</td></tr>
+    <tr><td>feedback.schema.json</td><td>老师给的修改意见长什么样</td><td>做"迭代"功能时读它、判断该不该采纳</td></tr>
+    <tr><td>插件输出契约.json</td><td>你写的评分插件必须返回哪六个字段</td><td>写插件时照抄，少一个字段插件就算坏的</td></tr>
+  </tbody>
+</table>
+
+<h3>第三类：填表用的空模板（4 个）</h3>
+<p>这些是"骨架文件"，里面全是空的框，等你填。它们的作用是让你的产物结构统一——评委打开任何一条规则的记录，看到的结构都一样。</p>
+<table>
+  <thead><tr><th>文件</th><th>这是什么（人话）</th><th>要你拿它干嘛</th></tr></thead>
+  <tbody>
+    <tr><td>SOP与建设policy空模板.json</td><td>一条规则"翻译"成可执行逻辑后长什么样：原文引用、适用条件、要查的事实、证据要求、判定顺序、三种结论各自的条件</td><td><strong>核心模板。</strong>62 条规则每条填一份，这是整个工程的主产物</td></tr>
+    <tr><td>60条建设台账模板.csv</td><td>一张进度表：每条规则做到哪一步、产物版本、哈希、builder 花了多少秒、准确率</td><td>当看板用，谁做到哪一眼能看到。可导入 Excel</td></tr>
+    <tr><td>badcase空模板.json</td><td>一个"错例"的记录格式：原来判成什么、应该判成什么、错在哪类、老师的建议、有没有采纳</td><td>做迭代和错例分析时一条一条填</td></tr>
+    <tr><td>评估插件manifest示例.json</td><td>插件的"身份证"样例：插件叫什么、哪个版本、入口在哪</td><td>写插件时照着改四个字段</td></tr>
+  </tbody>
+</table>
+
+<h3>第四类：运行与资源约定（4 个）</h3>
+<table>
+  <thead><tr><th>文件</th><th>这是什么（人话）</th><th>要你拿它干嘛</th></tr></thead>
+  <tbody>
+    <tr><td>容器与模型接入.md</td><td>你的程序要跑在什么环境里、怎么接大模型、密钥从哪读</td><td>部署时看。密钥绝不能不写在代码里</td></tr>
+    <tr><td>资源计量与预算.md</td><td>调用模型、跑任务怎么计次、预算怎么算</td><td>别把额度跑爆。批量测试前先算一遍</td></tr>
+    <tr><td>产物目录哈希规范.md</td><td>产物文件夹该怎么命名、哪些文件要算哈希、哈希怎么算</td><td>做"可追溯"时用。评委靠哈希确认你没偷换产物</td></tr>
+    <tr><td>迭代反馈协议.md</td><td>"老师给意见 → 你判断 → 改或不改 → 激活或回滚"这套流程的规矩</td><td><strong>必读。</strong>这 8 分很多人整块丢掉</td></tr>
+  </tbody>
+</table>
+
+<h3>第五类：自检工具（7 个脚本 + 2 个测试文件）</h3>
+<p>这个小文件夹叫"校验工具"，作用像考试前的模拟填卡机：你把答案喂给它，它告诉你哪里格式错了。</p>
+<table>
+  <thead><tr><th>文件</th><th>这是什么（人话）</th><th>要你拿它干嘛</th></tr></thead>
+  <tbody>
+    <tr><td>README.md</td><td>怎么用这几个工具的一页说明</td><td>照着敲一遍命令就会了</td></tr>
+    <tr><td>validate_submission.py</td><td>检查你交的答案格式对不对</td><td><strong>每次改完都跑一遍。</strong>交之前必须全绿</td></tr>
+    <tr><td>validate_annotations.py</td><td>检查标注结果格式对不对</td><td>做标注功能时用</td></tr>
+    <tr><td>contracts.py</td><td>校验规则的核心代码，和官方评分器用的是同一份</td><td>别改它，直接用。改了就和官方不一致了</td></tr>
+    <tr><td>quality.py</td><td>算准确率、算质量分的代码</td><td>想提前知道大概多少分，用它算</td></tr>
+    <tr><td>normalization.py</td><td>文字归一化处理（比如全角半角统一）</td><td>比对型号、编号时用，避免"看着一样但算不同"</td></tr>
+    <tr><td>artifact_hash.py</td><td>算产物指纹的代码</td><td>生成哈希、核对哈希时用</td></tr>
+    <tr><td>hash_fixture/ 与 hash_fixture_expected.json</td><td>练手用的小文件：算出来的哈希应该等于给定的值</td><td>先拿它验证你的哈希算法对不对，再去算真产物</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s3d">3.4　03_公开开发集（9 类）</h2>
+<p>这是"带答案的样卷"。一共 64 道题，每道题是"一件商品 + 一条规则"。你能拿它练手、对答案、算分。</p>
+<p>但一定要记住它<strong>不是正式考卷</strong>。正式考核用的是另外 880 个单元，图的布局、商品的组合都不一样，而且覆盖全部 60 条规则。</p>
+<table>
+  <thead><tr><th>文件／文件夹</th><th>这是什么（人话）</th><th>要你拿它干嘛</th></tr></thead>
+  <tbody>
+    <tr><td>README.md</td><td>这 64 道题怎么分布、怎么用</td><td>先读，五分钟</td></tr>
+    <tr><td>inputs/audit_inputs.jsonl</td><td><strong>64 道题本身。</strong>一行一道，写明商品、规则、版本、日期、申报信息、材料清单</td><td>你的程序读它、跑它。这是唯一的输入来源</td></tr>
+    <tr><td>inputs/assets/</td><td>100 多张图，按商品编号分文件夹。每张图是一份材料（包装照、证明文件照等）</td><td>这些是<strong>题干</strong>，不是素材。要从里面读型号、编号、日期、图形</td></tr>
+    <tr><td>references/audit_gold.jsonl</td><td><strong>标准答案。</strong>64 道题的正确答案，还带"该看到什么事实"</td><td>对答案用。<strong>只能用于开发，不能当调参输入</strong></td></tr>
+    <tr><td>reference_predictions.jsonl</td><td>官方给的"示范答卷"，64 条完整输出</td><td>看格式该长什么样。<strong>不是让你抄的模板</strong>，抄了没用</td></tr>
+    <tr><td>metric_reference.py</td><td>官方算分脚本。喂给它题目、答案、你的输出，它算出得分</td><td>自己算分用。用示范答卷跑应该是满分，正好验证你环境没问题</td></tr>
+    <tr><td>逐例讲解.md</td><td>64 道题一道一道讲：这题考什么、为什么是这个结论</td><td><strong>最值得读的文件之一。</strong>比读十遍规则都快</td></tr>
+    <tr><td>矩阵材料说明.md</td><td>专门讲一种特殊题目：用"表格打点"表示组件和型号的对应关系，怎么读</td><td>做 R050 这类跨材料比对时看</td></tr>
+    <tr><td>矩阵教学索引.json</td><td>四个矩阵示例分别对应哪个单元、什么结论</td><td>定位这几个特殊例子用</td></tr>
+    <tr><td>标注样例/</td><td>三个"框证据"的小样例：任务、示范标注、标准答案，还给了归一化后的版本</td><td>做"框出证据"功能时照着学，含坐标容差要求</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s3e">3.5　04_最小对接样例（14 个文件）</h2>
+<p>这个文件夹是"能跑起来的半成品"。它把五个动作都用最少的代码实现了一遍，你能直接运行。它<strong>不是完整方案</strong>，也不含答案，但能让你第一天就看见整条链路长什么样。</p>
+<p>最好的用法是：先跑通它，再把它一块一块换成你们自己的实现。</p>
+<table>
+  <thead><tr><th>文件</th><th>这是什么（人话）</th><th>要你拿它干嘛</th></tr></thead>
+  <tbody>
+    <tr><td>README.md</td><td>怎么跑、命令长什么样</td><td>照着敲，二十分钟能跑通</td></tr>
+    <tr><td>smoke.py</td><td><strong>一键自检。</strong>离线把五个动作都试一遍，不需要联网、不需要模型</td><td><strong>今天就该跑的第一个东西。</strong>跑通了说明环境没问题</td></tr>
+    <tr><td>app.py</td><td>五个动作的最小实现：建库、推理、标注、迭代、评估</td><td>看它的参数怎么传、输出怎么写。这是最值得读的代码</td></tr>
+    <tr><td>rules.jsonl</td><td>62 条规则的机器版，从规则包整理来的</td><td>建库时直接读，不用自己转格式</td></tr>
+    <tr><td>config.json</td><td>配置文件：规则原文、模型名、接口地址</td><td>接模型时改这里。<strong>密钥放环境变量，别写进文件</strong></td></tr>
+    <tr><td>contracts.py</td><td>格式校验代码，和官方评分器同一份</td><td>直接用，别改</td></tr>
+    <tr><td>quality.py</td><td>算分代码：准确率、质量分怎么算</td><td>想知道自己多少分时调用它</td></tr>
+    <tr><td>normalization.py</td><td>文字归一化，处理全角半角、空格这类差异</td><td>比对文本前先过一遍</td></tr>
+    <tr><td>artifact_hash.py</td><td>算产物指纹</td><td>产物版本追溯时用</td></tr>
+    <tr><td>plugins.py</td><td>两个示例插件：一个算结论质量，一个查证据结构</td><td>照着写你们自己的两个插件。<strong>注意它自己声明了"只查格式，不算完整证据评估"</strong></td></tr>
+    <tr><td>plugin_runner.py</td><td>插件的隔离运行器：单独起进程跑插件</td><td>做"插件互不干扰"这条要求时用</td></tr>
+    <tr><td>feedback.example.json</td><td>一条老师反馈的样例</td><td>做迭代功能时对照格式</td></tr>
+    <tr><td>run.sh 与 Dockerfile</td><td>打包成容器、一键运行的脚本</td><td>最后部署时用</td></tr>
+  </tbody>
+</table>
+
+<h1 id="s4">第四部分：你现在只需要看这六个文件</h1>
+<p>66 个文件里，真正"必须现在读"的只有六个。按这个顺序读，两个小时内能建立完整认知：</p>
+<table>
+  <thead><tr><th>顺序</th><th>文件</th><th>为什么先读它</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>学生赛题说明.md</td><td>先知道题目问什么、要交什么。不读这个，后面全是猜</td></tr>
+    <tr><td>2</td><td>逐例讲解.md</td><td>64 道题一道一道讲，比读规则原文更快建立感觉</td></tr>
+    <tr><td>3</td><td>规则总则.md + 规则口径补充说明.md</td><td>62 条规则的共同底座，边界情况都在这</td></tr>
+    <tr><td>4</td><td>元数据字段字典.md</td><td>知道输入里每个字段什么意思，才知道该读哪个</td></tr>
+    <tr><td>5</td><td>验收项目与评分细则.md</td><td>知道分从哪来，才知道力气往哪使</td></tr>
+    <tr><td>6</td><td>04_最小对接样例/README.md 并跑 smoke.py</td><td>动手跑一遍，把抽象概念变成看得见的东西</td></tr>
+  </tbody>
+</table>
+<p>剩下的文件不用通读，用到时再翻。规则原文要逐条抄进台账时才读 01；写代码时才读 schema；交之前才用校验工具。</p>
+
+<h1 id="s5">第五部分：最容易误会的七个文件</h1>
+<p>下面这七个，名字看着像"答案"或"标准"，其实都不是。每年都有人在这里理解错：</p>
+<table>
+  <thead><tr><th>文件</th><th>容易误以为</th><th>实际是什么</th></tr></thead>
+  <tbody>
+    <tr><td>rules.jsonl</td><td>"规则已经被翻译成程序了"</td><td>只是把规则原文装进标准格式。<strong>里面还是中文原话</strong>，真正变成判断逻辑要靠你自己建库</td></tr>
+    <tr><td>reference_predictions.jsonl</td><td>"照这个格式填就行，甚至能当答案"</td><td>官方示范答卷，用来看格式。<strong>它对应的是公开集，隐藏集完全不同</strong></td></tr>
+    <tr><td>metric_reference.py</td><td>"这是官方评分器，跑出多少分就是多少分"</td><td>只是本地参考算法。正式分数只由主办方系统给，本地结果仅供自查</td></tr>
+    <tr><td>audit_gold.jsonl</td><td>"拿它对照着改，把答案写死就行"</td><td>开发用答案。<strong>隐藏集不许用它调参</strong>，写死答案在新题上必错</td></tr>
+    <tr><td>hash_fixture/</td><td>"这是要提交的文件"</td><td>练手素材，只有两个小文本文件，用来验证你的哈希算法写没写对</td></tr>
+    <tr><td>SOP与建设policy空模板.json</td><td>"填完这个就完成了"</td><td>只是<strong>一条规则</strong>的骨架，62 条要填 62 份，而且填完还要能真跑起来</td></tr>
+    <tr><td>矩阵教学索引.json</td><td>"这是额外的新规则"</td><td>只是四个示例的索引。<strong>用的还是 R050 同一条规则</strong>，没有新要求</td></tr>
+  </tbody>
+</table>
+<p class="warn">&nbsp;&nbsp;还有一条总原则：资料包里所有 <code>template_only: true</code> 的文件都是空模板，里面没有答案；所有标着"示例／样例"的文件都只是格式示范，不是标准答案。看到这些词，就别指望从里面抄到结论。</p>
+
+<h1 id="s6">第六部分：这些文件是怎么串起来的</h1>
+<p>最后用一条线把五块材料串起来，你就明白它们为什么必须配套使用：</p>
+<ol>
+  <li><strong>读题</strong>：学生赛题说明.md 告诉你任务是什么、交什么、什么时候交。</li>
+  <li><strong>读标准</strong>：01_规则包里拿到 62 条规则的原文，一个字不改地抄进台账。</li>
+  <li><strong>读格式</strong>：02 里的 schema 告诉你输入长什么样、输出必须有哪些字段。</li>
+  <li><strong>看例子</strong>：03 的逐例讲解和 64 道题，让你看到"标准是怎么落到具体商品上的"。</li>
+  <li><strong>动手做</strong>：04 的样例给你一个能跑的空架子，你把 62 条规则的判断逻辑一条条填进去。</li>
+  <li><strong>自查</strong>：02 的校验工具加 03 的算分脚本，让你在提交前知道自己哪里格式错、大概多少分。</li>
+</ol>
+<p>这条线走完，你就把"规则原文"变成了"能跑、能查、能改、能回退的系统"。资料包里所有文件的存在意义，都是为了让你能走完这条线。</p>
+<p class="callout">&nbsp;&nbsp;一句话记住：<strong>01 给你标准，02 给你规矩，03 给你练习，04 给你架子，最外层告诉你这一切是为了什么。</strong></p>
+
+</section>
+</body>
+</html>

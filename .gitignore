@@ -1,0 +1,31 @@
+# 系统与编辑器
+.DS_Store
+**/.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node
+node_modules/
+
+# 本地备份与临时产物（可随时重新生成，不进版本库）
+*.bak
+*.bak.xlsx
+output/台账_初审前备份.xlsx
+output/规则台账_62行判定口径补全.bak.xlsx
+
+# 助手本地状态（项目工作记录，仅本机保留）
+.workbuddy/
+
+# 密钥与本地配置：任何 API Key 一律走环境变量，禁止入库
+.env
+.env.*
+config.local.json

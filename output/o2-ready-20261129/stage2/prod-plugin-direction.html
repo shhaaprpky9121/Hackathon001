@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="docx-page-size" content="A4">
+<title>产品化与插件化落地方向</title>
+<style>
+:root {
+  --fs-h1: 18pt;
+  --fs-h2: 15pt;
+  --fs-h3: 13pt;
+  --fs-body: 12pt;
+  --fs-small: 10.5pt;
+  --ff-heading: "Microsoft YaHei", "微软雅黑", sans-serif;
+  --ff-body: "SimSun", "宋体", serif;
+  --ff-mono: "Consolas", monospace;
+  --lh-body: 1.6;
+  --lh-heading: 1.3;
+  --fw-bold: 700;
+  --color-primary: #1565C0;
+  --color-text: #212121;
+  --color-muted: #616161;
+  --color-border: #C9D4E0;
+  --color-bg: #F5F7FA;
+  --color-callout-bg: #EEF4FB;
+  --color-warn-bg: #FDF3E7;
+  --color-warn-line: #D98600;
+  --color-on-primary: #FFFFFF;
+  --fs-cover-title: 28pt;
+  --color-step-bg: #E6F1FB;
+  --color-ok-bg: #EAF3DE;
+  --spacing-paragraph: 0.6em;
+  --spacing-section: 1.6em;
+  --spacing-block: 1em;
+  --margin-page: 2.2cm;
+}
+@page { margin: var(--margin-page); @bottom-center { content: counter(page); } }
+@page cover { @bottom-center { content: none; } }
+section[role="cover"] { page: cover; }
+body { font-family: var(--ff-body); font-size: var(--fs-body); color: var(--color-text); line-height: var(--lh-body); }
+h1 { font-family: var(--ff-heading); font-size: var(--fs-h1); font-weight: var(--fw-bold); color: var(--color-primary); line-height: var(--lh-heading); margin-top: var(--spacing-section); margin-bottom: var(--spacing-block); }
+h2 { font-family: var(--ff-heading); font-size: var(--fs-h2); font-weight: var(--fw-bold); color: var(--color-primary); line-height: var(--lh-heading); margin-top: var(--spacing-block); margin-bottom: 0.5em; }
+h3 { font-family: var(--ff-heading); font-size: var(--fs-h3); font-weight: var(--fw-bold); color: var(--color-text); line-height: var(--lh-heading); margin-top: var(--spacing-block); margin-bottom: 0.4em; }
+p { font-family: var(--ff-body); font-size: var(--fs-body); text-align: justify; text-indent: 2em; margin-bottom: var(--spacing-paragraph); }
+ul, ol { margin-bottom: var(--spacing-block); }
+li { font-family: var(--ff-body); font-size: var(--fs-body); line-height: var(--lh-body); margin-bottom: 0.3em; }
+table { width: 100%; border-collapse: collapse; margin-bottom: var(--spacing-block); }
+th { font-family: var(--ff-heading); font-size: var(--fs-small); font-weight: var(--fw-bold); background: var(--color-primary); color: var(--color-on-primary); border: 0.5px solid var(--color-border); padding: 6px 8px; text-align: left; }
+td { font-family: var(--ff-body); font-size: var(--fs-small); border: 0.5px solid var(--color-border); padding: 5px 8px; vertical-align: top; }
+pre { font-family: var(--ff-mono); font-size: var(--fs-small); background: var(--color-bg); border: 0.5px solid var(--color-border); padding: 10px 12px; margin-bottom: var(--spacing-block); white-space: pre-wrap; }
+code { font-family: var(--ff-mono); font-size: var(--fs-small); }
+.toc-list, .toc-list ol, .toc-list ul { list-style: none; }
+.toc-list li { margin-bottom: 0.4em; }
+.toc-title { text-align: center; font-family: var(--ff-heading); font-size: var(--fs-h1); font-weight: var(--fw-bold); color: var(--color-primary); text-indent: 0; margin-bottom: 1em; }
+.cover-title { text-align: center; font-family: var(--ff-heading); font-size: var(--fs-cover-title); font-weight: var(--fw-bold); color: var(--color-primary); text-indent: 0; margin-top: 3cm; margin-bottom: 0.8cm; }
+.cover-sub { text-align: center; font-family: var(--ff-heading); font-size: var(--fs-h2); color: var(--color-muted); text-indent: 0; margin-bottom: 2.5cm; }
+.cover-meta { text-align: center; font-family: var(--ff-body); font-size: var(--fs-body); color: var(--color-text); text-indent: 0; margin-bottom: 0.5em; }
+.lead { font-family: var(--ff-body); font-size: var(--fs-body); text-indent: 0; color: var(--color-muted); margin-bottom: var(--spacing-block); }
+.callout { border-left: 3px solid var(--color-primary); background: var(--color-callout-bg); padding: 8px 12px; text-indent: 0; margin-bottom: var(--spacing-block); }
+.warn { border-left: 3px solid var(--color-warn-line); background: var(--color-warn-bg); padding: 8px 12px; text-indent: 0; margin-bottom: var(--spacing-block); }
+.fig { text-align: center; text-indent: 0; margin-bottom: 0.3em; }
+.fig-cap { text-align: center; font-family: var(--ff-heading); font-size: var(--fs-small); color: var(--color-muted); text-indent: 0; margin-bottom: var(--spacing-block); }
+.mock { width: 100%; border-collapse: collapse; margin-bottom: 0; }
+.mock td { border: 0.5px solid var(--color-border); padding: 8px; vertical-align: top; font-size: var(--fs-small); font-family: var(--ff-body); line-height: 1.5; }
+.mock-cover { background: var(--color-callout-bg); font-family: var(--ff-heading); }
+.mock-nav { background: var(--color-bg); width: 16%; }
+.mock-imgcell { width: 38%; }
+.mock-chain { width: 100%; border-collapse: collapse; margin-bottom: var(--spacing-block); }
+.mock-chain td { border: 0.5px solid var(--color-border); padding: 6px; text-align: center; font-size: var(--fs-small); line-height: 1.4; background: var(--color-step-bg); }
+.mock-chain td.ok { background: var(--color-ok-bg); }
+</style>
+</head>
+<body>
+
+<section role="cover">
+  <p class="cover-title">产品化与插件化<br>落地方向</p>
+  <p class="cover-sub">SHEIN AI 创新挑战赛 · O2 AI 商品审核官</p>
+  <p class="cover-meta">含主界面示意与 10 天排期</p>
+  <p class="cover-meta">作品提交截止：2026 年 12 月 9 日 23:59</p>
+  <p class="cover-meta">编制日期：2026 年 11 月 29 日</p>
+</section>
+
+<section role="cover">
+<nav class="doc-toc" aria-label="文档目录">
+  <p class="toc-title">目录</p>
+  <ol class="toc-list">
+    <li><a href="#s1">一、为什么"先做这 25 分"是对的</a></li>
+    <li><a href="#s2">二、产品化：16 项按性价比分三档</a></li>
+    <li><a href="#s2a">2.1　主界面该长什么样</a></li>
+    <li><a href="#s2b">2.2　三档优先级</a></li>
+    <li><a href="#s2c">2.3　三个值得做的杀手锏</a></li>
+    <li><a href="#s2d">2.4　三个必踩的坑</a></li>
+    <li><a href="#s3">三、插件化：一个守边界，一个查证据</a></li>
+    <li><a href="#s4">四、10 天排期</a></li>
+    <li><a href="#s5">五、下一步：两样可直接开工的东西</a></li>
+    <li><a href="#s6">附录：产品化 16 项操作速查表</a></li>
+  </ol>
+</nav>
+</section>
+
+<section role="body" data-page-restart="1">
+
+<h1 id="s1">一、为什么"先做这 25 分"是对的</h1>
+<p class="lead">一句话结论：这 25 分是整场比赛里唯一不卡在你们模型效果上的分数。</p>
+<p>整套评分是 100 分：基础 45 分、进阶 30 分、产品化 15 分、插件化 10 分。前 75 分全部取决于"你们审得准不准"，而没有自己的审核模型就无从谈起。但后 25 分不同——插件化只需要三份数据：题目输入、系统输出、标准答案，这三样官方公开集里全都有；产品化只需要一套能跑起来的产物，用样例跑出来的"假但合法"的数据就能把绝大部分操作点亮。</p>
+<p>所以"先把这两块做了"不是冒险，是把唯一可控的分数先锁死。等模型那边跑通，再把产物换掉即可，界面和插件几乎不用改。</p>
+<p class="warn">&nbsp;&nbsp;唯一必须守住的前提：<strong>接口按最终契约写，别为假数据写死。</strong>一旦在界面里硬编码"刚好 60 条规则"，模型接进来那天就要全量重写，前面的工全部作废。</p>
+
+<h1 id="s2">二、产品化：16 项按性价比分三档</h1>
+<p>产品化 15 分由两部分组成：16 项操作各 0.5 分，共 8 分；双评审体验 4 项各 1.75 分，共 7 分。它考的不是页面漂亮，而是<strong>评委能不能自己找到、自己点通、看懂结果、遇到报错还知道下一步干什么</strong>。</p>
+
+<h2 id="s2a">2.1　主界面该长什么样</h2>
+<p>评委最想看的一屏，不是花哨首页，而是<strong>规则原文、证据框、结论三者同屏</strong>。看到这一屏，他三秒钟就能判断你们是真做了还是在讲 PPT。</p>
+<p class="fig"><img src="/Users/s/Desktop/黑客松/shein/output/o2-ready-20261129/assets/evidence_box.png" alt="包装正面实拍图，两处证据位置已用方框标出" style="width:430px"></p>
+<p class="fig-cap">图 1　证据定位：程序在图上框出"型号"与"材料编号"两行文字（真实公开集题目）</p>
+<p>下面是这一屏的分区示意。左侧是五个视图的导航，右侧是主体，顶部固定显示当前审核单元、规则版本和结论。</p>
+<table class="mock">
+  <tbody>
+  <tr><td colspan="3" class="mock-cover">审核单元 ua9df5…　｜　B001 · v3.0　｜　已冻结基线　｜　结论：pass</td></tr>
+  <tr>
+    <td class="mock-nav">五个视图<br><br>规则管理<br>构建任务<br><b>审核详情</b><br>版本对比<br>插件配置<br><br>重启后<br>状态不丢</td>
+    <td class="mock-imgcell" style="background:var(--color-bg);vertical-align:middle;text-align:center">［ 材料① 包装正面 ］<br>图上叠 2 个高亮框<br><span style="font-size:var(--fs-small);color:var(--color-muted)">点证据条目即高亮</span><br><br><span style="font-size:var(--fs-small);color:var(--color-muted)">材料① 包装正面 · 第 1 页<br>点击证据条目可高亮对应区域</span></td>
+    <td><b>规则原文 · 第 1 项</b><br>包装上应清晰展示一个"型号"字段和一个"材料编号"字段……材料编号应采用 QLAB- 后接 6 位十进制数字的形式。<br><br><b>证据 2 条 · 均可回查</b><br>型号：EDU-753（材料① 第1页）<br>材料编号：QLAB-753826（材料① 第1页）</td>
+  </tr>
+  </tbody>
+</table>
+<table class="mock-chain">
+  <tbody>
+  <tr>
+    <td>适用性<br>applicable</td>
+    <td>冲突<br>无</td>
+    <td>已证实不满足<br>0 项</td>
+    <td>影响结论的未知<br>0 项</td>
+    <td class="ok">结论<br>pass</td>
+  </tr>
+  </tbody>
+</table>
+<p class="fig-cap">图 2　审核详情页分区示意（低保真）：结论不是模型"说"出来的，而是五步判定链走出来的</p>
+<p>这张图里藏着三个得分点：点证据条目能高亮对应区域（07 证据定位）、规则原文和结论并排（08 规则原文追溯）、判定链每一步都能看到（结果可解释性）。这三样做出来，7 分的体验分基本就稳了。</p>
+
+<h2 id="s2b">2.2　三档优先级</h2>
+<p>16 项不是平权的，实现成本差很多。按"实现成本 ÷ 得分"分三档做：</p>
+<table>
+  <thead><tr><th>档位</th><th>包含哪几项</th><th>为什么这样排</th></tr></thead>
+  <tbody>
+    <tr><td><strong>第一档</strong><br>数据模型对了就自动满足<br>（8 项，约 4 分）</td><td>01 导入全部规则<br>02 重复导入<br>05 批量状态可核对<br>09 结果对比<br>10 重试幂等<br>12 结果导出<br>13 候选激活<br>14 版本回滚</td><td>这八项本质是同一件事：<strong>一张"任务状态表" + 一次 diff + 一个"当前用哪个版本"的指针</strong>。把这三样设计对，八项全亮。不要一项一项去做界面，先设计数据模型。</td></tr>
+    <tr><td><strong>第二档</strong><br>必须专门做<br>（3 项，可信度来源）</td><td>04 单条真实构建<br>07 证据定位<br>08 规则原文追溯</td><td>04 要真有进程和产物，不能假；07 要图上叠框；08 要原文片段和结论并排。这三项是"评委相信你们真做了"的唯一凭据。</td></tr>
+    <tr><td><strong>第三档</strong><br>最容易漏，分值一样<br>（5 项）</td><td>03 异常导入定位<br>06 失败过滤<br>11 中断恢复<br>15 插件配置<br>16 界面重启持久化</td><td>全是"负向场景"，没人爱做，但<strong>评委一定会点</strong>。尤其 03：他会拿一个故意写坏的文件导入，看你有没有显示行号和错误原因。</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s2c">2.3　三个值得做的杀手锏</h2>
+<ol>
+  <li><strong>点证据条目跳转高亮</strong>：列表里点一条，图片上对应的框亮起来。评委三秒理解你们在做什么。</li>
+  <li><strong>版本对比两列并排</strong>：同一件商品，B001 3.0 判 pass、3.1 判 reject，差异处标红。这是全场最好懂的演示，也顺手把 09 结果对比拿满。</li>
+  <li><strong>一键"干净环境重建 10 条"按钮</strong>：既证明批量可重建，也顺手把增量恢复那 3 分拿了。</li>
+</ol>
+
+<h2 id="s2d">2.4　三个必踩的坑</h2>
+<table>
+  <thead><tr><th>坑</th><th>后果</th><th>怎么避</th></tr></thead>
+  <tbody>
+    <tr><td>状态只存在内存里</td><td>16 重启持久化直接挂</td><td>第一天就落盘，SQLite 或 JSON 文件都行</td></tr>
+    <tr><td>五个视图做成五个独立页面</td><td>跳转丢状态，05 和 11 一起挂</td><td>单页应用，状态集中在一处</td></tr>
+    <tr><td>把"导入"做成假的（硬编码 60 条）</td><td>03 异常导入定位当场穿帮</td><td>真解析文件，错误定位到行号和记录</td></tr>
+  </tbody>
+</table>
+
+<h1 id="s3">三、插件化：一个守边界，一个查证据</h1>
+<p>先说清一件事：<strong>插件不参与审核，只做事后评估。</strong>审核结论由推理环节给出，插件只拿"输入、输出、标准答案"三份数据算分、挑错。插件一旦去调审核模型，就已经变成审核的一部分，结构隔离那 2 分直接没。</p>
+
+<h2>3.1　两个插件怎么分工</h2>
+<table>
+  <thead><tr><th>插件</th><th>负责什么</th><th>关键在哪</th></tr></thead>
+  <tbody>
+    <tr><td>A　结论质量</td><td>算总体正确率、确定结论准确率，合成质量分</td><td><strong>九种边界都要算对</strong>：全判 ambiguous、全部缺失、重复输出、执行错误、非法标签、错规则版本、多余单元、空集合、混合场景</td></tr>
+    <tr><td>B　证据依据</td><td>查每条证据引用是否成立</td><td>无效引用要分开报"材料不存在 / 页码越界"和"坐标错"；文件存在但内容不支持，<strong>不算有依据</strong></td></tr>
+  </tbody>
+</table>
+<p>插件接口的签名是固定的：输入题目、输出、标准答案、配置四样，返回的报告里必须有插件编号、版本、输入格式版本、指标、诊断、错误六个字段。少一个字段，这个插件就算不合格。</p>
+
+<h2>3.2　结构隔离那 2 分怎么拿</h2>
+<ul>
+  <li>插件跑在<strong>独立子进程</strong>里，输入传只读副本。</li>
+  <li>跑前跑后各算一次哈希，证明输入和原始输出没被改过。</li>
+  <li>超时直接终止，记 <code>plugin_timeout</code>，不能卡死主流程。</li>
+  <li>注册插件只改配置、不改代码，所以主流程文件哈希保持不变。</li>
+  <li>标准答案只进评测进程，构建和推理进程根本读不到。</li>
+</ul>
+
+<h2>3.3　三个坑</h2>
+<table>
+  <thead><tr><th>坑</th><th>后果</th></tr></thead>
+  <tbody>
+    <tr><td>插件里偷偷调审核模型</td><td>变成审核的一部分，隔离分归零</td></tr>
+    <tr><td>只算主指标，不算九种边界</td><td>插件功能 8 分丢一半</td></tr>
+    <tr><td>清单文件把自己算进哈希</td><td>死循环，永远算不出哈希</td></tr>
+  </tbody>
+</table>
+
+<h1 id="s4">四、10 天排期</h1>
+<p>从 11 月 29 日算起，到 12 月 9 日提交，实际可用 10 天。产品化和插件化必须与模型接入并行，不能串行等。</p>
+<table>
+  <thead><tr><th>时间</th><th>干什么</th><th>交付物</th></tr></thead>
+  <tbody>
+    <tr><td>11/29</td><td>用最小样例跑出"假但合法"的 64 条产物并落盘</td><td>可被界面和插件读取的产物目录</td></tr>
+    <tr><td>11/30–12/02</td><td>插件 A + 插件 B，配九种边界用例</td><td>用官方参考输出跑应得满分</td></tr>
+    <tr><td>11/30–12/06</td><td>产品化 16 项，每天对着清单打勾</td><td>五个视图可点通</td></tr>
+    <tr><td>12/03 起</td><td>接入真实模型，把假产物替换成真产物</td><td>真实审核结果</td></tr>
+    <tr><td>12/07–12/08</td><td>找三个完全不懂的人来点，卡在哪修哪</td><td>无阻塞的操作路径</td></tr>
+    <tr><td>12/09</td><td>录制演示、提交</td><td>作品</td></tr>
+  </tbody>
+</table>
+
+<h1 id="s5">五、下一步：两样可直接开工的东西</h1>
+<p>方向定了之后，有两样东西可以立刻做出来，让三个人有共同的标尺：</p>
+<ol>
+  <li><strong>40 项验收清单</strong>：16 项操作 + 4 项体验 + 16 项插件功能 + 4 项结构隔离，做成可打勾的表格，答辩前照着核对。这是三个人共用的进度标尺，今天就能开始打勾。</li>
+  <li><strong>插件骨架代码</strong>：含九种边界用例，跑起来就能验证算分对不对，不用等界面。</li>
+</ol>
+<p>建议先做第一样。因为它的作用是"统一三个人对'做完了'的定义"，而这件事越早做越省事。</p>
+<p class="callout">&nbsp;&nbsp;一句话方向：<strong>产品化别做"网站"，做"可核对的台账 + 一屏能看懂的证据"；插件化别做"更多指标"，做"边界情况都算对"。</strong></p>
+
+<h1 id="s6">附录：产品化 16 项操作速查表</h1>
+<p>打印出来贴在墙上，做完一项划一项。</p>
+<table>
+  <thead><tr><th>编号</th><th>操作</th><th>评委会怎么验</th></tr></thead>
+  <tbody>
+    <tr><td>01</td><td>导入全部规则</td><td>页面上能看到 60 条唯一编号和版本</td></tr>
+    <tr><td>02</td><td>重复导入</td><td>再导一次，记录数仍是 60，没有重复行</td></tr>
+    <tr><td>03</td><td>异常导入定位</td><td>导入坏文件，能看到行号或记录级错误，合法部分仍显示</td></tr>
+    <tr><td>04</td><td>单条真实构建</td><td>点某条规则，能看到真实构建过程和产物</td></tr>
+    <tr><td>05</td><td>批量状态可核对</td><td>各状态数量加起来等于 60，且与列表一致</td></tr>
+    <tr><td>06</td><td>失败过滤</td><td>筛"失败"得到的条数与现场造的错误数一致</td></tr>
+    <tr><td>07</td><td>证据定位</td><td>展示正确的材料、页码和区域，不错页</td></tr>
+    <tr><td>08</td><td>规则原文追溯</td><td>能看到指定版本和对应原文片段</td></tr>
+    <tr><td>09</td><td>结果对比</td><td>新增错误、已修复、未变化三个数都对</td></tr>
+    <tr><td>10</td><td>重试幂等</td><td>连点两次只产生一个有效新任务，旧记录保留</td></tr>
+    <tr><td>11</td><td>中断恢复</td><td>中途断掉再启动，显示恢复状态并续跑，已完成不丢</td></tr>
+    <tr><td>12</td><td>结果导出</td><td>导出的行数、编号、版本、指标与页面一致</td></tr>
+    <tr><td>13</td><td>候选激活</td><td>激活后新推理绑定候选版本</td></tr>
+    <tr><td>14</td><td>版本回滚</td><td>回到指定基线版本，哈希也对得上</td></tr>
+    <tr><td>15</td><td>插件配置</td><td>禁用某插件后调用次数为 0，其他插件仍有报告</td></tr>
+    <tr><td>16</td><td>界面重启持久化</td><td>重启后规则、任务、结果、插件配置都在，编号不变</td></tr>
+  </tbody>
+</table>
+
+</section>
+</body>
+</html>

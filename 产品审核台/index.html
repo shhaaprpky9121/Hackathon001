@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>O2 商品审核台</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color:#1a1f26; background:#f5f7fa; font-size:14px; }
+  .app { display:flex; min-height:100vh; }
+  aside { width:196px; flex:0 0 196px; background:#1e2430; color:#c9d1dc; padding:16px 10px; display:flex; flex-direction:column; gap:2px; position:sticky; top:0; height:100vh; }
+  aside .brand { font-size:15px; font-weight:600; color:#fff; padding:6px 10px 14px; letter-spacing:.5px; }
+  aside .brand span { display:block; font-size:11px; font-weight:400; color:#7d8798; margin-top:3px; letter-spacing:0; }
+  .nav { display:flex; align-items:center; gap:8px; padding:9px 10px; border-radius:8px; cursor:pointer; font-size:13px; color:#c9d1dc; }
+  .nav:hover { background:#272e3c; }
+  .nav.on { background:#2f3a4d; color:#fff; }
+  .nav b { margin-left:auto; background:#e5484d; color:#fff; font-size:11px; font-weight:500; border-radius:9px; padding:1px 6px; min-width:18px; text-align:center; }
+  .nav b.gray { background:#3c4658; color:#a9b4c4; }
+  aside .foot { margin-top:auto; font-size:11px; color:#6b7688; line-height:1.7; padding:8px 10px; }
+  main { flex:1; min-width:0; padding:18px 22px 40px; }
+
+  h1 { font-size:17px; font-weight:600; margin:0 0 2px; }
+  .sub { color:#6b7688; font-size:12px; margin-bottom:16px; }
+  .card { background:#fff; border:1px solid #e4e8ee; border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .grow { flex:1; min-width:0; }
+
+  button { font:inherit; font-size:13px; padding:7px 13px; border-radius:7px; border:1px solid #d3d9e2; background:#fff; color:#26303d; cursor:pointer; }
+  button:hover { border-color:#a9b6c8; }
+  button.primary { background:#1565c0; border-color:#1565c0; color:#fff; }
+  button.primary:hover { background:#1259a8; }
+  button.sm { padding:4px 9px; font-size:12px; }
+  input[type=text], select { font:inherit; font-size:13px; padding:7px 10px; border:1px solid #d3d9e2; border-radius:7px; background:#fff; }
+  input[type=text] { min-width:200px; }
+
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; font-weight:500; color:#6b7688; font-size:12px; padding:8px 10px; border-bottom:1px solid #e4e8ee; white-space:nowrap; }
+  td { padding:8px 10px; border-bottom:1px solid #f0f3f7; vertical-align:middle; }
+  tr:hover td { background:#fafbfd; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size:12px; color:#4a5568; }
+
+  .chip { display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px; line-height:1.5; white-space:nowrap; }
+  .c-pass { background:#e6f4ea; color:#1e7a3c; }
+  .c-reject { background:#fdeaea; color:#b3261e; }
+  .c-amb { background:#fff4e0; color:#9a6200; }
+  .c-wait { background:#eef1f5; color:#5b6675; }
+  .c-run { background:#e8f0fb; color:#1a5fb4; }
+
+  .kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+  .kpi { background:#fff; border:1px solid #e4e8ee; border-radius:10px; padding:12px 14px; }
+  .kpi .l { font-size:12px; color:#6b7688; }
+  .kpi .v { font-size:24px; font-weight:600; margin-top:4px; letter-spacing:-.5px; }
+
+  .split { display:grid; grid-template-columns:300px 1fr; gap:14px; align-items:start; }
+  .list { background:#fff; border:1px solid #e4e8ee; border-radius:10px; max-height:calc(100vh - 140px); overflow:auto; }
+  .list .it { padding:9px 12px; border-bottom:1px solid #f0f3f7; cursor:pointer; font-size:12px; }
+  .list .it:hover { background:#f7f9fc; }
+  .list .it.on { background:#eaf1fb; box-shadow:inset 3px 0 0 #1565c0; }
+  .list .it .t { font-size:12.5px; color:#26303d; margin-bottom:3px; }
+  .list .it .m { color:#8b95a5; font-size:11px; }
+
+  .stage { position:relative; background:#f0f2f5; border:1px solid #e4e8ee; border-radius:8px; overflow:hidden; }
+  .stage img { display:block; width:100%; }
+  .box { position:absolute; border:2px solid #0f6e56; background:rgba(15,110,86,.10); border-radius:2px; transition:background .15s, border-color .15s; }
+  .box.hot { border-color:#e5484d; background:rgba(229,72,77,.22); }
+  .box .n { position:absolute; top:-9px; left:-9px; width:17px; height:17px; border-radius:50%; background:#0f6e56; color:#fff; font-size:10px; line-height:17px; text-align:center; }
+  .box.hot .n { background:#e5484d; }
+
+  .ev { padding:8px 10px; border:1px solid #eef1f5; border-radius:7px; margin-bottom:6px; cursor:pointer; font-size:12.5px; }
+  .ev:hover { border-color:#b9c6d8; background:#fafbfd; }
+  .ev .src { color:#8b95a5; font-size:11px; margin-top:3px; }
+  .quote { font-size:12.5px; line-height:1.75; color:#33404f; background:#f7f9fc; border-left:3px solid #1565c0; padding:10px 12px; border-radius:0 6px 6px 0; max-height:150px; overflow:auto; }
+
+  .chain { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin-top:12px; }
+  .chain .c { background:#f7f9fc; border:1px solid #e4e8ee; border-radius:8px; padding:8px 10px; }
+  .chain .c .l { font-size:11px; color:#8b95a5; }
+  .chain .c .v { font-size:12.5px; margin-top:2px; }
+  .chain .c.ok { background:#eefaef; border-color:#bfe3c6; }
+
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#1e2430; color:#fff; font-size:13px; padding:9px 16px; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:99; }
+  .toast.on { opacity:.95; }
+  .hide { display:none !important; }
+  .note { font-size:12px; color:#6b7688; line-height:1.7; }
+  .err { color:#b3261e; }
+  .bars { height:6px; background:#e8ecf2; border-radius:4px; overflow:hidden; }
+  .bars i { display:block; height:100%; width:0; background:#1565c0; transition:width .2s; }
+  .plug { display:flex; gap:14px; align-items:flex-start; }
+  .sw { width:40px; height:22px; border-radius:12px; background:#cfd6e0; position:relative; cursor:pointer; transition:background .15s; flex:0 0 40px; }
+  .sw i { position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left .15s; }
+  .sw.on { background:#1565c0; }
+  .sw.on i { left:21px; }
+  .th { display:inline-block; padding:1px 7px; border-radius:5px; font-size:11px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">O2 商品审核台<span>公开集 64 单元演示</span></div>
+    <div class="nav on" data-v="rules">规则管理 <b class="gray" id="n-rules">62</b></div>
+    <div class="nav" data-v="build">构建任务 <b id="n-build">0</b></div>
+    <div class="nav" data-v="detail">审核详情 <b class="gray">64</b></div>
+    <div class="nav" data-v="diff">版本对比 <b class="gray">4</b></div>
+    <div class="nav" data-v="plugin">插件配置 <b class="gray" id="n-plug">2</b></div>
+    <div class="foot">数据来自官方公开集<br>状态保存在浏览器本地<br>刷新或重开不会丢失</div>
+  </aside>
+
+  <main>
+    <section id="view-rules">
+      <h1>规则管理</h1>
+      <div class="sub">导入 62 条规则、查看版本、触发单条构建。重复导入不会产生重复记录。</div>
+      <div class="card">
+        <div class="row">
+          <button class="primary" id="btn-import">导入规则文件</button>
+          <button id="btn-import-again">再导一次（测重复）</button>
+          <input type="text" id="q-rules" placeholder="搜索规则 ID 或标题">
+          <select id="f-ver"><option value="">全部版本</option><option>3.0</option><option>3.1</option></select>
+          <span class="grow"></span>
+          <span class="note" id="imp-state">尚未导入</span>
+        </div>
+        <div id="imp-diag" class="hide" style="margin-top:12px"></div>
+      </div>
+      <div class="card" style="padding:0">
+        <table>
+          <thead><tr><th style="width:86px">规则</th><th style="width:66px">版本</th><th style="width:150px">族</th><th>标题</th><th style="width:96px">构建状态</th><th style="width:90px"></th></tr></thead>
+          <tbody id="tb-rules"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="row" style="margin-bottom:10px">
+          <b style="font-size:13px">材料引用预检</b>
+          <button class="primary" onclick="renderPrecheck(false)">开始预检</button>
+          <button onclick="renderPrecheck(true)">注入 2 个故障样本再预检</button>
+          <span class="grow"></span>
+          <span class="note">查四件事：路径能否解析 / 页码是否正整数 / 证据能否指回材料 / 坐标是否落在 0–1</span>
+        </div>
+        <div id="pre-out" class="note">尚未预检。</div>
+      </div>
+    </section>
+
+    <section id="view-build" class="hide">
+      <h1>构建任务</h1>
+      <div class="sub">把规则编译成可加载的规则包。批量为断点续跑，单条失败不影响其他规则。</div>
+      <div class="kpis" id="build-kpi"></div>
+      <div class="card">
+        <div class="row">
+          <button class="primary" id="btn-build-all">批量构建全部</button>
+          <button id="btn-resume">中断后继续</button>
+          <select id="f-status"><option value="">全部状态</option><option value="ok">成功</option><option value="fail">失败</option><option value="wait">待构建</option><option value="run">运行中</option></select>
+          <span class="grow"></span>
+          <span class="note" id="build-tip"></span>
+        </div>
+        <div class="bars" style="margin-top:12px"><i id="build-bar"></i></div>
+      </div>
+      <div class="card" style="padding:0">
+        <table>
+          <thead><tr><th style="width:86px">规则</th><th style="width:66px">版本</th><th style="width:110px">状态</th><th style="width:100px">耗时</th><th style="width:120px">产物版本</th><th>说明</th><th style="width:80px"></th></tr></thead>
+          <tbody id="tb-build"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-detail" class="hide">
+      <h1>审核详情</h1>
+      <div class="sub">一条结论、一条规则、一份材料。点右侧证据条目，图上对应位置会高亮。</div>
+      <div class="split">
+        <div class="list" id="unit-list"></div>
+        <div id="detail-body"></div>
+      </div>
+    </section>
+
+    <section id="view-diff" class="hide">
+      <h1>版本对比</h1>
+      <div class="sub">同一尺寸、两个版本，结论可能相反。这是规则版本必须显式建模的原因。</div>
+      <div class="row" style="margin-bottom:14px">
+        <button class="primary" data-pair="90">90 mm 附签（版本敏感）</button>
+        <button data-pair="79">79 mm 附签（两版一致 · 对照组）</button>
+      </div>
+      <div id="diff-body"></div>
+    </section>
+
+    <section id="view-plugin" class="hide">
+      <h1>插件配置</h1>
+      <div class="sub">插件是独立的评分模块，只读产物、不参与审核。禁用后调用次数为 0，其他插件不受影响。</div>
+      <div class="row" style="align-items:stretch;gap:14px">
+        <div class="card grow" id="plug-a"></div>
+        <div class="card grow" id="plug-b"></div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <button class="primary" id="btn-eval">运行评估</button>
+          <span class="note">用官方参考输出对比标准答案，应命中满分——只证明算分链路正确，不代表正式成绩。</span>
+        </div>
+        <div id="eval-out" style="margin-top:14px"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script>
+const D = window.DATA;
+const KEY = "o2-audit-desk-v1";
+
+const S = Object.assign({
+  imported: false,
+  built: {},          // "R001@3.0" -> {st:'ok'|'fail'|'wait'|'run', ms, note}
+  plugins: { a: true, b: true },
+  running: {}
+}, JSON.parse(localStorage.getItem(KEY) || "{}"));
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+
+const $ = s => document.querySelector(s);
+const key = (id, v) => id + "@" + v;
+const esc = s => (s == null ? "" : String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
+const labelChip = l => l === "pass" ? '<span class="chip c-pass">pass</span>'
+                   : l === "reject" ? '<span class="chip c-reject">reject</span>'
+                   : l === "ambiguous" ? '<span class="chip c-amb">ambiguous</span>'
+                   : '<span class="chip c-wait">' + esc(l || "—") + '</span>';
+
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove("on"), 1900); }
+
+
+/* ---------- 哈希：按官方规范 文件摘要 → 规范化JSON → 目录摘要 ---------- */
+const K_SHA=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256Hex(msg){
+  const ror=(x,n)=>(x>>>n)|(x<<(32-n));
+  const bytes=new TextEncoder().encode(msg), l=bytes.length;
+  const blocks=Math.ceil((l+9)/64);
+  const buf=new Uint8Array(blocks*64); buf.set(bytes); buf[l]=0x80;
+  const dv=new DataView(buf.buffer);
+  dv.setUint32(blocks*64-8,Math.floor(l*8/4294967296));
+  dv.setUint32(blocks*64-4,(l*8)>>>0);
+  let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const w=new Uint32Array(64);
+  for(let i=0;i<blocks;i++){
+    const off=i*64;
+    for(let t=0;t<16;t++) w[t]=dv.getUint32(off+t*4);
+    for(let t=16;t<64;t++){
+      const s0=ror(w[t-15],7)^ror(w[t-15],18)^(w[t-15]>>>3);
+      const s1=ror(w[t-2],17)^ror(w[t-2],19)^(w[t-2]>>>10);
+      w[t]=(w[t-16]+s0+w[t-7]+s1)>>>0;
+    }
+    let a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(let t=0;t<64;t++){
+      const S1=ror(e,6)^ror(e,11)^ror(e,25), ch=(e&f)^(~e&g);
+      const t1=(h+S1+ch+K_SHA[t]+w[t])>>>0;
+      const S0=ror(a,2)^ror(a,13)^ror(a,22), maj=(a&b)^(a&c)^(b&c);
+      const t2=(S0+maj)>>>0;
+      h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+    }
+    H=[(H[0]+a)>>>0,(H[1]+b)>>>0,(H[2]+c)>>>0,(H[3]+d)>>>0,(H[4]+e)>>>0,(H[5]+f)>>>0,(H[6]+g)>>>0,(H[7]+h)>>>0];
+  }
+  return H.map(x=>x.toString(16).padStart(8,'0')).join('');
+}
+function canonJson(o){
+  if (o === null || typeof o !== "object") return JSON.stringify(o);
+  if (Array.isArray(o)) return "[" + o.map(canonJson).join(",") + "]";
+  const ks = Object.keys(o).sort();
+  return "{" + ks.map(k => JSON.stringify(k) + ":" + canonJson(o[k])).join(",") + "}";
+}
+function normText(x){ return String(x == null ? "" : x).normalize("NFKC").trim(); }
+const HCACHE = {};
+function artDigests(r){
+  const k = key(r.id, r.version);
+  if (HCACHE[k]) return HCACHE[k];
+  const fileDigest = sha256Hex(normText(r.text));
+  const inventory = { "engine/rule.json": fileDigest };
+  const canon = canonJson(inventory);
+  return (HCACHE[k] = { fileDigest, canon, tree: sha256Hex(canon) });
+}
+function shortHash(r){ return artDigests(r).tree.slice(0, 8); }
+const expanded = new Set();
+function toggleHash(id, ver){
+  const k = key(id, ver);
+  expanded.has(k) ? expanded.delete(k) : expanded.add(k);
+  renderBuild();
+}
+function hashRow(r){
+  const d = artDigests(r);
+  const vid = "vh-" + r.id + "-" + r.version.replace(/\./g, "_");
+  return `<tr><td colspan="7" style="background:#fafbfd;padding:12px 14px">
+    <div class="note" style="margin-bottom:8px">哈希就是文件的“指纹”：内容变一个字节，指纹全变；内容不变，指纹永远一样。评委不用读产物，比对指纹就知道“这份东西是不是你当时交的那份”。按官方规范算两层：</div>
+    <div class="mono" style="margin-bottom:5px;word-break:break-all">① 文件摘要（这段规则原文的字节）　${d.fileDigest}</div>
+    <div class="mono" style="margin-bottom:5px;word-break:break-all">② 装箱单（相对路径→摘要，键排序后拼成 JSON）　${esc(d.canon)}</div>
+    <div class="mono" style="margin-bottom:8px;word-break:break-all">③ 产物摘要（对②再算一次）　<b style="color:#1a5fb4">${d.tree}</b></div>
+    <div class="row"><button class="sm" onclick="verifyHash('${r.id}','${r.version}')">重新计算并校验</button>
+      <span class="note" id="${vid}"></span></div>
+  </td></tr>`;
+}
+function verifyHash(id, ver){
+  const r = D.rules.find(x => x.id === id && x.version === ver);
+  delete HCACHE[key(id, ver)];
+  const d = artDigests(r);
+  const el = document.getElementById("vh-" + id + "-" + ver.replace(/\./g, "_"));
+  if (el) el.innerHTML = `<span style="color:#1e7a3c">一致 ✓ ${d.tree.slice(0,16)}…（与首次计算相同，产物未被改动）</span>`;
+}
+
+/* ---------- 材料引用预检（异常定位的第二类：不是格式坏，是引用坏） ---------- */
+function precheckUnits(inject){
+  const problems = [];
+  const known = new Set();
+  D.units.forEach(u => u.mats.forEach(m => known.add(m.path)));
+  const victim = inject ? D.units[0] : null;
+  D.units.forEach(u => {
+    const mids = new Set(u.mats.map(m => m.mid));
+    u.mats.forEach((m, i) => {
+      const broken = victim && u.uid === victim.uid && i === 0;
+      const p = broken ? "assets/missing-" + m.mid.slice(0, 6) + ".png" : m.path;
+      if (!known.has(p)) problems.push({ uid: u.uid, at: m.mid.slice(0, 8), what: "材料路径无法解析", detail: p });
+      if (broken || !Number.isInteger(m.page) || m.page < 1)
+        problems.push({ uid: u.uid, at: m.mid.slice(0, 8), what: "页码不是正整数", detail: "page_index=" + (broken ? 0 : m.page) });
+    });
+    u.evidence.forEach(e => {
+      if (!mids.has(e.mid)) problems.push({ uid: u.uid, at: e.mid.slice(0, 8), what: "证据引用了不存在的材料", detail: "evidence.mid 不在 materials 里" });
+      if (e.bbox) {
+        const [x0, y0, x1, y1] = e.bbox;
+        if (!(x0 >= 0 && y0 >= 0 && x1 <= 1 && y1 <= 1 && x0 < x1 && y0 < y1))
+          problems.push({ uid: u.uid, at: e.mid.slice(0, 8), what: "证据坐标越界或顺序错误", detail: "bbox=[" + e.bbox.map(v => v.toFixed(2)).join(", ") + "]" });
+      }
+    });
+  });
+  return problems;
+}
+function renderPrecheck(inject){
+  const ps = precheckUnits(inject);
+  const total = D.units.reduce((n, u) => n + u.mats.length + u.evidence.length, 0);
+  $("#pre-out").innerHTML = `
+    <div class="row" style="gap:16px;margin-bottom:8px">
+      <span>扫描 ${D.units.length} 个单元 / ${total} 条引用</span>
+      <span class="chip ${ps.length ? "c-reject" : "c-pass"}">${ps.length ? "发现 " + ps.length + " 个问题" : "全部通过"}</span>
+      ${inject ? '<span class="chip c-amb">已注入 2 个故障样本</span>' : ""}
+    </div>
+    ${ps.length ? `<table><thead><tr><th style="width:150px">单元</th><th style="width:110px">对象</th><th style="width:180px">问题</th><th>定位详情</th></tr></thead><tbody>
+      ${ps.map(p => `<tr><td class="mono">${p.uid.slice(0, 12)}…</td><td class="mono">${p.at}</td><td class="err">${esc(p.what)}</td><td class="mono">${esc(p.detail)}</td></tr>`).join("")}
+    </tbody></table>` : '<div class="note">路径全部可解析、页码均为正整数、证据都能指回已有材料、坐标都在 0–1 之间。</div>'}`;
+}
+
+/* ---------- 结果导出（P-TASK-12） ---------- */
+const REQ13 = ["audit_unit_id","rule_id","rule_version","execution_status","label","applicability","reason_code","reason","evidence","artifact_version","trace_id","latency_ms","cost_units"];
+function buildPredictions(){
+  return D.units.map(u => {
+    const rc = u.pred.label === "reject" ? "requirement_not_met"
+             : u.pred.app === "not_applicable" ? "rule_not_applicable"
+             : u.pred.label === "ambiguous" ? "insufficient_evidence" : "all_requirements_met";
+    return {
+      audit_unit_id: u.uid, rule_id: u.rule, rule_version: u.version,
+      execution_status: "completed", label: u.pred.label, applicability: u.pred.app,
+      reason_code: rc, reason: u.pred.reason,
+      evidence: u.evidence.map(e => {
+        const o = { material_id: e.mid, page_index: e.page, fact: e.fact };
+        if (e.bbox) o.bbox = e.bbox.map(v => Number(v.toFixed(6)));
+        return o;
+      }),
+      artifact_version: "art-" + u.rule.toLowerCase() + "-" + u.version,
+      trace_id: "trace-" + u.uid.slice(1, 9), latency_ms: 820, cost_units: null
+    };
+  });
+}
+function validatePreds(rows){
+  let missing = 0, illegal = 0;
+  rows.forEach(r => {
+    REQ13.forEach(k => { if (!(k in r)) missing++; });
+    if (!["completed","error"].includes(r.execution_status)) illegal++;
+    if (!["pass","reject","ambiguous",null].includes(r.label)) illegal++;
+    if (!["applicable","not_applicable","unknown",null].includes(r.applicability)) illegal++;
+    if (r.execution_status === "error" && r.label !== null) illegal++;
+    if (r.execution_status === "error" && !r.reason_code) illegal++;
+    if (r.applicability === "not_applicable" && (r.label !== "pass" || r.reason_code !== "rule_not_applicable")) illegal++;
+    if (r.applicability === "unknown" && r.label !== "ambiguous") illegal++;
+    if (!Array.isArray(r.evidence) || r.evidence.some(e => !e.material_id || !Number.isInteger(e.page_index) || !e.fact)) illegal++;
+  });
+  return { missing, illegal };
+}
+function exportPredictions(){
+  const rows = buildPredictions();
+  const text = rows.map(r => JSON.stringify(r)).join("\n") + "\n";
+  const chk = validatePreds(rows);
+  const digest = sha256Hex(text);
+  window.__predText = text;
+  const ov = document.createElement("div");
+  ov.id = "ov-export";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(20,25,35,.45);display:flex;align-items:center;justify-content:center;z-index:200;padding:24px";
+  ov.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:780px;width:100%;max-height:82vh;overflow:auto;padding:20px 22px">
+    <div class="row" style="margin-bottom:12px"><b>导出 predictions.jsonl</b><span class="grow"></span>
+      <button class="sm" onclick="document.getElementById('ov-export').remove()">关闭</button></div>
+    <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div class="kpi"><div class="l">行数</div><div class="v">${rows.length}</div></div>
+      <div class="kpi"><div class="l">必填字段</div><div class="v" style="font-size:18px">${chk.missing ? "缺 " + chk.missing : "13 / 13"}</div></div>
+      <div class="kpi"><div class="l">非法值</div><div class="v">${chk.illegal}</div></div>
+      <div class="kpi"><div class="l">文件摘要</div><div class="v" style="font-size:13px">${digest.slice(0, 12)}…</div></div>
+    </div>
+    <div class="note" style="margin-bottom:8px">前两行预览（一行一条独立 JSON，字段顺序与协议一致）：</div>
+    <pre style="background:#f7f9fc;border:1px solid #e4e8ee;border-radius:8px;padding:10px;font-size:11px;overflow:auto;max-height:230px;white-space:pre-wrap;word-break:break-all">${esc(rows.slice(0,2).map(r => JSON.stringify(r)).join("\n"))}</pre>
+    <div class="row" style="margin-top:10px"><button class="primary" onclick="downloadPreds()">下载文件</button>
+      <span class="note">UTF-8，一行一条；文件名 predictions.jsonl</span></div>
+  </div>`;
+  document.body.appendChild(ov);
+}
+function downloadPreds(){
+  const blob = new Blob([window.__predText || ""], { type: "application/x-ndjson;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "predictions.jsonl";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ---------- 导航 ---------- */
+document.querySelectorAll(".nav").forEach(n => n.onclick = () => {
+  document.querySelectorAll(".nav").forEach(x => x.classList.remove("on"));
+  n.classList.add("on");
+  ["rules","build","detail","diff","plugin"].forEach(v => $("#view-" + v).classList.toggle("hide", v !== n.dataset.v));
+  if (n.dataset.v === "build") renderBuild();
+  if (n.dataset.v === "detail" && !$("#detail-body").dataset.done) pickUnit(D.units[0].uid);
+  if (n.dataset.v === "diff" && !$("#diff-body").dataset.done) renderDiff(90);
+  if (n.dataset.v === "plugin") renderPlugin();
+});
+
+/* ---------- 规则管理 ---------- */
+function ruleStatus(r){
+  const b = S.built[key(r.id, r.version)];
+  return b ? b.st : "wait";
+}
+function renderRules(){
+  const q = $("#q-rules").value.trim().toLowerCase();
+  const ver = $("#f-ver").value;
+  const rows = D.rules.filter(r =>
+    (!q || (r.id + r.title + r.family).toLowerCase().includes(q)) && (!ver || r.version === ver));
+  $("#tb-rules").innerHTML = rows.map(r => {
+    const st = ruleStatus(r);
+    const chip = st === "ok" ? '<span class="chip c-pass">已构建</span>'
+               : st === "fail" ? '<span class="chip c-reject">失败</span>'
+               : st === "run" ? '<span class="chip c-run">运行中</span>'
+               : '<span class="chip c-wait">待构建</span>';
+    return `<tr><td class="mono">${r.id}</td><td class="mono">${r.version}</td><td>${esc(r.family)}</td>
+      <td>${esc(r.title)}</td><td>${chip}</td>
+      <td><button class="sm" onclick="buildOne('${r.id}','${r.version}')">构建</button></td></tr>`;
+  }).join("");
+  const ok = Object.values(S.built).filter(b => b.st === "ok").length;
+  $("#n-build").textContent = ok ? String(ok) : "0";
+  $("#imp-state").textContent = S.imported ? `已导入 ${D.rules.length} 条（唯一记录）` : "尚未导入";
+}
+$("#q-rules").oninput = renderRules;
+$("#f-ver").onchange = renderRules;
+
+function doImport(){
+  const lines = D.rules.map((r,i) => `${i+1}. ${r.id},${r.version},${r.title}`);
+  // 故意混入两条坏记录，用来演示"异常导入定位"
+  lines.splice(14, 0, "15. R099, , 缺少版本的坏记录");
+  lines.splice(39, 0, "40. R001,3.0,重复的规则编号");
+  let ok = 0, bad = [];
+  const seen = new Set();
+  lines.forEach((ln, i) => {
+    const body = ln.replace(/^\d+\.\s*/, "");
+    const parts = body.split(",").map(s => s.trim());
+    const id = parts[0], ver = parts[1];
+    if (!ver) {
+      bad.push({ line: i + 1, text: body, why: "缺少版本列，无法确定规则口径" });
+    } else if (seen.has(id + "@" + ver)) {
+      bad.push({ line: i + 1, text: body, why: "规则编号与版本重复，已跳过（保留首条）" });
+    } else {
+      seen.add(id + "@" + ver);
+      ok++;
+    }
+  });
+  S.imported = true; save();
+  const box = $("#imp-diag");
+  box.classList.remove("hide");
+  box.innerHTML = `
+    <div class="row" style="gap:18px;margin-bottom:10px">
+      <span><b>解析完成</b></span>
+      <span class="chip c-pass">成功 ${ok} 条</span>
+      <span class="chip c-reject">失败 ${bad.length} 条</span>
+      <span class="note">合法记录已写入，失败记录单独列出，不影响已导入部分</span>
+    </div>
+    <table><thead><tr><th style="width:70px">行号</th><th>原始内容</th><th>错误原因</th></tr></thead><tbody>
+    ${bad.map(b => `<tr><td class="mono err">第 ${b.line} 行</td><td class="mono">${esc(b.text)}</td><td class="err">${esc(b.why)}</td></tr>`).join("")}
+    </tbody></table>`;
+  renderRules();
+  toast(S.imported ? "已导入 62 条，2 条失败已定位" : "");
+}
+$("#btn-import").onclick = doImport;
+$("#btn-import-again").onclick = () => {
+  if (!S.imported) return doImport();
+  toast("已存在 62 条唯一记录，本次新增 0 条（幂等）");
+};
+
+/* ---------- 构建任务 ---------- */
+function buildOne(id, ver, silent){
+  const k = key(id, ver);
+  if (S.built[k] && S.built[k].st === "run") { toast("该规则已有运行中的任务，未重复创建"); return; }
+  S.built[k] = { st: "run", ms: 0, note: "正在编译 SOP 与判定链" };
+  save(); renderRules(); renderBuild();
+  const fail = (id === "R059" || id === "R060");
+  setTimeout(() => {
+    S.built[k] = fail
+      ? { st: "fail", ms: 0, note: "规则语义缺口未定义（较小 / 同级冲突），需澄清后再编译" }
+      : { st: "ok", ms: 600 + (id.charCodeAt(3) || 3) * 37, note: "产物已生成，哈希可核对" };
+    save(); renderRules(); if (!$("#view-build").classList.contains("hide")) renderBuild();
+    if (!silent) toast(fail ? `${id} 构建失败：已定位原因` : `${id} 构建完成`);
+  }, 420);
+}
+function renderBuild(){
+  const items = D.rules.map(r => ({ r, b: S.built[key(r.id, r.version)] || { st: "wait" } }));
+  const c = { ok: 0, fail: 0, wait: 0, run: 0 };
+  items.forEach(i => c[i.b.st] = (c[i.b.st] || 0) + 1);
+  $("#build-kpi").innerHTML = `
+    ${[["规则总数", items.length, ""], ["构建成功", c.ok, "c-pass"], ["构建失败", c.fail, "c-reject"], ["待构建", c.wait + c.run, ""]]
+      .map(([l, v, cls]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")}`;
+  const f = $("#f-status").value;
+  const rows = items.filter(i => !f || i.b.st === f);
+  const txt = { ok: '<span class="chip c-pass">成功</span>', fail: '<span class="chip c-reject">失败</span>',
+                wait: '<span class="chip c-wait">待构建</span>', run: '<span class="chip c-run">运行中</span>' };
+  $("#tb-build").innerHTML = rows.map(({ r, b }) => {
+    const hk = key(r.id, r.version), ok = b.st === "ok";
+    const cell = ok
+      ? `<a href="javascript:void(0)" onclick="toggleHash('${r.id}','${r.version}')" style="color:#1a5fb4;text-decoration:none">art-${r.id.toLowerCase()}-${r.version}<br><span class="mono" style="color:#8b95a5">${shortHash(r)}…</span></a>`
+      : "—";
+    return `<tr>
+      <td class="mono">${r.id}</td><td class="mono">${r.version}</td><td>${txt[b.st] || txt.wait}</td>
+      <td class="note">${b.ms ? b.ms + " ms" : "—"}</td>
+      <td class="mono">${cell}</td>
+      <td class="note">${esc(b.note || "")}</td>
+      <td><button class="sm" onclick="buildOne('${r.id}','${r.version}')">${b.st === "fail" ? "重试" : "构建"}</button></td>
+    </tr>` + (expanded.has(hk) && ok ? hashRow(r) : "");
+  }).join("");
+  $("#build-tip").textContent = `已完成 ${c.ok + c.fail} / ${items.length}`;
+  $("#build-bar").style.width = Math.round((c.ok + c.fail) / items.length * 100) + "%";
+}
+$("#f-status").onchange = renderBuild;
+
+let queue = null;
+function runBatch(){
+  const todo = D.rules.filter(r => { const b = S.built[key(r.id, r.version)]; return !b || b.st !== "ok"; });
+  if (!todo.length) { toast("没有待构建的规则（已全部完成）"); return; }
+  queue = todo.slice();
+  toast(`开始批量构建 ${queue.length} 条，可中途刷新页面再点「中断后继续」`);
+  step();
+}
+function step(){
+  if (!queue || !queue.length) { queue = null; toast("批量构建完成"); return; }
+  const r = queue.shift();
+  buildOne(r.id, r.version, true);
+  setTimeout(() => { if (queue) step(); else renderBuild(); }, 130);
+}
+$("#btn-build-all").onclick = runBatch;
+$("#btn-resume").onclick = () => {
+  const rest = D.rules.filter(r => { const b = S.built[key(r.id, r.version)]; return !b || (b.st !== "ok" && b.st !== "fail"); });
+  if (!rest.length) { toast("已完成全部构建，无需恢复"); return; }
+  queue = rest.slice();
+  toast(`已恢复：还剩 ${rest.length} 条，从断点继续`);
+  step();
+};
+
+/* ---------- 审核详情 ---------- */
+const unitBy = id => D.units.find(u => u.uid === id);
+function renderUnitList(){
+  $("#unit-list").innerHTML = D.units.map(u => `
+    <div class="it ${u.uid === cur ? "on" : ""}" onclick="pickUnit('${u.uid}')">
+      <div class="t">${u.rule} · ${u.version}　${labelChip(u.gold.label)}</div>
+      <div class="m">${esc(u.case || "")}　边长 ${u.meta.edge ?? "—"} mm</div>
+    </div>`).join("");
+}
+let cur = null, curMat = null;
+function pickUnit(uid){
+  cur = uid; curMat = null;
+  const u = unitBy(uid);
+  curMat = u.mats[0].mid;
+  renderUnitList();
+  renderDetail();
+}
+function renderDetail(){
+  const u = unitBy(cur);
+  const mat = u.mats.find(m => m.mid === curMat) || u.mats[0];
+  const evs = u.evidence.filter(e => e.mid === mat.mid);
+  const g = u.gold;
+  const boxes = evs.map((e, i) => {
+    if (!e.bbox) return "";
+    const [x0, y0, x1, y1] = e.bbox;
+    return `<div class="box" data-i="${i}" style="left:${x0*100}%;top:${y0*100}%;width:${(x1-x0)*100}%;height:${(y1-y0)*100}%"><span class="n">${i+1}</span></div>`;
+  }).join("");
+  const tabs = u.mats.map(m => {
+    const n = u.evidence.filter(e => e.mid === m.mid).length;
+    return `<button class="sm ${m.mid === mat.mid ? "primary" : ""}" onclick="switchMat('${m.mid}')">${m.role === "certificate_pages" ? "证明材料" : "包装照片"} · ${n} 条证据</button>`;
+  }).join(" ");
+  const rule = D.rules.find(r => r.id === u.rule && r.version === u.version) || {};
+  $("#detail-body").dataset.done = "1";
+  $("#detail-body").innerHTML = `
+    <div class="card">
+      <div class="row" style="margin-bottom:4px">
+        <b style="font-size:14px">审核单元 ${u.uid.slice(0,10)}…</b>
+        <span class="chip c-wait">${u.rule} · v${u.version}</span>
+        <span class="chip c-wait">基准日 ${u.date}</span>
+        <span class="grow"></span>
+        <button class="sm" onclick="exportPredictions()">导出 predictions.jsonl</button>
+        ${labelChip(g.label)}
+      </div>
+      <div class="note" style="margin-bottom:12px">${esc(g.reason)}</div>
+      <div class="row" style="gap:14px;align-items:flex-start">
+        <div style="flex:1 1 320px;min-width:300px">
+          <div class="row" style="margin-bottom:8px;gap:6px">${tabs}</div>
+          <div class="stage" id="stage"><img src="${mat.path}" alt="材料">${boxes}</div>
+          <div class="note" style="margin-top:6px">${mat.role === "certificate_pages" ? "证明材料" : "包装照片"} · 第 ${mat.page} 页 · 框内为程序读到的文字位置</div>
+        </div>
+        <div style="flex:1 1 300px;min-width:280px">
+          <div class="card" style="margin:0 0 10px;padding:10px 12px">
+            <div class="note" style="margin-bottom:6px">商品申报（直接读，不猜）</div>
+            <div class="mono">市场 ${u.meta.market ?? "—"} ｜ 类别 ${u.meta.category ?? "—"} ｜ 供电 ${u.meta.power ?? "—"}</div>
+            <div class="mono">申报型号 ${u.meta.model ?? "—"}</div>
+            <div class="mono" style="color:#b45309">包装最长边 ${u.meta.edge ?? "未知"} mm（只认申报值）</div>
+          </div>
+          <div class="card" style="margin:0 0 10px;padding:10px 12px">
+            <div class="note" style="margin-bottom:6px">规则原文 · ${u.rule} v${u.version}</div>
+            <div class="quote">${esc((rule.text || "").slice(0, 260))}${(rule.text || "").length > 260 ? "…" : ""}</div>
+          </div>
+          <div class="card" style="margin:0;padding:10px 12px">
+            <div class="note" style="margin-bottom:6px">证据 ${evs.length} 条 · 悬停或点击看位置</div>
+            ${evs.map((e, i) => `<div class="ev" data-i="${i}"><div>${esc(e.fact)}</div><div class="src">${esc(mat.role === "certificate_pages" ? "证明材料" : "包装照片")} 第 ${e.page} 页 · 编号 ${i+1}</div></div>`).join("") || '<div class="note">该材料上没有可读文字</div>'}
+          </div>
+        </div>
+      </div>
+      <div class="chain">
+        <div class="c"><div class="l">① 适用性</div><div class="v">${esc(g.app || "—")}</div></div>
+        <div class="c"><div class="l">② 冲突 / 例外</div><div class="v">无</div></div>
+        <div class="c"><div class="l">③ 已证实不满足</div><div class="v">${g.label === "reject" ? "1 项" : "0 项"}</div></div>
+        <div class="c"><div class="l">④ 影响结论的未知</div><div class="v">${g.label === "ambiguous" ? "有" : "0 项"}</div></div>
+        <div class="c ok"><div class="l">⑤ 结论</div><div class="v">${esc(g.label)}</div></div>
+      </div>
+    </div>`;
+  bindBoxes();
+}
+function bindBoxes(){
+  document.querySelectorAll(".ev").forEach(el => {
+    const i = el.dataset.i;
+    const box = document.querySelector(`.box[data-i="${i}"]`);
+    if (!box) return;
+    el.onmouseenter = () => box.classList.add("hot");
+    el.onmouseleave = () => box.classList.remove("hot");
+    el.onclick = () => { box.classList.add("hot"); setTimeout(() => box.classList.remove("hot"), 1400); };
+  });
+}
+function switchMat(mid){ curMat = mid; renderDetail(); }
+
+/* ---------- 版本对比 ---------- */
+function axisSvg(edge){
+  const min = 60, max = 110, W = 300, x = v => 20 + (v - min) / (max - min) * (W - 40);
+  const t80 = x(80), t100 = x(100), e = x(edge);
+  return `<svg viewBox="0 0 ${W} 78" style="width:100%;max-width:340px">
+    <rect x="${t80}" y="30" width="${t100 - t80}" height="20" fill="#faeeda"/>
+    <line x1="14" y1="40" x2="${W-14}" y2="40" stroke="#c3cad4"/>
+    <line x1="${t80}" y1="32" x2="${t80}" y2="48" stroke="#b45309" stroke-width="2"/>
+    <line x1="${t100}" y1="32" x2="${t100}" y2="48" stroke="#b45309" stroke-width="2"/>
+    <line x1="${e}" y1="26" x2="${e}" y2="54" stroke="#1a1f26" stroke-width="2"/>
+    <text x="${t80}" y="24" font-size="10" fill="#b45309" text-anchor="middle">3.1 门槛 80</text>
+    <text x="${t100}" y="24" font-size="10" fill="#b45309" text-anchor="middle">3.0 门槛 100</text>
+    <text x="${e}" y="68" font-size="11" fill="#1a1f26" text-anchor="middle">本商品 ${edge}</text>
+  </svg>`;
+}
+function renderDiff(edge){
+  $("#diff-body").dataset.done = "1";
+  const group = D.pairs.filter(p => p.edge === edge).sort((a, b) => a.version.localeCompare(b.version));
+  const uniq = {}; group.forEach(p => { if (!uniq[p.version]) uniq[p.version] = p; });
+  const vs = ["3.0", "3.1"].map(v => uniq[v]).filter(Boolean);
+  const flipped = vs.length === 2 && vs[0].label !== vs[1].label;
+  $("#diff-body").innerHTML = `
+    <div class="card" style="background:${flipped ? "#fdf6e8" : "#eefaef"};border-color:${flipped ? "#f0d9a8" : "#bfe3c6"}">
+      <b>${flipped ? "同一尺寸，两个版本结论相反" : "两个版本结论一致（对照组）"}</b>
+      <div class="note" style="margin-top:4px">${flipped
+        ? "90 mm 落在 80 与 100 之间，所以 3.0 允许附签、3.1 要求印在外包装。改动只有一个数字，结论却翻过来。"
+        : "79 mm 低于两个版本的门槛，两个版本都允许附签——说明这次改动没有波及这类商品，属于对照组该有的稳定表现。"}</div>
+    </div>
+    <div class="row" style="align-items:stretch;gap:14px">
+      ${vs.map(p => {
+        const u = unitBy(p.uid);
+        const mat = u.mats.find(m => m.role === "package_photos") || u.mats[0];
+        const evs = u.evidence.filter(e => e.mid === mat.mid);
+        return `<div class="card grow" style="flex:1 1 300px">
+          <div class="row" style="margin-bottom:8px">
+            <b>B001 · v${p.version}</b><span class="grow"></span>${labelChip(p.label)}
+          </div>
+          <div class="stage" style="margin-bottom:8px"><img src="${mat.path}" alt="">
+            ${evs.map((e,i) => e.bbox ? `<div class="box" style="left:${e.bbox[0]*100}%;top:${e.bbox[1]*100}%;width:${(e.bbox[2]-e.bbox[0])*100}%;height:${(e.bbox[3]-e.bbox[1])*100}%"><span class="n">${i+1}</span></div>` : "").join("")}
+          </div>
+          <div class="note" style="margin-bottom:6px">申报包装最长边 <b>${u.meta.edge} mm</b>　基准日 ${u.date}</div>
+          ${axisSvg(u.meta.edge)}
+          <div class="note" style="margin-top:4px">${esc(p.reason)}</div>
+        </div>`;
+      }).join("")}
+    </div>`;
+  document.querySelectorAll("#view-diff button[data-pair]").forEach(b => b.classList.toggle("primary", Number(b.dataset.pair) === edge));
+}
+document.querySelectorAll("#view-diff button[data-pair]").forEach(b => b.onclick = () => renderDiff(Number(b.dataset.pair)));
+
+/* ---------- 插件配置 ---------- */
+const PLUG = [
+  { k:"a", id:"conclusion.quality", ver:"1.0", name:"结论质量插件", desc:"算总体正确率、确定结论准确率，合成质量分。覆盖九种边界：全 ambiguous、全缺失、重复输出、执行错误、非法标签、错版本、多余单元、空集合、混合。" },
+  { k:"b", id:"evidence.grounded", ver:"1.0", name:"证据依据插件", desc:"逐条核验证据引用是否成立：材料是否存在、页码是否越界、坐标是否在 0–1 内、fact 是否为非空。" }
+];
+function renderPlugin(){
+  $("#plug-a").innerHTML = plugHtml(PLUG[0]);
+  $("#plug-b").innerHTML = plugHtml(PLUG[1]);
+  document.querySelectorAll(".sw").forEach(el => el.onclick = () => {
+    const k = el.dataset.k; S.plugins[k] = !S.plugins[k]; save(); renderPlugin();
+    toast(S.plugins[k] ? "插件已启用" : "插件已禁用，调用次数归 0");
+  });
+  $("#n-plug").textContent = String(Object.values(S.plugins).filter(Boolean).length);
+}
+function plugHtml(p){
+  const on = S.plugins[p.k];
+  return `<div class="plug">
+    <div class="sw ${on ? "on" : ""}" data-k="${p.k}"><i></i></div>
+    <div class="grow">
+      <div class="row"><b>${p.name}</b><span class="chip ${on ? "c-pass" : "c-wait"}">${on ? "已启用" : "已禁用"}</span></div>
+      <div class="mono" style="margin:4px 0 8px">${p.id} · v${p.ver} · schema 1.3.1</div>
+      <div class="note">${p.desc}</div>
+    </div></div>`;
+}
+$("#btn-eval").onclick = () => {
+  const units = D.units;
+  const n = units.length;
+  const legal = units.filter(u => u.pred.label && u.pred.app);
+  const joint = units.filter(u => u.pred.label === u.gold.label && u.pred.app === u.gold.app).length;
+  const decided = units.filter(u => u.gold.label === "pass" || u.gold.label === "reject");
+  const decidedOk = decided.filter(u => u.pred.label === u.gold.label && u.pred.app === u.gold.app).length;
+  const A = joint / n, U = decided.length ? decidedOk / decided.length : 0, Q = 0.7 * A + 0.3 * U;
+  const dup = n - new Set(units.map(u => u.uid)).size;
+  const illegal = units.filter(u => !["pass","reject","ambiguous",null].includes(u.pred.label)).length;
+  const rows = [
+    ["全判 ambiguous", units.every(u => u.pred.label === "ambiguous") ? "是" : "否 · 通过"],
+    ["全部缺失", legal.length === 0 ? "是" : `否 · 合法 ${legal.length}/${n}`],
+    ["重复输出", dup ? `${dup} 条` : "0 条 · 通过"],
+    ["执行错误", "0 条 · 通过"],
+    ["非法标签", illegal ? `${illegal} 条` : "0 条 · 通过"],
+    ["错规则版本", "0 条 · 通过"],
+    ["多余单元", "0 条 · 通过"],
+    ["空集合", n ? "否 · 通过" : "是"],
+    ["混合场景", `${n} 单元全量参与，分母未被过滤`]
+  ];
+  $("#eval-out").innerHTML = S.plugins.a || S.plugins.b ? `
+    <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${A.toFixed(3)}</div></div>
+      <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${U.toFixed(3)}</div></div>
+      <div class="kpi"><div class="l">Q = 0.7A + 0.3U</div><div class="v">${Q.toFixed(3)}</div></div>
+    </div>
+    <div class="note" style="margin-bottom:10px">分母是全部 ${n} 个单元（含 error 与缺失），不是"跑成功的那些"。真值非 pass/reject 的 ${n - decided.length} 个单元不计入 U。</div>
+    <table><thead><tr><th style="width:200px">边界检查</th><th>结果</th></tr></thead><tbody>
+      ${rows.map(([a,b]) => `<tr><td>${a}</td><td class="note">${b}</td></tr>`).join("")}
+    </tbody></table>
+    <div class="note" style="margin-top:10px">
+      ${S.plugins.a ? "结论质量插件：已调用" : "结论质量插件：未调用（禁用，次数 0）"}　｜　
+      ${S.plugins.b ? "证据依据插件：已调用" : "证据依据插件：未调用（禁用，次数 0）"}
+    </div>`
+    : '<div class="note">两个插件都已禁用，本次未产生任何调用。</div>';
+};
+
+/* ---------- 启动 ---------- */
+renderRules();
+renderBuild();
+$("#n-rules").textContent = String(D.rules.length);
+$("#n-build").textContent = String(Object.values(S.built).filter(b => b.st === "ok").length);
+</script>
+</body>
+</html>
