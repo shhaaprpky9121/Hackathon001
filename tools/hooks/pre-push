@@ -1,0 +1,10 @@
+#!/bin/sh
+# 推送前检查：是否落后远端（落后就推，可能顶掉别人的提交）
+python3 "$(git rev-parse --show-toplevel)/tools/preflight.py" --push
+rc=$?
+if [ $rc -eq 1 ]; then
+  echo ""
+  echo "推送被拦下。先 git pull --rebase 再推。"
+  exit 1
+fi
+exit 0

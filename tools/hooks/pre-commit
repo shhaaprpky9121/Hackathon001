@@ -1,0 +1,11 @@
+#!/bin/sh
+# 提交前体检：垃圾文件 / 密钥 / 大文件
+# 临时跳过：git commit --no-verify
+python3 "$(git rev-parse --show-toplevel)/tools/preflight.py"
+rc=$?
+if [ $rc -eq 1 ]; then
+  echo ""
+  echo "提交被拦下。修好上面的阻断项，或确认无误后用 git commit --no-verify 跳过。"
+  exit 1
+fi
+exit 0
