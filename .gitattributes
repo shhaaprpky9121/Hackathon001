@@ -1,0 +1,21 @@
+# 统一换行符，避免 Windows / macOS 互相改整行
+* text=auto eol=lf
+
+# 二进制：告诉 Git 不要尝试文本 diff 与自动合并
+# 这类文件冲突时只能人工选一份，因此务必短周期提交（见 CONTRIBUTING.md）
+*.xlsx  binary
+*.xls   binary
+*.docx  binary
+*.doc   binary
+*.pptx  binary
+*.pdf   binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.mov   binary
+*.mp4   binary
+*.zip   binary
+
+# 这些是脚本生成物，diff 里不必展开
+output/规则台账_62行判定口径补全.bak.xlsx binary
