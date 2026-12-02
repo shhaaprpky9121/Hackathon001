@@ -22,6 +22,16 @@ node_modules/
 output/台账_初审前备份.xlsx
 output/规则台账_62行判定口径补全.bak.xlsx
 
+# Office 打开文件时产生的锁文件（Excel / WPS / 腾讯文档）
+.~*
+~$*
+*.tmp
+
+# 表格 / 文档工具的工作目录
+output/.tmp-*/
+output/excel-*/
+output/docx-*/
+
 # 助手本地状态（项目工作记录，仅本机保留）
 .workbuddy/
 
