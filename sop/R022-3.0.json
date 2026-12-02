@@ -1,0 +1,107 @@
+{
+  "template_only": false,
+  "rule_id": "R022",
+  "rule_version": "3.0",
+  "title": "小包装附签例外",
+  "source_quotes": [
+    "package_longest_edge_mm 小于 80 时，材料编号可位于固定附签；大于或等于 80 时须在外包装。",
+    "尺寸缺失判为 ambiguous，不从照片估计。"
+  ],
+  "sop": {
+    "applicability": {
+      "fields": [],
+      "source": "原文无触发条件，无条件 applicable；尺寸缺失仍 applicable 按证据不足"
+    },
+    "facts_to_check": [
+      "package_longest_edge_mm(from metadata)",
+      "carrier",
+      "tag_connected"
+    ],
+    "evidence_requirements": [
+      "material_id + page_index + fact",
+      "0-1 normalized bbox when locatable"
+    ],
+    "normalization": [
+      "model: NFKC + trim; O!=0, I!=1"
+    ],
+    "decision_order": [
+      "S01 material availability",
+      "S02 applicability",
+      "S03 conflict",
+      "S04 confirmed not-met -> reject",
+      "S05 unknown -> ambiguous",
+      "S06 all met -> pass"
+    ],
+    "label_conditions": {
+      "pass": [
+        "applicable and all required conditions confirmed met"
+      ],
+      "reject": [
+        "applicable and confirmed not-met in complete clear scope"
+      ],
+      "ambiguous": [
+        "applicability unknown OR applicable but evidence insufficient"
+      ]
+    },
+    "clarifications": [
+      "80mm 仅属 R022，禁止与 B001 3.0 的 100mm 或 B001 3.1 的 80mm 共用常量：虽数值相同但语义独立"
+    ]
+  },
+  "build_policy": {
+    "atomic_capabilities": [
+      "read_metadata",
+      "parse_facts_from_materials",
+      "apply_gate",
+      "run_atomic_decider",
+      "assemble_evidence",
+      "serialize_output"
+    ],
+    "reuse_decisions": [
+      "6-step skeleton and applicability gate are shared by all rules",
+      "only decision_type + params differ per rule"
+    ],
+    "data_requirements": [
+      "metadata fields named in policy",
+      "materials with declared roles"
+    ],
+    "labeling_plan": {
+      "bbox_normalized": true
+    },
+    "model_and_tool_config": {
+      "model": "external config only; extracts facts, never the label"
+    },
+    "evaluation_plugins": [
+      "o2.quality",
+      "o2.evidence"
+    ],
+    "quality_gates": {
+      "output_schema": "output.schema.json 1.3.1",
+      "evidence_required": true
+    },
+    "resource_budget": {},
+    "promotion_conditions": [
+      "candidate not worse than baseline on protected set"
+    ],
+    "rollback_conditions": [
+      "candidate worse on protected set"
+    ]
+  },
+  "artifact": {
+    "version": "r022-3.0-policy-v1",
+    "source_hash": "",
+    "dependencies": [
+      "engine/generic.py",
+      "engine/normalize.py"
+    ]
+  },
+  "policy_params": {
+    "decision_type": "size_carrier",
+    "size_threshold_mm": 80,
+    "threshold_op": "lt_allows_tag",
+    "applicability": {
+      "fields": [],
+      "values": {}
+    },
+    "_applicability_source": "原文无触发条件，无条件 applicable；尺寸缺失仍 applicable 按证据不足"
+  }
+}

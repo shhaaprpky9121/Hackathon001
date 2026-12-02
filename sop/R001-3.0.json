@@ -1,0 +1,115 @@
+{
+  "template_only": false,
+  "rule_id": "R001",
+  "rule_version": "3.0",
+  "title": "包装主视图完整性",
+  "source_quotes": [
+    "所有有外包装的商品，须提交一张可见包装主面四个边界的实拍图。",
+    "未提交主视图，或明确裁去任一边界，判为 reject；遮挡导致不能确认边界时判为 ambiguous。"
+  ],
+  "sop": {
+    "applicability": {
+      "fields": [
+        "has_outer_package"
+      ],
+      "values": {
+        "has_outer_package": true
+      },
+      "false": "not_applicable + pass",
+      "unknown": "unknown + ambiguous",
+      "source": "原文「所有有外包装的商品」；字典§3列 has_outer_package"
+    },
+    "facts_to_check": [
+      "main_view_submitted",
+      "four_edges_visible",
+      "edges_cropped",
+      "edges_obscured"
+    ],
+    "evidence_requirements": [
+      "material_id + page_index + fact",
+      "0-1 normalized bbox when locatable"
+    ],
+    "normalization": [
+      "model: NFKC + trim; O!=0, I!=1"
+    ],
+    "decision_order": [
+      "S01 material availability",
+      "S02 applicability",
+      "S03 conflict",
+      "S04 confirmed not-met -> reject",
+      "S05 unknown -> ambiguous",
+      "S06 all met -> pass"
+    ],
+    "label_conditions": {
+      "pass": [
+        "applicable and all required conditions confirmed met"
+      ],
+      "reject": [
+        "applicable and confirmed not-met in complete clear scope"
+      ],
+      "ambiguous": [
+        "applicability unknown OR applicable but evidence insufficient"
+      ]
+    },
+    "clarifications": []
+  },
+  "build_policy": {
+    "atomic_capabilities": [
+      "read_metadata",
+      "parse_facts_from_materials",
+      "apply_gate",
+      "run_atomic_decider",
+      "assemble_evidence",
+      "serialize_output"
+    ],
+    "reuse_decisions": [
+      "6-step skeleton and applicability gate are shared by all rules",
+      "only decision_type + params differ per rule"
+    ],
+    "data_requirements": [
+      "metadata fields named in policy",
+      "materials with declared roles"
+    ],
+    "labeling_plan": {
+      "bbox_normalized": true
+    },
+    "model_and_tool_config": {
+      "model": "external config only; extracts facts, never the label"
+    },
+    "evaluation_plugins": [
+      "o2.quality",
+      "o2.evidence"
+    ],
+    "quality_gates": {
+      "output_schema": "output.schema.json 1.3.1",
+      "evidence_required": true
+    },
+    "resource_budget": {},
+    "promotion_conditions": [
+      "candidate not worse than baseline on protected set"
+    ],
+    "rollback_conditions": [
+      "candidate worse on protected set"
+    ]
+  },
+  "artifact": {
+    "version": "r001-3.0-policy-v1",
+    "source_hash": "",
+    "dependencies": [
+      "engine/generic.py",
+      "engine/normalize.py"
+    ]
+  },
+  "policy_params": {
+    "decision_type": "material_presence",
+    "applicability": {
+      "fields": [
+        "has_outer_package"
+      ],
+      "values": {
+        "has_outer_package": true
+      }
+    },
+    "_applicability_source": "原文「所有有外包装的商品」；字典§3列 has_outer_package"
+  }
+}

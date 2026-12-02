@@ -49,19 +49,28 @@ def build(out_dir):
 
     policies = {}
     versions = []
-    for name in ("B001-3.0.json", "B001-3.1.json"):
-        d = json.loads((SRC / name).read_text(encoding="utf-8"))
+    for name in sorted(SRC.glob("*.json")):
+        if name.name.startswith("manifest"):
+            continue
+        d = json.loads(name.read_text(encoding="utf-8"))
+        if d.get("template_only") is not False:
+            continue
         rid, ver = d["rule_id"], d["rule_version"]
         # source_hash 用规则原文文件的实际摘要回填，不手写
-        rule_src = SRC.parent / "O2_AI商品审核官_资料包" / "01_规则包" / f"基础规则B001_{ver}.json"
+        if rid == "B001":
+            rule_src = (SRC.parent / "O2_AI商品审核官_资料包" / "01_规则包"
+                        / f"基础规则B001_{ver}.json")
+        else:
+            rule_src = SRC.parent / "O2_AI商品审核官_资料包" / "01_规则包" / "进阶规则60条.jsonl"
         if rule_src.exists():
             d["artifact"]["source_hash"] = file_digest(rule_src)
+        d["artifact"]["policy_file"] = name.name
         policies[f"{rid}@{ver}"] = d
         versions.append((rid, ver, d["artifact"]["version"]))
 
     (eng / "policy.json").write_text(
         json.dumps(policies, ensure_ascii=False, indent=1), encoding="utf-8")
-    for f in ("decide.py", "normalize.py"):
+    for f in ("decide.py", "normalize.py", "generic.py"):
         shutil.copy2(SRC / "engine" / f, eng / f)
 
     engine_sha, inv, canon = path_digest(eng)
