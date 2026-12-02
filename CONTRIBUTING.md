@@ -123,3 +123,69 @@ git pull --ff-only origin main
 未完成的工作也应及时提交并推送到自己的分支，便于备份和接力；不要用 `git add -A` 把临时文件、编辑器锁文件或密钥一起提交。合并后再更新 `main`。
 
 **本地 commit 不等于备份到远端。** 没 push 之前，别人看不到，你的机器出问题就全丢了。
+
+---
+
+## 八、两人真的改了同一份 xlsx，怎么救
+
+**先接受现实：Git 救不了这一步。** xlsx 是二进制，报告只有一句 `binary files differ`，
+不会告诉你谁改了哪格。所以冲突发生后，唯一可操作的做法是**把两份拆到单元格粒度逐格比对**。
+
+```bash
+# 1. 先拉远端（这一步会失败，因为二进制冲突，正常）
+git pull --rebase
+#    → CONFLICT (binary): 规则台账_62行判定口径补全.xlsx
+
+# 2. 把你的版本另存一份，别丢
+cp 规则台账_62行判定口径补全.xlsx /tmp/我的版本.xlsx
+
+# 3. 用远端那份覆盖，再和你的逐格对比
+git checkout --theirs 规则台账_62行判定口径补全.xlsx    # 或 --ours，取决于你现在站在哪边
+python3 tools/xlsx_cell_diff.py /tmp/我的版本.xlsx --other 规则台账_62行判定口径补全.xlsx
+```
+
+输出长这样，一行一格，改了什么一目了然：
+
+```
+【01_规则台账】
+  K25   改  <100mm 可用附签
+          →  <80mm 可用附签
+  H26   增  尺寸缺失仍 applicable
+```
+
+然后按**格子地址**把两边的改动合进一份，重新提交。**永远不要整份覆盖**——整份覆盖等于宣布
+「对方那半天的活白干了」，而且不会有任何报错。
+
+比较完记得删除临时文件，把工作区恢复干净：
+
+```bash
+git rebase --abort      # 若刚才 pull --rebase 卡在冲突里
+rm -f /tmp/我的版本.xlsx
+```
+
+---
+
+## 九、每人装一次提交钩子（30 秒）
+
+仓库自带两个钩子，能在**垃圾文件、密钥、落后远端还硬推**这三类事故发生时把你拦下来：
+
+| 钩子 | 拦什么 |
+| --- | --- |
+| `pre-commit` | `.DS_Store`、Office 锁文件 `.~xxx`、`*.bak.xlsx`、`__pycache__`、明文密钥、超过 20MB 的文件 |
+| `pre-push` | 落后远端还推送（会顶掉别人刚推的提交）、你与远端同时改了同一个二进制文件 |
+
+**每个克隆只需执行一次**（钩子放在 `tools/hooks/`，随仓库同步，但要告诉 git 去哪找）：
+
+```bash
+git config core.hooksPath tools/hooks
+```
+
+手动体检也可以：
+
+```bash
+python3 tools/preflight.py           # 查暂存区
+python3 tools/preflight.py --all     # 连未跟踪文件一起查
+python3 tools/preflight.py --push    # 推送前额外查是否落后
+```
+
+确认无误要强行跳过：`git commit --no-verify`。
