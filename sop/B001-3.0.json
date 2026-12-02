@@ -1,0 +1,147 @@
+{
+  "template_only": false,
+  "rule_id": "B001",
+  "rule_version": "3.0",
+  "title": "可充电桌面灯包装型号与关联证明文件核验",
+  "source_quotes": [
+    "在练习市场 Q，申报类别为“桌面灯”且供电方式为“可充电”的单件商品，应按以下要求提交包装实拍图和一份关联证明文件。",
+    "包装最长边不小于 100 毫米时，标签应印制或粘贴在外包装上。包装最长边小于 100 毫米时，可使用固定在包装上的附签；实拍图必须同时显示附签与该包装的连接关系。不能仅凭单独附签照片确认符合。包装尺寸只读取申报值，不从照片测量。",
+    "确认规则适用后，先检查第 5 项定义的冲突；这些冲突优先判为 ambiguous，不从冲突材料中任意选择一份。"
+  ],
+  "sop": {
+    "applicability": {
+      "required_metadata": {
+        "market": "Q",
+        "category": "桌面灯",
+        "power_mode": "可充电"
+      },
+      "any_known_false": "not_applicable + pass + reason_code=rule_not_applicable",
+      "any_required_unknown": "unknown + ambiguous",
+      "size_unknown_is_applicable": true,
+      "note": "尺寸不是适用性条件；尺寸缺失仍 applicable。is_single_pack 原文未要求、真题输入未提供，不作适用条件。"
+    },
+    "facts_to_check": [
+      "package_model",
+      "package_material_id",
+      "same_label",
+      "carrier_type",
+      "tag_connection",
+      "cert_material_id",
+      "cert_covered_models",
+      "cert_valid_from",
+      "cert_valid_to",
+      "void_marks",
+      "conflicting_values"
+    ],
+    "evidence_requirements": [
+      "package fields: material_id + 0-1 bbox + fact",
+      "label boundary for same_label judgement",
+      "tag-to-package connection when size < threshold",
+      "certificate four fields with page_index and bbox",
+      "void marks scoped to their own label or page only"
+    ],
+    "normalization": [
+      "model: NFKC + trim; O is not 0; I is not 1",
+      "material_id: prefix must be uppercase QLAB- followed by exactly 6 decimal digits",
+      "date: real calendar date, compare with review_date inclusive"
+    ],
+    "decision_order": [
+      "S01 material availability -> error only on download/parse failure",
+      "S02 applicability: all four conditions conjunctive",
+      "S03 conflict check (item 5) BEFORE any not-met judgement",
+      "S04 confirmed not-met in complete clear scope -> reject",
+      "S05 influence-knowledge unknown -> ambiguous",
+      "S06 all applicable requirements met -> pass"
+    ],
+    "label_conditions": {
+      "pass": [
+        "applicable and no item-5 conflict",
+        "package model == declared_model after normalization",
+        "package material_id matches QLAB- + 6 digits",
+        "both fields on one identifiable label",
+        "size>=100 -> label on outer package; size<100 -> fixed tag with visible connection",
+        "certificate has all four fields, id matches, covers declared_model",
+        "valid_from <= review_date <= valid_to"
+      ],
+      "reject": [
+        "applicable, no conflict, and complete clear scope confirms: missing required field / split labels / wrong carrier / bad id format / model mismatch / uncovered model / missing or illegal date / out of period / isolated tag only"
+      ],
+      "ambiguous": [
+        "any of the four applicability conditions unknown",
+        "applicable but size unknown, field unreadable, carrier or tag connection uncertain",
+        "item-5 conflict between effective labels or effective certificates"
+      ]
+    },
+    "clarifications": []
+  },
+  "build_policy": {
+    "atomic_capabilities": [
+      "read_metadata",
+      "parse_facts_from_materials",
+      "normalize_model",
+      "validate_material_id",
+      "compare_size_threshold",
+      "check_date_window",
+      "detect_conflict",
+      "assemble_evidence",
+      "serialize_output"
+    ],
+    "reuse_decisions": [
+      "read_metadata / normalize_model / validate_material_id / check_date_window / serialize_output are shared by both versions",
+      "compare_size_threshold is parameterized by version, NEVER a shared constant"
+    ],
+    "data_requirements": [
+      "metadata.market/category/power_mode/declared_model/package_longest_edge_mm",
+      "task.review_date",
+      "materials with role in package_photos/tag_photos/certificate_pages"
+    ],
+    "labeling_plan": {
+      "target_count_rule": "annotate targets come from official 42 targets; this rule contributes its share",
+      "bbox_normalized": true
+    },
+    "model_and_tool_config": {
+      "model": "external config only; never hardcode key",
+      "role": "extract visible facts only, NOT the final label"
+    },
+    "evaluation_plugins": [
+      "o2.quality",
+      "o2.evidence"
+    ],
+    "quality_gates": {
+      "output_schema": "output.schema.json 1.3.1, additionalProperties false",
+      "evidence_required": "at least one non-empty evidence item for completed",
+      "version_isolation": "cache key includes rule_id + rule_version + material hash"
+    },
+    "resource_budget": {},
+    "promotion_conditions": [
+      "candidate not worse than baseline on protected set"
+    ],
+    "rollback_conditions": [
+      "candidate worse on protected set or fails protection checks"
+    ]
+  },
+  "artifact": {
+    "version": "b001-3.0-policy-v1",
+    "source_hash": "",
+    "dependencies": [
+      "engine/decide.py",
+      "engine/normalize.py"
+    ]
+  },
+  "policy_params": {
+    "size_threshold_mm": 100,
+    "threshold_op": "lt_allows_tag",
+    "required_material_id_pattern": "^QLAB-[0-9]{6}$",
+    "applicability_fields": [
+      "market",
+      "category",
+      "power_mode"
+    ],
+    "applicability_values": {
+      "market": "Q",
+      "category": "桌面灯",
+      "power_mode": "可充电"
+    },
+    "date_inclusive": true
+  }
+}
