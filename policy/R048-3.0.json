@@ -1,0 +1,176 @@
+{
+  "template_only": false,
+  "rule_id": "R048",
+  "rule_version": "3.0",
+  "source_quotes": [
+    "任务提供撤回日期的证明文件，在审核基准日期早于撤回日时可继续按有效期判断；在撤回日当天及之后判为 reject。撤回日合法但早于签发日则判为 ambiguous。"
+  ],
+  "sop": {
+    "applicability": {
+      "rule": "任务提供撤回日的场景适用。撤回信息缺失不能自行认定没有撤回，记录检查条件不足。",
+      "material_scope": "有任务撤回日期的证明文件"
+    },
+    "facts_to_check": [
+      "撤回日、签发日、有效期、审核日"
+    ],
+    "evidence_requirements": [
+      "签发、有效期，撤回/审核引用任务。每条证据含当前任务的material_id、整数page_index（源页）和非空fact。可定位时给0–1归一化bbox [x1,y1,x2,y2]；无法定位不编造，可整页引用说明。annotate目标必须给框，IoU≥0.5用于标注评分。"
+    ],
+    "normalization": [
+      "默认文本先做Unicode NFKC并去首尾空白；型号、编号及单条规则的更具体约定以规则总则为准。",
+      "metadata.withdrawal_date；顶层review_date；证明图读取签发和有效期",
+      "合法撤回日早于签发日优先ambiguous。正常时审核日<撤回日才可继续检查有效期；≥撤回日拒绝。"
+    ],
+    "decision_order": [
+      "先判断适用性；明确不适用→pass/not_applicable；适用条件未知→ambiguous/unknown。",
+      "撤回早于签发的明确时间冲突优先ambiguous。其余依审核日与撤回/有效期顺序处理。",
+      "再判已证实不满足→reject/applicable；再判影响结论的未知→ambiguous/applicable；全部满足→pass/applicable。"
+    ],
+    "label_conditions": {
+      "pass": [
+        "撤回时间关系无冲突，审核早于撤回且满足有效期。"
+      ],
+      "reject": [
+        "无前述时间冲突时，审核日在撤回当天/之后，或有效期明确不满足。"
+      ],
+      "ambiguous": [
+        "合法撤回早于签发；或必要日期缺失/不可读导致无法判断。"
+      ]
+    },
+    "clarifications": [
+      "无。本条与总则可确定判定口径；必要输入缺失或图像不可读属于证据不足。"
+    ],
+    "execution_error_boundary": "材料读取/下载失败、超时、模型或解析异常时 execution_status=error、label=null、error_code非空。业务缺件、不可读和规则缺口按本条处理。"
+  },
+  "build_policy": {
+    "status": "团队建设策略草案，待负责人批准与实测",
+    "atomic_capabilities": [
+      "读取任务与版本",
+      "图像事实抽取与对象归属",
+      "文本/型号/编号归一",
+      "日期与数值比较",
+      "规则优先级决策",
+      "证据定位与协议校验"
+    ],
+    "reuse_decisions": [
+      "通用步骤和证据结构跨规则复用；适用条件、阈值、例外、目标材料由单条规则配置",
+      "B001两版本只改变附签阈值，其他逻辑保持同源"
+    ],
+    "data_requirements": [
+      "只用任务输入、官方规则及公开开发材料；正式hidden参考答案隔离",
+      "缺失字段不推断为false、0或图片文字"
+    ],
+    "labeling_plan": {
+      "source": "官方标注目标与公开开发集",
+      "status": "待实测"
+    },
+    "model_and_tool_config": {
+      "source": "05_基础闭环工程/config.json",
+      "status": "需确认实际可调用模型与参数"
+    },
+    "evaluation_plugins": [
+      "结论质量",
+      "证据依据"
+    ],
+    "quality_gates": {
+      "required": "公开集与自建对照回归；标签和适用性联合正确；证据引用合法",
+      "thresholds": "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    },
+    "resource_budget": {
+      "status": "待测量并冻结"
+    },
+    "promotion_conditions": [
+      "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    ],
+    "rollback_conditions": [
+      "出现新增已证实错误或产物不匹配时恢复上一个冻结版本"
+    ]
+  },
+  "artifact": {
+    "version": "r048-3.0-policy-v1",
+    "source_hash": "",
+    "dependencies": [
+      "engine/generic.py",
+      "engine/checks.py"
+    ]
+  },
+  "policy_params": {
+    "decision_type": "fact_checks",
+    "scope": "任务提供撤回日的场景适用。撤回信息缺失不能自行认定没有撤回，记录检查条件不足。",
+    "applies_when": true,
+    "facts": {
+      "issued_date": "证明文件签发日原文",
+      "valid_from": "证明文件有效起始日原文",
+      "valid_to": "证明文件有效截止日原文"
+    },
+    "checks": [
+      {
+        "name": "审核严格早于撤回日并按有效期检查",
+        "test": {
+          "if": [
+            {
+              "and": [
+                {
+                  "date_valid": [
+                    "$task.metadata.withdrawal_date"
+                  ]
+                },
+                {
+                  "date_valid": [
+                    "$facts.issued_date"
+                  ]
+                }
+              ]
+            },
+            {
+              "and": [
+                {
+                  "date_lt": [
+                    "$task.review_date",
+                    "$task.metadata.withdrawal_date"
+                  ]
+                },
+                {
+                  "date_valid": [
+                    "$facts.valid_from"
+                  ]
+                },
+                {
+                  "date_valid": [
+                    "$facts.valid_to"
+                  ]
+                },
+                {
+                  "date_le": [
+                    "$facts.valid_from",
+                    "$facts.valid_to"
+                  ]
+                },
+                {
+                  "interval": [
+                    "$facts.valid_from",
+                    "$facts.valid_to",
+                    "$task.review_date"
+                  ]
+                }
+              ]
+            },
+            null
+          ]
+        }
+      }
+    ],
+    "priority": [
+      {
+        "when": {
+          "date_lt": [
+            "$task.metadata.withdrawal_date",
+            "$facts.issued_date"
+          ]
+        },
+        "code": "withdrawal_before_issue",
+        "reason": "撤回日早于签发日"
+      }
+    ]
+  }
+}

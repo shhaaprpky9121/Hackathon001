@@ -1,0 +1,180 @@
+{
+  "template_only": false,
+  "rule_id": "R059",
+  "rule_version": "3.0",
+  "source_quotes": [
+    "本条要求所有练习盒都在正面展示空心圆；本条另规定蓝色练习盒正面不得出现空心圆。两项为同级要求，未指定例外或优先级。"
+  ],
+  "sop": {
+    "applicability": {
+      "rule": "metadata.scenario.is_practice_box=true时applicable。明确false时not_applicable/pass。练习盒身份未知时unknown/ambiguous。蓝色属于规则内分支，不改变适用性。",
+      "material_scope": "练习盒正面"
+    },
+    "facts_to_check": [
+      "练习盒身份、蓝色声明/可见颜色、正面空心圆"
+    ],
+    "evidence_requirements": [
+      "正面圆标与颜色，并引用冲突两条原文。每条证据含当前任务的material_id、整数page_index（源页）和非空fact。可定位时给0–1归一化bbox [x1,y1,x2,y2]；无法定位不编造，可整页引用说明。annotate目标必须给框，IoU≥0.5用于标注评分。",
+      "metadata.declared_color_name 明确为蓝色、蓝盒或蓝色练习盒时，在 reason 说明两项冲突要求即可，图像证据可为空。"
+    ],
+    "normalization": [
+      "默认文本先做Unicode NFKC并去首尾空白；型号、编号及单条规则的更具体约定以规则总则为准。",
+      "先查 metadata.declared_color_name 是否明确申报蓝盒，再核对场景颜色声明或材料中的盒体颜色。正面材料用于确认空心圆。",
+      "同级两要求未设优先级。蓝盒同时要求有圆/无圆，不能任选或捏造例外。"
+    ],
+    "decision_order": [
+      "先判断适用性；明确不适用→pass/not_applicable；适用条件未知→ambiguous/unknown。",
+      "同级冲突保留澄清，蓝色练习盒适用分支ambiguous。",
+      "再判已证实不满足→reject/applicable；再判影响结论的未知→ambiguous/applicable；全部满足→pass/applicable。"
+    ],
+    "label_conditions": {
+      "pass": [
+        "明确非蓝练习盒且正面展示空心圆；或明确不适用。 明确不适用统一输出pass/not_applicable，reason_code=rule_not_applicable。"
+      ],
+      "reject": [
+        "明确非蓝练习盒且完整清晰正面缺空心圆。"
+      ],
+      "ambiguous": [
+        "蓝色练习盒触发同级冲突，applicable/ambiguous；或影响非蓝分支判断的颜色/标志未知。 适用条件未知时unknown/ambiguous，已适用但证据不足时applicable/ambiguous。"
+      ]
+    },
+    "clarifications": [
+      "有。同级“须有空心圆”与“蓝盒不得有空心圆”冲突，未指定例外或优先级。不得自行消解。"
+    ],
+    "execution_error_boundary": "材料读取/下载失败、超时、模型或解析异常时 execution_status=error、label=null、error_code非空。业务缺件、不可读和规则缺口按本条处理。"
+  },
+  "build_policy": {
+    "status": "团队建设策略草案，待负责人批准与实测",
+    "atomic_capabilities": [
+      "读取任务与版本",
+      "图像事实抽取与对象归属",
+      "文本/型号/编号归一",
+      "日期与数值比较",
+      "规则优先级决策",
+      "证据定位与协议校验"
+    ],
+    "reuse_decisions": [
+      "通用步骤和证据结构跨规则复用；适用条件、阈值、例外、目标材料由单条规则配置",
+      "B001两版本只改变附签阈值，其他逻辑保持同源"
+    ],
+    "data_requirements": [
+      "只用任务输入、官方规则及公开开发材料；正式hidden参考答案隔离",
+      "缺失字段不推断为false、0或图片文字"
+    ],
+    "labeling_plan": {
+      "source": "官方标注目标与公开开发集",
+      "status": "待实测"
+    },
+    "model_and_tool_config": {
+      "source": "05_基础闭环工程/config.json",
+      "status": "需确认实际可调用模型与参数"
+    },
+    "evaluation_plugins": [
+      "结论质量",
+      "证据依据"
+    ],
+    "quality_gates": {
+      "required": "公开集与自建对照回归；标签和适用性联合正确；证据引用合法",
+      "thresholds": "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    },
+    "resource_budget": {
+      "status": "待测量并冻结"
+    },
+    "promotion_conditions": [
+      "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    ],
+    "rollback_conditions": [
+      "出现新增已证实错误或产物不匹配时恢复上一个冻结版本"
+    ]
+  },
+  "artifact": {
+    "version": "r059-3.0-policy-v1",
+    "source_hash": "",
+    "dependencies": [
+      "engine/generic.py",
+      "engine/checks.py"
+    ]
+  },
+  "policy_params": {
+    "decision_type": "fact_checks",
+    "scope": "metadata.scenario.is_practice_box=true时applicable。明确false时not_applicable/pass。练习盒身份未知时unknown/ambiguous。蓝色属于规则内分支，不改变适用性。",
+    "applies_when": {
+      "eq": [
+        "$task.metadata.scenario.is_practice_box",
+        true
+      ]
+    },
+    "facts": {
+      "box_is_blue": "正面实物颜色明确为蓝色填 true，明确非蓝填 false，无法辨别填 null。申报蓝色可独立触发条款冲突。",
+      "front_hollow_circle": "正面是否有空心圆"
+    },
+    "checks": [
+      {
+        "name": "非蓝练习盒在正面展示空心圆",
+        "test": {
+          "if": [
+            {
+              "fallback": [
+                {
+                  "map": [
+                    "$task.metadata.scenario.declared_color_version",
+                    {
+                      "蓝版": true,
+                      "黄版": false,
+                      "蓝色": true,
+                      "黄色": false
+                    }
+                  ]
+                },
+                "$facts.box_is_blue"
+              ]
+            },
+            null,
+            {
+              "eq": [
+                "$facts.front_hollow_circle",
+                true
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "priority": [
+      {
+        "when": {
+          "or": [
+            {
+              "in": [
+                "$task.metadata.declared_color_name",
+                [
+                  "蓝色",
+                  "蓝盒",
+                  "蓝色练习盒"
+                ]
+              ]
+            },
+            {
+              "fallback": [
+                {
+                  "map": [
+                    "$task.metadata.scenario.declared_color_version",
+                    {
+                      "蓝版": true,
+                      "黄版": false,
+                      "蓝色": true,
+                      "黄色": false
+                    }
+                  ]
+                },
+                "$facts.box_is_blue"
+              ]
+            }
+          ]
+        },
+        "code": "same_level_conflict",
+        "reason": "蓝色练习盒同时被要求展示及禁止展示正面空心圆"
+      }
+    ]
+  }
+}
