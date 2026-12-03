@@ -1,0 +1,197 @@
+{
+  "_note": "12 个自测案例的任务定义。文本事实由 OCR 抽取；结构事实（同标签、载体、遮挡）本演示未接视觉模型，由这里显式给出并在界面标注。",
+  "review_date": "2026-06-15",
+  "defaults": {
+    "market": "Q",
+    "category": "桌面灯",
+    "power_mode": "可充电",
+    "package_longest_edge_mm": 150
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "title": "基准：全部满足",
+      "images": [
+        "C01_baseline_pass_pack.jpg",
+        "C01_baseline_pass_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "structure": {
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "note": "包装与证明文件字段一致、日期覆盖审核日，应判 pass。"
+    },
+    {
+      "id": "C02",
+      "title": "相似字符：字母 O 与数字 0",
+      "images": [
+        "C02_model_similar_char_pack.jpg",
+        "C02_model_similar_char_cert.jpg"
+      ],
+      "declared_model": "EDU-0",
+      "structure": {
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "note": "申报 EDU-0，包装写 EDU-O（字母 O）。总则明令 O 与 0 不等价，应判 reject。"
+    },
+    {
+      "id": "C03",
+      "title": "材料编号格式：小写且只有 5 位",
+      "images": [
+        "C03_material_no_format_pack.jpg",
+        "C03_material_no_format_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "structure": {
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "note": "包装编号为 qlab-00123，大写与 6 位两条都不满足，应判 reject。"
+    },
+    {
+      "id": "C04",
+      "title": "同框两张标签，字段被拆开",
+      "images": [
+        "C04_two_labels_same_shot_pack.jpg",
+        "C01_baseline_pass_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "structure": {
+        "same_label": false,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "note": "型号在左标签、材料编号在右标签，虽同框但不属同一张标签，应判 reject。"
+    },
+    {
+      "id": "C05",
+      "title": "字段被斜纹贴遮挡",
+      "images": [
+        "C05_occlusion_ambiguous_pack.jpg",
+        "C01_baseline_pass_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "structure": {
+        "same_label": null,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "occluded": [
+        "package.model",
+        "package.material_id"
+      ],
+      "note": "遮挡不等于缺失，读不清应判 ambiguous，不得用申报值补。"
+    },
+    {
+      "id": "C06",
+      "title": "90mm 附签：仅编号在附签上",
+      "images": [
+        "C06_size_90mm_tag_version_flip_pack.jpg",
+        "C06_size_90mm_tag_version_flip_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "package_longest_edge_mm": 90,
+      "structure": {
+        "same_label": false,
+        "carrier": "tag",
+        "tag_connected": true
+      },
+      "note": "型号在包装标签、材料编号在附签，两字段不在同一张标签；两个版本都应先在这一项失败。附签上需同时印两个字段才构成版本翻转。"
+    },
+    {
+      "id": "C07",
+      "title": "证明文件过期",
+      "images": [
+        "C01_baseline_pass_pack.jpg",
+        "C07_cert_expired_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "structure": {
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "note": "有效期 2025-01-01 至 2025-06-30，审核日 2026-06-15 在区间外，应判 reject。"
+    },
+    {
+      "id": "C08",
+      "title": "证明文件盖作废章",
+      "images": [
+        "C01_baseline_pass_pack.jpg",
+        "C08_cert_void_stamp_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "structure": {
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "note": "作废文件不再作为有效证据，也不能单独满足要求，应判 reject。"
+    },
+    {
+      "id": "C09",
+      "title": "主视图右侧被裁切",
+      "images": [
+        "C09_main_view_cropped_pack.jpg",
+        "C01_baseline_pass_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "structure": {
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "note": "B001 只管型号、编号、载体与日期，此例在 B001 下应 pass；裁切属 R001 主视图完整性，那是另一条规则。"
+    },
+    {
+      "id": "C10",
+      "title": "警示文案缺否定词",
+      "images": [
+        "C10_negative_word_missing_pack.jpg",
+        "C01_baseline_pass_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "structure": {
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "note": "包装写「请倒置」，缺「勿」。B001 不查这句话，应 pass；缺否定词属 R036。"
+    },
+    {
+      "id": "C11",
+      "title": "散装单品，无外包装",
+      "images": [
+        "C11_no_outer_package_01.jpg",
+        "C01_baseline_pass_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "structure": {
+        "same_label": null,
+        "carrier": null,
+        "tag_connected": null
+      },
+      "note": "图中无可读的型号与材料编号，B001 下判证据不足；无外包装时应按 R001 的适用条件处理。"
+    },
+    {
+      "id": "C12",
+      "title": "设计稿，非实拍",
+      "images": [
+        "C12_render_not_photo_pack.jpg",
+        "C01_baseline_pass_cert.jpg"
+      ],
+      "declared_model": "EDU-1",
+      "structure": {
+        "same_label": null,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "note": "渲染图上无型号与编号字段，B001 下判证据不足；来源为设计稿属 R006。"
+    }
+  ]
+}

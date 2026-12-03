@@ -5,10 +5,16 @@ import unicodedata
 
 
 def norm_model(s):
-    """型号归一化：NFKC + 去首尾空白。不合并 O/0、I/1（总则明令禁止）。"""
+    """型号归一化：NFKC + 去首尾空白，另忽略拉丁字母大小写、半角空格与半角连字符。
+
+    依据规则总则第 3 节；不合并 O/0、I/1（总则明令禁止）。
+    材料编号不走本函数，另由 material_id_ok 严格校验。
+    """
     if s is None:
         return None
-    return unicodedata.normalize("NFKC", str(s)).strip()
+    t = unicodedata.normalize("NFKC", str(s)).strip()
+    t = t.replace(" ", "").replace("-", "")
+    return t.lower()
 
 
 def model_equal(a, b):

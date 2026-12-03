@@ -1,0 +1,1939 @@
+[
+  {
+    "id": "C01",
+    "title": "基准：全部满足",
+    "note": "包装与证明文件字段一致、日期覆盖审核日，应判 pass。",
+    "images": [
+      "C01_baseline_pass_pack.jpg",
+      "C01_baseline_pass_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 150,
+    "structure": {
+      "same_label": true,
+      "carrier": "outer",
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "pass",
+        "applicability": "applicable",
+        "reason_code": "all_requirements_met",
+        "reason": "全部适用要求满足。",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S06",
+            "all requirements met",
+            "pass"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "pass",
+        "applicability": "applicable",
+        "reason_code": "all_requirements_met",
+        "reason": "全部适用要求满足。",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S06",
+            "all requirements met",
+            "pass"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "model": "EDU-1",
+        "material_id": "QLAB-000123",
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-1"
+        ],
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-12-31",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": []
+    },
+    "evidence": [
+      {
+        "file": "C01_baseline_pass_pack.jpg",
+        "field": "型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.2209,
+          0.5325,
+          0.314,
+          0.5586
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_pack.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.2195,
+          0.5638,
+          0.4055,
+          0.5933
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3822,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3837,
+          0.2981,
+          0.4491,
+          0.3257
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效起始日",
+        "value": "2026-01-01",
+        "bbox": [
+          0.3822,
+          0.3603,
+          0.4986,
+          0.3916
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效截止日",
+        "value": "2026-12-31",
+        "bbox": [
+          0.3748,
+          0.4158,
+          0.5043,
+          0.462
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C02",
+    "title": "相似字符：字母 O 与数字 0",
+    "note": "申报 EDU-0，包装写 EDU-O（字母 O）。总则明令 O 与 0 不等价，应判 reject。",
+    "images": [
+      "C02_model_similar_char_pack.jpg",
+      "C02_model_similar_char_cert.jpg"
+    ],
+    "declared_model": "EDU-0",
+    "edge": 150,
+    "structure": {
+      "same_label": true,
+      "carrier": "outer",
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：package model mismatch",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: package model mismatch",
+            "reject"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：package model mismatch",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: package model mismatch",
+            "reject"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "model": "EDU-O",
+        "material_id": "QLAB-000123",
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-0"
+        ],
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-12-31",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": []
+    },
+    "evidence": [
+      {
+        "file": "C02_model_similar_char_pack.jpg",
+        "field": "型号",
+        "value": "EDU-O",
+        "bbox": [
+          0.2209,
+          0.5326,
+          0.3169,
+          0.5584
+        ]
+      },
+      {
+        "file": "C02_model_similar_char_pack.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.219,
+          0.5626,
+          0.406,
+          0.5977
+        ]
+      },
+      {
+        "file": "C02_model_similar_char_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3823,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C02_model_similar_char_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-0",
+        "bbox": [
+          0.3837,
+          0.2984,
+          0.4491,
+          0.3257
+        ]
+      },
+      {
+        "file": "C02_model_similar_char_cert.jpg",
+        "field": "有效起始日",
+        "value": "2026-01-01",
+        "bbox": [
+          0.3821,
+          0.3596,
+          0.4987,
+          0.3924
+        ]
+      },
+      {
+        "file": "C02_model_similar_char_cert.jpg",
+        "field": "有效截止日",
+        "value": "2026-12-31",
+        "bbox": [
+          0.375,
+          0.4167,
+          0.5042,
+          0.4556
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C03",
+    "title": "材料编号格式：小写且只有 5 位",
+    "note": "包装编号为 qlab-00123，大写与 6 位两条都不满足，应判 reject。",
+    "images": [
+      "C03_material_no_format_pack.jpg",
+      "C03_material_no_format_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 150,
+    "structure": {
+      "same_label": true,
+      "carrier": "outer",
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：package material_id format invalid；certificate id differs from package",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: package material_id format invalid; certificate id differs from package",
+            "reject"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：package material_id format invalid；certificate id differs from package",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: package material_id format invalid; certificate id differs from package",
+            "reject"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "model": "EDU-1",
+        "material_id": "qlab-00123",
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-1"
+        ],
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-12-31",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": []
+    },
+    "evidence": [
+      {
+        "file": "C03_material_no_format_pack.jpg",
+        "field": "型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.2208,
+          0.5324,
+          0.314,
+          0.5587
+        ]
+      },
+      {
+        "file": "C03_material_no_format_pack.jpg",
+        "field": "材料编号",
+        "value": "qlab-00123",
+        "bbox": [
+          0.2189,
+          0.5624,
+          0.3886,
+          0.5992
+        ]
+      },
+      {
+        "file": "C03_material_no_format_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3822,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C03_material_no_format_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3837,
+          0.2981,
+          0.4491,
+          0.3257
+        ]
+      },
+      {
+        "file": "C03_material_no_format_cert.jpg",
+        "field": "有效起始日",
+        "value": "2026-01-01",
+        "bbox": [
+          0.3822,
+          0.3603,
+          0.4986,
+          0.3916
+        ]
+      },
+      {
+        "file": "C03_material_no_format_cert.jpg",
+        "field": "有效截止日",
+        "value": "2026-12-31",
+        "bbox": [
+          0.375,
+          0.4167,
+          0.5042,
+          0.4556
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C04",
+    "title": "同框两张标签，字段被拆开",
+    "note": "型号在左标签、材料编号在右标签，虽同框但不属同一张标签，应判 reject。",
+    "images": [
+      "C04_two_labels_same_shot_pack.jpg",
+      "C01_baseline_pass_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 150,
+    "structure": {
+      "same_label": false,
+      "carrier": "outer",
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：two fields on different labels",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: two fields on different labels",
+            "reject"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：two fields on different labels",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: two fields on different labels",
+            "reject"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "model": "EDU-1",
+        "material_id": "QLAB-000123",
+        "same_label": false,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-1"
+        ],
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-12-31",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": []
+    },
+    "evidence": [
+      {
+        "file": "C04_two_labels_same_shot_pack.jpg",
+        "field": "型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.2179,
+          0.5305,
+          0.3053,
+          0.5567
+        ]
+      },
+      {
+        "file": "C04_two_labels_same_shot_pack.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.4491,
+          0.5388,
+          0.6206,
+          0.5659
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3822,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3837,
+          0.2981,
+          0.4491,
+          0.3257
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效起始日",
+        "value": "2026-01-01",
+        "bbox": [
+          0.3822,
+          0.3603,
+          0.4986,
+          0.3916
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效截止日",
+        "value": "2026-12-31",
+        "bbox": [
+          0.3748,
+          0.4158,
+          0.5043,
+          0.462
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C05",
+    "title": "字段被斜纹贴遮挡",
+    "note": "遮挡不等于缺失，读不清应判 ambiguous，不得用申报值补。",
+    "images": [
+      "C05_occlusion_ambiguous_pack.jpg",
+      "C01_baseline_pass_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 150,
+    "structure": {
+      "same_label": null,
+      "carrier": "outer",
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "ambiguous",
+        "applicability": "applicable",
+        "reason_code": "insufficient_evidence",
+        "reason": "证据不足：package.model；package.material_id；same_label",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S05",
+            "unknown: package.model; package.material_id; same_label",
+            "ambiguous"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "ambiguous",
+        "applicability": "applicable",
+        "reason_code": "insufficient_evidence",
+        "reason": "证据不足：package.model；package.material_id；same_label",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S05",
+            "unknown: package.model; package.material_id; same_label",
+            "ambiguous"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "same_label": null,
+        "carrier": "outer",
+        "tag_connected": null,
+        "model": null,
+        "material_id": null
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-1"
+        ],
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-12-31",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": [
+        "package.model",
+        "package.material_id"
+      ]
+    },
+    "evidence": [
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3822,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3837,
+          0.2981,
+          0.4491,
+          0.3257
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效起始日",
+        "value": "2026-01-01",
+        "bbox": [
+          0.3822,
+          0.3603,
+          0.4986,
+          0.3916
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效截止日",
+        "value": "2026-12-31",
+        "bbox": [
+          0.3748,
+          0.4158,
+          0.5043,
+          0.462
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C06",
+    "title": "90mm 附签：仅编号在附签上",
+    "note": "型号在包装标签、材料编号在附签，两字段不在同一张标签；两个版本都应先在这一项失败。附签上需同时印两个字段才构成版本翻转。",
+    "images": [
+      "C06_size_90mm_tag_version_flip_pack.jpg",
+      "C06_size_90mm_tag_version_flip_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 90,
+    "structure": {
+      "same_label": false,
+      "carrier": "tag",
+      "tag_connected": true
+    },
+    "versions": {
+      "3.0": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：two fields on different labels",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: two fields on different labels",
+            "reject"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：two fields on different labels；carrier violates size threshold",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: two fields on different labels; carrier violates size threshold",
+            "reject"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "model": "EDU-1",
+        "material_id": "QLAB-000123",
+        "same_label": false,
+        "carrier": "tag",
+        "tag_connected": true
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-1"
+        ],
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-12-31",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": []
+    },
+    "evidence": [
+      {
+        "file": "C06_size_90mm_tag_version_flip_pack.jpg",
+        "field": "型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.2209,
+          0.5325,
+          0.314,
+          0.5585
+        ]
+      },
+      {
+        "file": "C06_size_90mm_tag_version_flip_pack.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.719,
+          0.6331,
+          0.906,
+          0.6694
+        ]
+      },
+      {
+        "file": "C06_size_90mm_tag_version_flip_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3822,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C06_size_90mm_tag_version_flip_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3837,
+          0.2981,
+          0.4491,
+          0.3257
+        ]
+      },
+      {
+        "file": "C06_size_90mm_tag_version_flip_cert.jpg",
+        "field": "有效起始日",
+        "value": "2026-01-01",
+        "bbox": [
+          0.3822,
+          0.3603,
+          0.4986,
+          0.3916
+        ]
+      },
+      {
+        "file": "C06_size_90mm_tag_version_flip_cert.jpg",
+        "field": "有效截止日",
+        "value": "2026-12-31",
+        "bbox": [
+          0.375,
+          0.4167,
+          0.5042,
+          0.4556
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C07",
+    "title": "证明文件过期",
+    "note": "有效期 2025-01-01 至 2025-06-30，审核日 2026-06-15 在区间外，应判 reject。",
+    "images": [
+      "C01_baseline_pass_pack.jpg",
+      "C07_cert_expired_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 150,
+    "structure": {
+      "same_label": true,
+      "carrier": "outer",
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：review_date outside validity",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: review_date outside validity",
+            "reject"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：review_date outside validity",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: review_date outside validity",
+            "reject"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "model": "EDU-1",
+        "material_id": "QLAB-000123",
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-1"
+        ],
+        "valid_from": "2025-01-01",
+        "valid_to": "2025-06-30",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": []
+    },
+    "evidence": [
+      {
+        "file": "C01_baseline_pass_pack.jpg",
+        "field": "型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.2209,
+          0.5325,
+          0.314,
+          0.5586
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_pack.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.2195,
+          0.5638,
+          0.4055,
+          0.5933
+        ]
+      },
+      {
+        "file": "C07_cert_expired_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3822,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C07_cert_expired_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3836,
+          0.2981,
+          0.4492,
+          0.326
+        ]
+      },
+      {
+        "file": "C07_cert_expired_cert.jpg",
+        "field": "有效起始日",
+        "value": "2025-01-01",
+        "bbox": [
+          0.3821,
+          0.3596,
+          0.4987,
+          0.3923
+        ]
+      },
+      {
+        "file": "C07_cert_expired_cert.jpg",
+        "field": "有效截止日",
+        "value": "2025-06-30",
+        "bbox": [
+          0.3792,
+          0.4167,
+          0.5042,
+          0.4556
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C08",
+    "title": "证明文件盖作废章",
+    "note": "作废文件不再作为有效证据，也不能单独满足要求，应判 reject。",
+    "images": [
+      "C01_baseline_pass_pack.jpg",
+      "C08_cert_void_stamp_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 150,
+    "structure": {
+      "same_label": true,
+      "carrier": "outer",
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：certificate missing required field；certificate covers no model；illegal or out-of-period date",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: certificate missing required field; certificate covers no model; illegal or out-of-period date",
+            "reject"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "reject",
+        "applicability": "applicable",
+        "reason_code": "requirement_not_met",
+        "reason": "完整清晰范围确认不满足：certificate missing required field；certificate covers no model；illegal or out-of-period date",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S04",
+            "confirmed not-met: certificate missing required field; certificate covers no model; illegal or out-of-period date",
+            "reject"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "model": "EDU-1",
+        "material_id": "QLAB-000123",
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "cert": {
+        "fields_complete": false,
+        "voided": true,
+        "material_id": null,
+        "covered_models": [],
+        "valid_from": null,
+        "valid_to": null
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": []
+    },
+    "evidence": [
+      {
+        "file": "C01_baseline_pass_pack.jpg",
+        "field": "型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.2209,
+          0.5325,
+          0.314,
+          0.5586
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_pack.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.2195,
+          0.5638,
+          0.4055,
+          0.5933
+        ]
+      },
+      {
+        "file": "C08_cert_void_stamp_cert.jpg",
+        "field": "作废",
+        "value": "存在作废标记",
+        "bbox": null
+      }
+    ]
+  },
+  {
+    "id": "C09",
+    "title": "主视图右侧被裁切",
+    "note": "B001 只管型号、编号、载体与日期，此例在 B001 下应 pass；裁切属 R001 主视图完整性，那是另一条规则。",
+    "images": [
+      "C09_main_view_cropped_pack.jpg",
+      "C01_baseline_pass_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 150,
+    "structure": {
+      "same_label": true,
+      "carrier": "outer",
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "pass",
+        "applicability": "applicable",
+        "reason_code": "all_requirements_met",
+        "reason": "全部适用要求满足。",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S06",
+            "all requirements met",
+            "pass"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "pass",
+        "applicability": "applicable",
+        "reason_code": "all_requirements_met",
+        "reason": "全部适用要求满足。",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S06",
+            "all requirements met",
+            "pass"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "model": "EDU-1",
+        "material_id": "QLAB-000123",
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-1"
+        ],
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-12-31",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": []
+    },
+    "evidence": [
+      {
+        "file": "C09_main_view_cropped_pack.jpg",
+        "field": "型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3547,
+          0.5308,
+          0.5071,
+          0.5587
+        ]
+      },
+      {
+        "file": "C09_main_view_cropped_pack.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3548,
+          0.5638,
+          0.6544,
+          0.5924
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3822,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3837,
+          0.2981,
+          0.4491,
+          0.3257
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效起始日",
+        "value": "2026-01-01",
+        "bbox": [
+          0.3822,
+          0.3603,
+          0.4986,
+          0.3916
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效截止日",
+        "value": "2026-12-31",
+        "bbox": [
+          0.3748,
+          0.4158,
+          0.5043,
+          0.462
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C10",
+    "title": "警示文案缺否定词",
+    "note": "包装写「请倒置」，缺「勿」。B001 不查这句话，应 pass；缺否定词属 R036。",
+    "images": [
+      "C10_negative_word_missing_pack.jpg",
+      "C01_baseline_pass_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 150,
+    "structure": {
+      "same_label": true,
+      "carrier": "outer",
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "pass",
+        "applicability": "applicable",
+        "reason_code": "all_requirements_met",
+        "reason": "全部适用要求满足。",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S06",
+            "all requirements met",
+            "pass"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "pass",
+        "applicability": "applicable",
+        "reason_code": "all_requirements_met",
+        "reason": "全部适用要求满足。",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S06",
+            "all requirements met",
+            "pass"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "model": "EDU-1",
+        "material_id": "QLAB-000123",
+        "same_label": true,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-1"
+        ],
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-12-31",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": []
+    },
+    "evidence": [
+      {
+        "file": "C10_negative_word_missing_pack.jpg",
+        "field": "型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.2208,
+          0.5322,
+          0.3155,
+          0.5608
+        ]
+      },
+      {
+        "file": "C10_negative_word_missing_pack.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.2195,
+          0.5638,
+          0.4055,
+          0.5933
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3822,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3837,
+          0.2981,
+          0.4491,
+          0.3257
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效起始日",
+        "value": "2026-01-01",
+        "bbox": [
+          0.3822,
+          0.3603,
+          0.4986,
+          0.3916
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效截止日",
+        "value": "2026-12-31",
+        "bbox": [
+          0.3748,
+          0.4158,
+          0.5043,
+          0.462
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C11",
+    "title": "散装单品，无外包装",
+    "note": "图中无可读的型号与材料编号，B001 下判证据不足；无外包装时应按 R001 的适用条件处理。",
+    "images": [
+      "C11_no_outer_package_01.jpg",
+      "C01_baseline_pass_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 150,
+    "structure": {
+      "same_label": null,
+      "carrier": null,
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "ambiguous",
+        "applicability": "applicable",
+        "reason_code": "insufficient_evidence",
+        "reason": "证据不足：package.model；package.material_id；same_label；carrier",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S05",
+            "unknown: package.model; package.material_id; same_label; carrier",
+            "ambiguous"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "ambiguous",
+        "applicability": "applicable",
+        "reason_code": "insufficient_evidence",
+        "reason": "证据不足：package.model；package.material_id；same_label；carrier",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S05",
+            "unknown: package.model; package.material_id; same_label; carrier",
+            "ambiguous"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "same_label": null,
+        "carrier": null,
+        "tag_connected": null,
+        "model": null
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-1"
+        ],
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-12-31",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": [
+        "package.model"
+      ]
+    },
+    "evidence": [
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3822,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3837,
+          0.2981,
+          0.4491,
+          0.3257
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效起始日",
+        "value": "2026-01-01",
+        "bbox": [
+          0.3822,
+          0.3603,
+          0.4986,
+          0.3916
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效截止日",
+        "value": "2026-12-31",
+        "bbox": [
+          0.3748,
+          0.4158,
+          0.5043,
+          0.462
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C12",
+    "title": "设计稿，非实拍",
+    "note": "渲染图上无型号与编号字段，B001 下判证据不足；来源为设计稿属 R006。",
+    "images": [
+      "C12_render_not_photo_pack.jpg",
+      "C01_baseline_pass_cert.jpg"
+    ],
+    "declared_model": "EDU-1",
+    "edge": 150,
+    "structure": {
+      "same_label": null,
+      "carrier": "outer",
+      "tag_connected": null
+    },
+    "versions": {
+      "3.0": {
+        "label": "ambiguous",
+        "applicability": "applicable",
+        "reason_code": "insufficient_evidence",
+        "reason": "证据不足：same_label",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S05",
+            "unknown: same_label",
+            "ambiguous"
+          ]
+        ]
+      },
+      "3.1": {
+        "label": "ambiguous",
+        "applicability": "applicable",
+        "reason_code": "insufficient_evidence",
+        "reason": "证据不足：same_label",
+        "execution_status": "completed",
+        "trace": [
+          [
+            "S01",
+            "materials ok",
+            null
+          ],
+          [
+            "S02",
+            "applicable",
+            "applicable"
+          ],
+          [
+            "S03",
+            "no conflict",
+            null
+          ],
+          [
+            "S05",
+            "unknown: same_label",
+            "ambiguous"
+          ]
+        ]
+      }
+    },
+    "facts": {
+      "material_ok": true,
+      "package": {
+        "model": "EDU-1",
+        "material_id": "QLAB-000123",
+        "same_label": null,
+        "carrier": "outer",
+        "tag_connected": null
+      },
+      "cert": {
+        "material_id": "QLAB-000123",
+        "covered_models": [
+          "EDU-1"
+        ],
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-12-31",
+        "fields_complete": true
+      },
+      "conflict": {
+        "different_active_label_ids": false,
+        "same_id_different_period": false
+      },
+      "unreadable": []
+    },
+    "evidence": [
+      {
+        "file": "C12_render_not_photo_pack.jpg",
+        "field": "型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.2209,
+          0.5327,
+          0.314,
+          0.5584
+        ]
+      },
+      {
+        "file": "C12_render_not_photo_pack.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.219,
+          0.5626,
+          0.406,
+          0.5976
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "材料编号",
+        "value": "QLAB-000123",
+        "bbox": [
+          0.3822,
+          0.2343,
+          0.5218,
+          0.2676
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "覆盖型号",
+        "value": "EDU-1",
+        "bbox": [
+          0.3837,
+          0.2981,
+          0.4491,
+          0.3257
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效起始日",
+        "value": "2026-01-01",
+        "bbox": [
+          0.3822,
+          0.3603,
+          0.4986,
+          0.3916
+        ]
+      },
+      {
+        "file": "C01_baseline_pass_cert.jpg",
+        "field": "有效截止日",
+        "value": "2026-12-31",
+        "bbox": [
+          0.3748,
+          0.4158,
+          0.5043,
+          0.462
+        ]
+      }
+    ]
+  }
+]

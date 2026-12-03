@@ -43,3 +43,6 @@ config.local.json
 
 # SOP 编译产物（可重新生成）
 sop/build_out/
+
+# 演示用本地识图可执行文件（由 demo/ocr.swift 编译生成）
+demo/bin/
