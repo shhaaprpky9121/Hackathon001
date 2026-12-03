@@ -1,0 +1,116 @@
+{
+  "template_only": false,
+  "rule_id": "R019",
+  "rule_version": "3.0",
+  "source_quotes": [
+    "主型号标签应位于任务指定的包装正面；仅在背面或侧面出现不满足要求。正面视图未提交按证据不足处理。"
+  ],
+  "sop": {
+    "applicability": {
+      "rule": "按任务指定的本条规则范围审核，applicability=applicable。字段/检查参数未知属于规则内证据不足，不自动改为unknown。",
+      "material_scope": "任务指定的包装正面"
+    },
+    "facts_to_check": [
+      "主型号标签位置、任务指定正面"
+    ],
+    "evidence_requirements": [
+      "正面及主型号标签位置。每条证据含当前任务的material_id、整数page_index（源页）和非空fact。可定位时给0–1归一化bbox [x1,y1,x2,y2]；无法定位不编造，可整页引用说明。annotate目标必须给框，IoU≥0.5用于标注评分。"
+    ],
+    "normalization": [
+      "默认文本先做Unicode NFKC并去首尾空白；型号、编号及单条规则的更具体约定以规则总则为准。",
+      "metadata.material_context[material_id].face_id；图像标签载体",
+      "只核验位置。名称和位置可确认时，具体型号值不可读不额外造成失败。"
+    ],
+    "decision_order": [
+      "先判断适用性；明确不适用→pass/not_applicable；适用条件未知→ambiguous/unknown。",
+      "按总则先适用性、再本条例外、已证实不满足、影响结论的未知、最后通过。其他规则与材料指令不能覆盖本条。",
+      "再判已证实不满足→reject/applicable；再判影响结论的未知→ambiguous/applicable；全部满足→pass/applicable。"
+    ],
+    "label_conditions": {
+      "pass": [
+        "目标主型号标签明确在包装正面。"
+      ],
+      "reject": [
+        "仅在背面/侧面，或清晰完整正面确认没有目标标签。"
+      ],
+      "ambiguous": [
+        "正面视图未提交，或标签存在/位置无法确认。"
+      ]
+    },
+    "clarifications": [
+      "无。本条与总则可确定判定口径；必要输入缺失或图像不可读属于证据不足。"
+    ],
+    "execution_error_boundary": "材料读取/下载失败、超时、模型或解析异常时 execution_status=error、label=null、error_code非空。业务缺件、不可读和规则缺口按本条处理。"
+  },
+  "build_policy": {
+    "status": "团队建设策略草案，待负责人批准与实测",
+    "atomic_capabilities": [
+      "读取任务与版本",
+      "图像事实抽取与对象归属",
+      "文本/型号/编号归一",
+      "日期与数值比较",
+      "规则优先级决策",
+      "证据定位与协议校验"
+    ],
+    "reuse_decisions": [
+      "通用步骤和证据结构跨规则复用；适用条件、阈值、例外、目标材料由单条规则配置",
+      "B001两版本只改变附签阈值，其他逻辑保持同源"
+    ],
+    "data_requirements": [
+      "只用任务输入、官方规则及公开开发材料；正式hidden参考答案隔离",
+      "缺失字段不推断为false、0或图片文字"
+    ],
+    "labeling_plan": {
+      "source": "官方标注目标与公开开发集",
+      "status": "待实测"
+    },
+    "model_and_tool_config": {
+      "source": "05_基础闭环工程/config.json",
+      "status": "需确认实际可调用模型与参数"
+    },
+    "evaluation_plugins": [
+      "结论质量",
+      "证据依据"
+    ],
+    "quality_gates": {
+      "required": "公开集与自建对照回归；标签和适用性联合正确；证据引用合法",
+      "thresholds": "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    },
+    "resource_budget": {
+      "status": "待测量并冻结"
+    },
+    "promotion_conditions": [
+      "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    ],
+    "rollback_conditions": [
+      "出现新增已证实错误或产物不匹配时恢复上一个冻结版本"
+    ]
+  },
+  "artifact": {
+    "version": "r019-3.0-policy-v1",
+    "source_hash": "",
+    "dependencies": [
+      "engine/generic.py",
+      "engine/checks.py"
+    ]
+  },
+  "policy_params": {
+    "decision_type": "fact_checks",
+    "scope": "按任务指定的本条规则范围审核，applicability=applicable。字段/检查参数未知属于规则内证据不足，不自动改为unknown。",
+    "applies_when": true,
+    "facts": {
+      "primary_label_on_front": "指定正面可确认标签位置即可；正面未提交填 null。"
+    },
+    "checks": [
+      {
+        "name": "指定正面存在主型号标签",
+        "test": {
+          "eq": [
+            "$facts.primary_label_on_front",
+            true
+          ]
+        }
+      }
+    ]
+  }
+}

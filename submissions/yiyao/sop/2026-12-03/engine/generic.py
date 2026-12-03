@@ -16,6 +16,7 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from normalize import norm_model
+from checks import run as run_checks
 
 STEPS = [
     "S01 material availability", "S02 applicability", "S03 conflict",
@@ -71,6 +72,19 @@ def decide(task, facts, policy):
                 "execution_status": "error", "error_code": "material_download_failed",
                 "trace": trace}
     trace.append(("S01", "materials ok", None))
+
+    if dtype == "fact_checks":
+        step, label, app, code, findings = run_checks(task, facts, params)
+        prefix = {
+            "S02": "适用性",
+            "S03": "特别规则",
+            "S04": "已证实不满足",
+            "S05": "影响结论的事实未知",
+            "S06": "全部满足",
+        }[step]
+        detail = prefix + "：" + "；".join(findings)
+        trace.append((step, detail, label))
+        return _result(label, app, code, detail, trace)
 
     # S02 适用性
     verdict, detail = _gate(task, params)
