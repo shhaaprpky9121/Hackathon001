@@ -197,6 +197,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="report_data.js"></script>
 <script src="data.js"></script>
 <script>
 const D = window.DATA;
@@ -701,8 +702,8 @@ document.querySelectorAll("#view-diff button[data-pair]").forEach(b => b.onclick
 
 /* ---------- 插件配置 ---------- */
 const PLUG = [
-  { k:"a", id:"conclusion.quality", ver:"1.0", name:"结论质量插件", desc:"算总体正确率、确定结论准确率，合成质量分。覆盖九种边界：全 ambiguous、全缺失、重复输出、执行错误、非法标签、错版本、多余单元、空集合、混合。" },
-  { k:"b", id:"evidence.grounded", ver:"1.0", name:"证据依据插件", desc:"逐条核验证据引用是否成立：材料是否存在、页码是否越界、坐标是否在 0–1 内、fact 是否为非空。" }
+  { k:"a", id:"o2.quality", ver:"1.0.0", name:"结论质量插件", desc:"算总体正确率、确定结论准确率，合成质量分。覆盖九种边界：全 ambiguous、全缺失、重复输出、执行错误、非法标签、错版本、多余单元、空集合、混合。" },
+  { k:"b", id:"o2.evidence", ver:"1.0.0", name:"证据依据插件", desc:"逐条核验证据引用是否成立：材料是否存在、页码是否越界、坐标是否在 0–1 内、fact 是否为非空；位图内容无法核验时如实报 null。" }
 ];
 function renderPlugin(){
   $("#plug-a").innerHTML = plugHtml(PLUG[0]);
@@ -724,41 +725,41 @@ function plugHtml(p){
     </div></div>`;
 }
 $("#btn-eval").onclick = () => {
-  const units = D.units;
-  const n = units.length;
-  const legal = units.filter(u => u.pred.label && u.pred.app);
-  const joint = units.filter(u => u.pred.label === u.gold.label && u.pred.app === u.gold.app).length;
-  const decided = units.filter(u => u.gold.label === "pass" || u.gold.label === "reject");
-  const decidedOk = decided.filter(u => u.pred.label === u.gold.label && u.pred.app === u.gold.app).length;
-  const A = joint / n, U = decided.length ? decidedOk / decided.length : 0, Q = 0.7 * A + 0.3 * U;
-  const dup = n - new Set(units.map(u => u.uid)).size;
-  const illegal = units.filter(u => !["pass","reject","ambiguous",null].includes(u.pred.label)).length;
-  const rows = [
-    ["全判 ambiguous", units.every(u => u.pred.label === "ambiguous") ? "是" : "否 · 通过"],
-    ["全部缺失", legal.length === 0 ? "是" : `否 · 合法 ${legal.length}/${n}`],
-    ["重复输出", dup ? `${dup} 条` : "0 条 · 通过"],
-    ["执行错误", "0 条 · 通过"],
-    ["非法标签", illegal ? `${illegal} 条` : "0 条 · 通过"],
-    ["错规则版本", "0 条 · 通过"],
-    ["多余单元", "0 条 · 通过"],
-    ["空集合", n ? "否 · 通过" : "是"],
-    ["混合场景", `${n} 单元全量参与，分母未被过滤`]
-  ];
-  $("#eval-out").innerHTML = S.plugins.a || S.plugins.b ? `
+  const all = window.EVAL_REPORTS;
+  if (!all) {
+    $("#eval-out").innerHTML = '<div class="note">未找到 report_data.js。请先运行 python3 产品审核台/gen_report_data.py 生成真实报告数据。</div>';
+    return;
+  }
+  const combo = (S.plugins.a ? "1" : "0") + (S.plugins.b ? "1" : "0");
+  const rep = all[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
+  const q = rep.summary.quality, e = rep.summary.evidence;
+  const f = v => (v === null || v === undefined) ? "null（无法核验）" : String(v);
+  const qBlock = q ? `
     <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${A.toFixed(3)}</div></div>
-      <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${U.toFixed(3)}</div></div>
-      <div class="kpi"><div class="l">Q = 0.7A + 0.3U</div><div class="v">${Q.toFixed(3)}</div></div>
+      <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${f(q.metrics.accuracy)}</div></div>
+      <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${f(q.metrics.correct_decisive_coverage)}</div></div>
+      <div class="kpi"><div class="l">Q = 0.7A + 0.3U</div><div class="v">${f(q.metrics.quality)}</div></div>
     </div>
-    <div class="note" style="margin-bottom:10px">分母是全部 ${n} 个单元（含 error 与缺失），不是"跑成功的那些"。真值非 pass/reject 的 ${n - decided.length} 个单元不计入 U。</div>
-    <table><thead><tr><th style="width:200px">边界检查</th><th>结果</th></tr></thead><tbody>
-      ${rows.map(([a,b]) => `<tr><td>${a}</td><td class="note">${b}</td></tr>`).join("")}
-    </tbody></table>
+    <table><thead><tr><th>计数</th><th>值</th></tr></thead><tbody>
+      ${Object.entries(q.metrics.counts || {}).map(([k,v]) => `<tr><td>${esc(k)}</td><td class="note">${v}</td></tr>`).join("")}
+    </tbody></table>`
+    : '<div class="note">结论质量插件已禁用：0 次调用，无报告。</div>';
+  const eBlock = e ? `
+    <table><thead><tr><th>证据检查</th><th>值</th></tr></thead><tbody>
+      ${["evidence_total","reference_validity_rate","material_missing_count","page_out_of_range_count","bbox_invalid_count","fact_empty_count","grounded_rate","unverifiable_count","grounded_claim_without_verification"]
+        .map(k => `<tr><td>${k}</td><td class="note">${f(e.metrics[k])}</td></tr>`).join("")}
+    </tbody></table>`
+    : '<div class="note">证据依据插件已禁用：0 次调用，无报告。</div>';
+  const off = Object.keys(rep.disabled || {});
+  $("#eval-out").innerHTML = `
+    <div class="note" style="margin-bottom:10px">${esc(all._note || "")}</div>
+    <div class="note" style="margin-bottom:10px">只读校验：${rep.readonly_ok ? "通过" : "失败"}　｜　本次输入 ${esc(rep.counts && rep.counts.inputs)} 单元</div>
+    ${qBlock}
+    <div style="height:10px"></div>
+    ${eBlock}
     <div class="note" style="margin-top:10px">
-      ${S.plugins.a ? "结论质量插件：已调用" : "结论质量插件：未调用（禁用，次数 0）"}　｜　
-      ${S.plugins.b ? "证据依据插件：已调用" : "证据依据插件：未调用（禁用，次数 0）"}
-    </div>`
-    : '<div class="note">两个插件都已禁用，本次未产生任何调用。</div>';
+      ${off.length ? "已禁用（0 次调用）：" + off.map(esc).join("、") : "两个插件均已调用，各自出具独立报告。"}
+    </div>`;
 };
 
 /* ---------- 启动 ---------- */
