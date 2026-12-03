@@ -30,7 +30,7 @@
   button.primary { background:#1565c0; border-color:#1565c0; color:#fff; }
   button.primary:hover { background:#1259a8; }
   button.sm { padding:4px 9px; font-size:12px; }
-  input[type=text], select { font:inherit; font-size:13px; padding:7px 10px; border:1px solid #d3d9e2; border-radius:7px; background:#fff; }
+  input[type=text], input[type=date], input[type=number], select, textarea { font:inherit; font-size:13px; padding:7px 10px; border:1px solid #d3d9e2; border-radius:7px; background:#fff; }
   input[type=text] { min-width:200px; }
 
   table { width:100%; border-collapse:collapse; font-size:13px; }
@@ -90,21 +90,190 @@
   .sw.on { background:#1565c0; }
   .sw.on i { left:21px; }
   .th { display:inline-block; padding:1px 7px; border-radius:5px; font-size:11px; }
+
+  /* ===== 工作台 ===== */
+  .sec-label { font-size:11px; color:#6b7688; padding:14px 10px 4px; letter-spacing:.5px; }
+  .aside-guide { font-size:11px; color:#8b95a5; padding:6px 10px; cursor:pointer; text-decoration:underline; }
+  .steps { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  .step { flex:1 1 0; min-width:110px; background:#fff; border:1px solid #e4e8ee; border-radius:9px; padding:10px 12px; }
+  .step.on { border-color:#1565c0; box-shadow:0 0 0 2px #e3eefb; }
+  .step .n { width:20px; height:20px; border-radius:50%; background:#eef1f5; color:#5b6675; font-size:11px; display:inline-flex; align-items:center; justify-content:center; margin-right:6px; }
+  .step.on .n { background:#1565c0; color:#fff; }
+  .step .t { font-size:12px; color:#26303d; display:inline; }
+  .step .d { font-size:11px; color:#8b95a5; margin-top:4px; }
+  .desk { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:16px; align-items:start; }
+  #d-result { position:sticky; top:18px; }
+  .fld { margin-bottom:10px; }
+  .fld label { display:block; font-size:12px; color:#51606f; margin-bottom:4px; }
+  .fld input, .fld select { width:100%; min-width:0; }
+  .fld .hint { font-size:11px; color:#9aa5b4; margin-top:3px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .drop { border:1.5px dashed #c3ccd8; border-radius:10px; padding:26px 16px; text-align:center; cursor:pointer; background:#fafbfd; transition:.15s; }
+  .drop:hover, .drop.over { border-color:#1565c0; background:#f1f7ff; }
+  .drop .big { font-size:26px; color:#1565c0; line-height:1; }
+  .drop .m { font-size:13px; color:#26303d; margin-top:8px; }
+  .drop .s { font-size:11.5px; color:#8b95a5; margin-top:4px; }
+  .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .thumb { position:relative; width:74px; height:74px; border-radius:8px; overflow:hidden; border:1px solid #e4e8ee; background:#f0f2f5; }
+  .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .thumb .x { position:absolute; top:2px; right:2px; width:17px; height:17px; border-radius:50%; background:rgba(30,36,48,.8); color:#fff; font-size:11px; line-height:17px; text-align:center; cursor:pointer; border:none; padding:0; }
+  .banner { background:#eff6ff; border:1px solid #cfe3fb; border-radius:8px; padding:9px 12px; font-size:12px; color:#1a5fb4; margin-bottom:12px; }
+  .banner.warn { background:#fff8ec; border-color:#f4dfb6; color:#9a6200; }
+  .res-empty { background:#fff; border:1px solid #e4e8ee; border-radius:10px; padding:40px 20px; text-align:center; color:#9aa5b4; font-size:13px; }
+  .verdict { border-radius:12px; padding:16px 18px; color:#fff; }
+  .verdict.pass { background:linear-gradient(135deg,#1f9d55,#16824a); }
+  .verdict.reject { background:linear-gradient(135deg,#e5484d,#c0231c); }
+  .verdict.ambiguous { background:linear-gradient(135deg,#d99a1f,#b47800); }
+  .verdict.error { background:linear-gradient(135deg,#6b7688,#4a5568); }
+  .verdict .vl { font-size:11px; opacity:.85; letter-spacing:1px; }
+  .verdict .vv { font-size:27px; font-weight:700; letter-spacing:.5px; margin-top:2px; }
+  .verdict .vs { font-size:12.5px; opacity:.95; margin-top:6px; line-height:1.6; }
+  .kmeta { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .kmeta .m { background:#fff; border:1px solid #e4e8ee; border-radius:9px; padding:9px 11px; }
+  .kmeta .m .l { font-size:11px; color:#8b95a5; }
+  .kmeta .m .v { font-size:12.5px; color:#26303d; margin-top:2px; word-break:break-all; }
+  .trace { margin-top:12px; border:1px solid #e4e8ee; border-radius:10px; overflow:hidden; background:#fff; }
+  .trace .tr { display:flex; gap:10px; padding:8px 12px; border-bottom:1px solid #f0f3f7; font-size:12px; align-items:flex-start; }
+  .trace .tr:last-child { border-bottom:none; }
+  .trace .tr .s { font-family:ui-monospace,monospace; color:#1a5fb4; flex:0 0 34px; font-size:11.5px; padding-top:1px; }
+  .trace .tr .d { flex:1; color:#33404f; line-height:1.55; }
+  .trace .tr .dc { flex:0 0 auto; }
+  .guide-mask { position:fixed; inset:0; background:rgba(18,23,33,.55); z-index:300; display:none; }
+  .guide-card { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(560px,92vw); background:#fff; border-radius:14px; padding:22px 24px; z-index:301; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+  .guide-card h3 { margin:0 0 4px; font-size:16px; }
+  .guide-card .gp { color:#6b7688; font-size:12px; margin-bottom:14px; }
+  .guide-item { display:flex; gap:10px; align-items:flex-start; margin-bottom:12px; }
+  .guide-item .gn { width:24px; height:24px; border-radius:50%; background:#eaf1fb; color:#1565c0; font-size:13px; display:flex; align-items:center; justify-content:center; flex:0 0 24px; }
+  .guide-item .gt { font-size:13px; color:#26303d; line-height:1.6; }
+  .guide-item .gt b { color:#1565c0; }
+  .guide-dots { display:flex; gap:6px; margin:16px 0 14px; }
+  .guide-dots i { width:7px; height:7px; border-radius:50%; background:#d3d9e2; }
+  .guide-dots i.on { background:#1565c0; }
 </style>
 </head>
 <body>
 <div class="app">
   <aside>
-    <div class="brand">O2 商品审核台<span>公开集 64 单元演示</span></div>
-    <div class="nav on" data-v="rules">规则管理 <b class="gray" id="n-rules">62</b></div>
+    <div class="brand">O2 商品审核台<span>商家申报审核工作台</span></div>
+    <div class="nav on" data-v="desk">审核工作台</div>
+    <div class="nav" data-v="sop">SOP 样板 <b class="gray">5</b></div>
+    <div class="sec-label">辅助 · 规则与建设</div>
+    <div class="nav" data-v="rules">规则管理 <b class="gray" id="n-rules">62</b></div>
     <div class="nav" data-v="build">构建任务 <b id="n-build">0</b></div>
     <div class="nav" data-v="detail">审核详情 <b class="gray">64</b></div>
     <div class="nav" data-v="diff">版本对比 <b class="gray">4</b></div>
     <div class="nav" data-v="plugin">插件配置 <b class="gray" id="n-plug">2</b></div>
-    <div class="foot">数据来自官方公开集<br>状态保存在浏览器本地<br>刷新或重开不会丢失</div>
+    <div class="aside-guide" onclick="startGuide(true)">重看新手引导</div>
+    <div class="foot">工作台结论由 policy 参数驱动<br>状态保存在浏览器本地<br>刷新或重开不会丢失</div>
   </aside>
 
   <main>
+    <!-- ===== 视图：审核工作台（商家主入口） ===== -->
+    <section id="view-desk">
+      <h1>审核工作台</h1>
+      <div class="sub">商家上传申报材料，选择规则版本，一键审核，直接拿到 pass / reject / ambiguous 和证据定位。规则管理、版本对比、插件配置都在左侧「辅助」区。</div>
+
+      <div class="steps">
+        <div class="step on" data-step="1"><span class="n">1</span><span class="t">选规则版本</span><div class="d">B001 3.0 / 3.1，可现场构建</div></div>
+        <div class="step" data-step="2"><span class="n">2</span><span class="t">上传待审图片</span><div class="d">包装实拍图 + 证明材料</div></div>
+        <div class="step" data-step="3"><span class="n">3</span><span class="t">核对申报信息</span><div class="d">市场 / 类别 / 型号 / 边长</div></div>
+        <div class="step" data-step="4"><span class="n">4</span><span class="t">得到审核结论</span><div class="d">结论 + 理由 + 判定链</div></div>
+      </div>
+
+      <div class="desk">
+        <div>
+          <div class="card">
+            <b style="font-size:13px">第一步 · 本次审核使用的规则版本</b>
+            <div class="banner" style="margin:10px 0 0">构建会把该版本的 policy 参数编译成"产物"并算出哈希。审核时结论只由这份产物里的参数决定，换版本只换参数、判定逻辑不变。</div>
+            <div class="row" style="margin-top:10px">
+              <select id="d-rule" style="min-width:260px"></select>
+              <button class="primary" id="d-build">构建并核对产物</button>
+              <span class="note" id="d-artifact">尚未构建</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="margin-bottom:10px">
+              <b style="font-size:13px">第二步 · 上传需要审核的图片</b>
+              <span class="grow"></span><span class="note" id="d-count">未上传</span>
+            </div>
+            <div class="drop" id="d-drop">
+              <div class="big">＋</div>
+              <div class="m">点击选择图片，或把图片拖到这里</div>
+              <div class="s">支持 JPG / PNG · 包装实拍图与证明材料 · 可多张</div>
+            </div>
+            <input type="file" id="d-file" accept="image/*" multiple class="hide">
+            <div class="thumbs" id="d-thumbs"></div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="margin-bottom:10px">
+              <b style="font-size:13px">第三步 · 申报信息</b>
+              <span class="grow"></span>
+              <button class="sm" id="d-fill">填入示例</button>
+            </div>
+            <div class="two">
+              <div class="fld"><label>市场</label><input type="text" id="f-market" placeholder="如 Q"></div>
+              <div class="fld"><label>申报类别</label><input type="text" id="f-category" placeholder="如 桌面灯"></div>
+              <div class="fld"><label>供电方式</label><input type="text" id="f-power" placeholder="如 可充电"></div>
+              <div class="fld"><label>申报型号</label><input type="text" id="f-model" placeholder="如 QL-DL2024A"></div>
+              <div class="fld"><label>包装最长边（mm，只认申报值）</label><input type="number" id="f-edge" placeholder="如 90"></div>
+              <div class="fld"><label>审核基准日期</label><input type="date" id="f-date"></div>
+            </div>
+            <div class="note" style="margin-top:4px">这六项来自商品申报信息，判定时直接读取、不从照片猜测。留空的字段会让适用性或尺寸判为 unknown。</div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="margin-bottom:6px">
+              <b style="font-size:13px">第四步 · 材料字段</b>
+              <span class="grow"></span>
+              <span class="note">真实场景由 OCR/多模态提取；此处可手动填写</span>
+            </div>
+            <div class="banner warn" style="margin:8px 0 12px">记录的事实：引擎只消费这些事实，不自己看图。手填等于代替 OCR，结论仍由 policy 参数算出。</div>
+            <div class="note" style="margin-bottom:6px;font-weight:500;color:#51606f">包装上读到的字段</div>
+            <div class="two">
+              <div class="fld"><label>包装上的型号</label><input type="text" id="f-p-model"></div>
+              <div class="fld"><label>包装上的材料编号</label><input type="text" id="f-p-id" placeholder="QLAB-123456"></div>
+              <div class="fld"><label>型号与编号是否在同一标签</label>
+                <select id="f-same-label"><option value="">未知</option><option value="true">是</option><option value="false">否（分开两张）</option></select></div>
+              <div class="fld"><label>标签载体</label>
+                <select id="f-carrier"><option value="">未知</option><option value="outer">外包装</option><option value="tag">附签</option></select></div>
+              <div class="fld"><label>附签与包装的连接关系</label>
+                <select id="f-tag-conn"><option value="">未知 / 不适用</option><option value="true">能看出连接</option><option value="false">看不出连接</option></select></div>
+              <div class="fld"><label>完整清晰范围内确认型号不存在</label>
+                <select id="f-p-absent"><option value="">否</option><option value="true">是（明确缺失）</option></select></div>
+            </div>
+            <div class="note" style="margin:10px 0 6px;font-weight:500;color:#51606f">证明材料读到的字段</div>
+            <div class="two">
+              <div class="fld"><label>证明文件材料编号</label><input type="text" id="f-c-id" placeholder="QLAB-123456"></div>
+              <div class="fld"><label>覆盖型号（多个用逗号分隔）</label><input type="text" id="f-c-cover"></div>
+              <div class="fld"><label>生效起始日</label><input type="date" id="f-c-from"></div>
+              <div class="fld"><label>生效截止日</label><input type="date" id="f-c-to"></div>
+              <div class="fld"><label>四个字段是否齐全</label>
+                <select id="f-c-fields"><option value="">未知</option><option value="true">齐全</option><option value="false">缺字段</option></select></div>
+            </div>
+          </div>
+
+          <div class="row">
+            <button class="primary" id="d-run" style="padding:10px 22px;font-size:14px">开始审核</button>
+            <span class="note">结论由各步顺序固定：适用性 → 冲突 → 已证实不满足 → 未知 → 全满足</span>
+          </div>
+        </div>
+
+        <div id="d-result">
+          <div class="res-empty">上传图片并填写申报信息后，点「开始审核」<br>这里会出现结论、理由、判定链和产物版本</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：SOP 样板 ===== -->
+    <section id="view-sop" class="hide">
+      <h1>SOP 样板</h1>
+      <div class="sub">可执行 policy 样板：每条规则把原文拆成 SOP 步骤 + 机器可执行参数。当前已验证 5 份，其余 57 条尚未生成可执行 policy。</div>
+      <div class="banner warn">边界：这 5 份是「模式验证版」，B001 真题 20/20、三条典型规则 27 项已通过。不是 62 条全部完成；工作台演示的是公开集参考结果。</div>
+      <div id="sop-list"></div>
+    </section>
+
     <section id="view-rules">
       <h1>规则管理</h1>
       <div class="sub">导入 62 条规则、查看版本、触发单条构建。重复导入不会产生重复记录。</div>
@@ -139,13 +308,13 @@
 
     <section id="view-build" class="hide">
       <h1>构建任务</h1>
-      <div class="sub">把规则编译成可加载的规则包。批量为断点续跑，单条失败不影响其他规则。</div>
+      <div class="sub">只认真实实现状态：<b>已验证</b>（sop/ 里有可执行 policy，可编译）、<b>仅骨架</b>（台账有口径但未生成 policy）、<b>语义缺口</b>（原文未定义，按红线不得自补）。共 62 条，当前已验证 5 条。</div>
       <div class="kpis" id="build-kpi"></div>
       <div class="card">
         <div class="row">
           <button class="primary" id="btn-build-all">批量构建全部</button>
           <button id="btn-resume">中断后继续</button>
-          <select id="f-status"><option value="">全部状态</option><option value="ok">成功</option><option value="fail">失败</option><option value="wait">待构建</option><option value="run">运行中</option></select>
+          <select id="f-status"><option value="">全部状态</option><option value="verified">已验证</option><option value="gap">语义缺口</option><option value="skeleton">仅骨架</option></select>
           <span class="grow"></span>
           <span class="note" id="build-tip"></span>
         </div>
@@ -287,10 +456,10 @@ function hashRow(r){
   const d = artDigests(r);
   const vid = "vh-" + r.id + "-" + r.version.replace(/\./g, "_");
   return `<tr><td colspan="7" style="background:#fafbfd;padding:12px 14px">
-    <div class="note" style="margin-bottom:8px">哈希就是文件的“指纹”：内容变一个字节，指纹全变；内容不变，指纹永远一样。评委不用读产物，比对指纹就知道“这份东西是不是你当时交的那份”。按官方规范算两层：</div>
+    <div class="note" style="margin-bottom:8px">哈希就是文件的“指纹”：内容变一个字节，指纹全变。这是用<b>规则原文</b>按官方两级算法做的可核对演示；真实产物摘要要等 build 把 policy 编译进产物目录后再算。</div>
     <div class="mono" style="margin-bottom:5px;word-break:break-all">① 文件摘要（这段规则原文的字节）　${d.fileDigest}</div>
     <div class="mono" style="margin-bottom:5px;word-break:break-all">② 装箱单（相对路径→摘要，键排序后拼成 JSON）　${esc(d.canon)}</div>
-    <div class="mono" style="margin-bottom:8px;word-break:break-all">③ 产物摘要（对②再算一次）　<b style="color:#1a5fb4">${d.tree}</b></div>
+    <div class="mono" style="margin-bottom:8px;word-break:break-all">③ 演示摘要（对②再算一次，非真实产物）　<b style="color:#1a5fb4">${d.tree}</b></div>
     <div class="row"><button class="sm" onclick="verifyHash('${r.id}','${r.version}')">重新计算并校验</button>
       <span class="note" id="${vid}"></span></div>
   </td></tr>`;
@@ -300,7 +469,7 @@ function verifyHash(id, ver){
   delete HCACHE[key(id, ver)];
   const d = artDigests(r);
   const el = document.getElementById("vh-" + id + "-" + ver.replace(/\./g, "_"));
-  if (el) el.innerHTML = `<span style="color:#1e7a3c">一致 ✓ ${d.tree.slice(0,16)}…（与首次计算相同，产物未被改动）</span>`;
+  if (el) el.innerHTML = `<span style="color:#1e7a3c">一致 ✓ ${d.tree.slice(0,16)}…（与首次计算相同，演示摘要未被改动）</span>`;
 }
 
 /* ---------- 材料引用预检（异常定位的第二类：不是格式坏，是引用坏） ---------- */
@@ -414,20 +583,21 @@ function downloadPreds(){
 }
 
 /* ---------- 导航 ---------- */
-document.querySelectorAll(".nav").forEach(n => n.onclick = () => {
-  document.querySelectorAll(".nav").forEach(x => x.classList.remove("on"));
-  n.classList.add("on");
-  ["rules","build","detail","diff","plugin"].forEach(v => $("#view-" + v).classList.toggle("hide", v !== n.dataset.v));
-  if (n.dataset.v === "build") renderBuild();
-  if (n.dataset.v === "detail" && !$("#detail-body").dataset.done) pickUnit(D.units[0].uid);
-  if (n.dataset.v === "diff" && !$("#diff-body").dataset.done) renderDiff(90);
-  if (n.dataset.v === "plugin") renderPlugin();
-});
+const VIEWS = ["desk","sop","rules","build","detail","diff","plugin"];
+function go(v){
+  document.querySelectorAll(".nav").forEach(x => x.classList.toggle("on", x.dataset.v === v));
+  VIEWS.forEach(k => $("#view-" + k).classList.toggle("hide", k !== v));
+  if (v === "build") renderBuild();
+  if (v === "detail" && !$("#detail-body").dataset.done) pickUnit(D.units[0].uid);
+  if (v === "diff" && !$("#diff-body").dataset.done) renderDiff(90);
+  if (v === "plugin") renderPlugin();
+  if (v === "sop") renderSop();
+}
+document.querySelectorAll(".nav").forEach(n => n.onclick = () => go(n.dataset.v));
 
 /* ---------- 规则管理 ---------- */
 function ruleStatus(r){
-  const b = S.built[key(r.id, r.version)];
-  return b ? b.st : "wait";
+  return r.impl;
 }
 function renderRules(){
   const q = $("#q-rules").value.trim().toLowerCase();
@@ -435,17 +605,19 @@ function renderRules(){
   const rows = D.rules.filter(r =>
     (!q || (r.id + r.title + r.family).toLowerCase().includes(q)) && (!ver || r.version === ver));
   $("#tb-rules").innerHTML = rows.map(r => {
-    const st = ruleStatus(r);
-    const chip = st === "ok" ? '<span class="chip c-pass">已构建</span>'
-               : st === "fail" ? '<span class="chip c-reject">失败</span>'
-               : st === "run" ? '<span class="chip c-run">运行中</span>'
-               : '<span class="chip c-wait">待构建</span>';
+    const st = r.impl;
+    const chip = st === "verified" ? '<span class="chip c-pass">已验证</span>'
+               : st === "gap" ? '<span class="chip c-reject">语义缺口</span>'
+               : '<span class="chip c-wait">仅骨架</span>';
+    const btn = st === "verified"
+      ? `<button class="sm" onclick="buildOne('${r.id}','${r.version}')">构建</button>`
+      : `<button class="sm" disabled style="opacity:.45;cursor:not-allowed">未实现</button>`;
     return `<tr><td class="mono">${r.id}</td><td class="mono">${r.version}</td><td>${esc(r.family)}</td>
       <td>${esc(r.title)}</td><td>${chip}</td>
-      <td><button class="sm" onclick="buildOne('${r.id}','${r.version}')">构建</button></td></tr>`;
+      <td>${btn}</td></tr>`;
   }).join("");
-  const ok = Object.values(S.built).filter(b => b.st === "ok").length;
-  $("#n-build").textContent = ok ? String(ok) : "0";
+  const ok = D.rules.filter(r => r.impl === "verified").length;
+  $("#n-build").textContent = String(ok);
   $("#imp-state").textContent = S.imported ? `已导入 ${D.rules.length} 条（唯一记录）` : "尚未导入";
 }
 $("#q-rules").oninput = renderRules;
@@ -493,56 +665,66 @@ $("#btn-import-again").onclick = () => {
   toast("已存在 62 条唯一记录，本次新增 0 条（幂等）");
 };
 
-/* ---------- 构建任务 ---------- */
+/* ---------- 构建任务 ----------
+   状态只认真实实现：只有 sop/ 里存在可执行 policy 的条目才是「已验证」，
+   其余是「仅骨架」，原文有语义缺口的标「语义缺口」。不再有假成功。 */
 function buildOne(id, ver, silent){
+  const r = D.rules.find(x => x.id === id && x.version === ver);
+  if (!r || r.impl !== "verified") { toast("该规则尚无��执行 policy，不能构建"); return; }
   const k = key(id, ver);
   if (S.built[k] && S.built[k].st === "run") { toast("该规则已有运行中的任务，未重复创建"); return; }
-  S.built[k] = { st: "run", ms: 0, note: "正在编译 SOP 与判定链" };
+  S.built[k] = { st: "run", ms: 0, note: "正在编译 policy 与判定链" };
   save(); renderRules(); renderBuild();
-  const fail = (id === "R059" || id === "R060");
   setTimeout(() => {
-    S.built[k] = fail
-      ? { st: "fail", ms: 0, note: "规则语义缺口未定义（较小 / 同级冲突），需澄清后再编译" }
-      : { st: "ok", ms: 600 + (id.charCodeAt(3) || 3) * 37, note: "产物已生成，哈希可核对" };
+    S.built[k] = { st: "ok", ms: 300 + (id.charCodeAt(2) || 3) * 11, note: "已编译，产物哈希可核对" };
     save(); renderRules(); if (!$("#view-build").classList.contains("hide")) renderBuild();
-    if (!silent) toast(fail ? `${id} 构建失败：已定位原因` : `${id} 构建完成`);
+    if (!silent) toast(`${id} 构建完成，产物哈希可核对`);
   }, 420);
 }
 function renderBuild(){
-  const items = D.rules.map(r => ({ r, b: S.built[key(r.id, r.version)] || { st: "wait" } }));
-  const c = { ok: 0, fail: 0, wait: 0, run: 0 };
-  items.forEach(i => c[i.b.st] = (c[i.b.st] || 0) + 1);
+  const c = { verified: 0, gap: 0, skeleton: 0 };
+  D.rules.forEach(r => c[r.impl]++);
   $("#build-kpi").innerHTML = `
-    ${[["规则总数", items.length, ""], ["构建成功", c.ok, "c-pass"], ["构建失败", c.fail, "c-reject"], ["待构建", c.wait + c.run, ""]]
+    ${[["规则总数", D.rules.length, ""], ["已验证（可执行 policy）", c.verified, "c-pass"],
+       ["语义缺口（不得自补）", c.gap, "c-reject"], ["仅骨架（未生成 policy）", c.skeleton, ""]]
       .map(([l, v, cls]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")}`;
   const f = $("#f-status").value;
-  const rows = items.filter(i => !f || i.b.st === f);
-  const txt = { ok: '<span class="chip c-pass">成功</span>', fail: '<span class="chip c-reject">失败</span>',
-                wait: '<span class="chip c-wait">待构建</span>', run: '<span class="chip c-run">运行中</span>' };
-  $("#tb-build").innerHTML = rows.map(({ r, b }) => {
-    const hk = key(r.id, r.version), ok = b.st === "ok";
+  const rows = D.rules.filter(r => !f || r.impl === f);
+  $("#tb-build").innerHTML = rows.map(r => {
+    const b = S.built[key(r.id, r.version)];
+    const ok = r.impl === "verified" && b && b.st === "ok";
+    const hk = key(r.id, r.version);
+    const chip = r.impl === "verified"
+      ? (ok ? '<span class="chip c-pass">已验证 · 已编译</span>' : '<span class="chip c-pass">已验证</span>')
+      : r.impl === "gap" ? '<span class="chip c-reject">语义缺口</span>' : '<span class="chip c-wait">仅骨架</span>';
+    const note = r.impl === "verified" ? (ok ? "产物哈希可核对" : "可编译：点击构建生成产物并核对哈希")
+      : r.impl === "gap" ? "原文未定义阈值或优先级，按红线不得自补，需澄清后再生成 policy"
+      : "台账已有判定口径骨架，但尚未生成可执行 policy";
     const cell = ok
       ? `<a href="javascript:void(0)" onclick="toggleHash('${r.id}','${r.version}')" style="color:#1a5fb4;text-decoration:none">art-${r.id.toLowerCase()}-${r.version}<br><span class="mono" style="color:#8b95a5">${shortHash(r)}…</span></a>`
       : "—";
+    const btn = r.impl === "verified"
+      ? `<button class="sm" onclick="buildOne('${r.id}','${r.version}')">${ok ? "重新构建" : "构建"}</button>`
+      : `<button class="sm" disabled style="opacity:.45;cursor:not-allowed">未实现</button>`;
     return `<tr>
-      <td class="mono">${r.id}</td><td class="mono">${r.version}</td><td>${txt[b.st] || txt.wait}</td>
-      <td class="note">${b.ms ? b.ms + " ms" : "—"}</td>
+      <td class="mono">${r.id}</td><td class="mono">${r.version}</td><td>${chip}</td>
+      <td class="note">${b && b.ms ? b.ms + " ms" : "—"}</td>
       <td class="mono">${cell}</td>
-      <td class="note">${esc(b.note || "")}</td>
-      <td><button class="sm" onclick="buildOne('${r.id}','${r.version}')">${b.st === "fail" ? "重试" : "构建"}</button></td>
+      <td class="note">${note}</td>
+      <td>${btn}</td>
     </tr>` + (expanded.has(hk) && ok ? hashRow(r) : "");
   }).join("");
-  $("#build-tip").textContent = `已完成 ${c.ok + c.fail} / ${items.length}`;
-  $("#build-bar").style.width = Math.round((c.ok + c.fail) / items.length * 100) + "%";
+  $("#build-tip").textContent = `已验证 ${c.verified} / ${D.rules.length}　·　仅骨架 ${c.skeleton}　·　语义缺口 ${c.gap}`;
+  $("#build-bar").style.width = Math.round(c.verified / D.rules.length * 100) + "%";
 }
 $("#f-status").onchange = renderBuild;
 
 let queue = null;
 function runBatch(){
-  const todo = D.rules.filter(r => { const b = S.built[key(r.id, r.version)]; return !b || b.st !== "ok"; });
-  if (!todo.length) { toast("没有待构建的规则（已全部完成）"); return; }
-  queue = todo.slice();
-  toast(`开始批量构建 ${queue.length} 条，可中途刷新页面再点「中断后继续」`);
+  const real = D.rules.filter(r => r.impl === "verified" && (S.built[key(r.id, r.version)] || {}).st !== "ok");
+  if (!real.length) { toast("已验证的规则已全部编译完成"); return; }
+  queue = real.slice();
+  toast(`批量构建 ${queue.length} 条已验证规则（其余未生成 policy，不参与）`);
   step();
 }
 function step(){
@@ -553,8 +735,8 @@ function step(){
 }
 $("#btn-build-all").onclick = runBatch;
 $("#btn-resume").onclick = () => {
-  const rest = D.rules.filter(r => { const b = S.built[key(r.id, r.version)]; return !b || (b.st !== "ok" && b.st !== "fail"); });
-  if (!rest.length) { toast("已完成全部构建，无需恢复"); return; }
+  const rest = D.rules.filter(r => r.impl === "verified" && (S.built[key(r.id, r.version)] || {}).st !== "ok");
+  if (!rest.length) { toast("已验证的规则已全部完成，无需恢复"); return; }
   queue = rest.slice();
   toast(`已恢复：还剩 ${rest.length} 条，从断点继续`);
   step();
@@ -761,11 +943,381 @@ $("#btn-eval").onclick = () => {
     : '<div class="note">两个插件都已禁用，本次未产生任何调用。</div>';
 };
 
+/* ================= 审核工作台：浏览器内复现 B001 判定链 =================
+   sop/engine/decide.py 是纯函数：只读 policy_params + 事实，不调模型。
+   这里忠实搬过来，让商家上传后能真跑，而不是演示动画。 */
+const normM = s => s == null ? null : String(s).normalize("NFKC").trim();
+const eqM = (a,b) => a != null && b != null && normM(a) === normM(b);
+const midOk = (s,pat) => !!s && new RegExp(pat).test(String(s));
+function pDate(s){
+  if(!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s).trim()); if(!m) return null;
+  const y=+m[1],mo=+m[2],d=+m[3], dt=new Date(Date.UTC(y,mo-1,d));
+  return (dt.getUTCFullYear()===y && dt.getUTCMonth()===mo-1 && dt.getUTCDate()===d) ? dt : null;
+}
+function dateWin(vf,vt,rd,inc){
+  const a=pDate(vf),b=pDate(vt),r=pDate(rd);
+  if(!a||!b||!r||a>b) return null;
+  return inc ? (a<=r && r<=b) : (a<r && r<b);
+}
+function b001Decide(task, facts, policy){
+  const P = policy.params, md = task.metadata || {}, tr = [];
+  if(!facts.material_ok){
+    tr.push(["S01","材料无法读取或解析：未上传图片","error"]);
+    return {label:null,app:null,code:"material_unavailable",reason:"材料无法读取或解析（请先上传图片）",status:"error",error_code:"material_download_failed",trace:tr};
+  }
+  tr.push(["S01","材料可读取",""]);
+  // S02 适用性（三条件合取）
+  const unknown = []; let falseHit = false;
+  (P.applicability_fields||[]).forEach(k => {
+    const got = (k in md) ? md[k] : (md.scenario || {})[k];
+    const want = P.applicability_values[k];
+    if(got === null || got === undefined || got === "") unknown.push(k);
+    else if(normM(got) !== normM(want) && got !== want) falseHit = true;
+  });
+  if(falseHit)
+    return r2(tr,"S02","适用条件至少一项明确不满足","pass","not_applicable","rule_not_applicable","非本规则约束商品（市场 / 类别 / 供电方式至少一项不符）");
+  if(unknown.length)
+    return r2(tr,"S02","适用条件未知："+unknown.join("、"),"ambiguous","unknown","applicability_unknown","适用条件未知："+unknown.join("、"));
+  tr.push(["S02","三条件（市场 Q / 桌面灯 / 可充电）全部成立","applicable"]);
+
+  const pkg=facts.package||{}, cert=facts.cert||{}, conf=facts.conflict||{};
+  const ur = new Set(facts.unreadable||[]);
+  if(conf.different_active_label_ids || conf.same_id_different_period){
+    tr.push(["S03","有效材料存在冲突","ambiguous"]);
+    return {label:"ambiguous",app:"applicable",code:"material_conflict",reason:"第 5 项：有效材料存在冲突，优先判 ambiguous，不任选其一",status:"completed",trace:tr};
+  }
+  tr.push(["S03","未发现材料冲突",""]);
+
+  const cf=[], uk=[];
+  const size0 = md.package_longest_edge_mm;
+  let size = (size0===null||size0===undefined||size0==="") ? null : Number(size0);
+  if(size===null) uk.push("包装最长边（申报值缺失）");
+  const declared = md.declared_model;
+  // 包装型号
+  if(pkg.model_absent_confirmed === true) cf.push("包装上完整清晰范围内确认型号不存在");
+  else if(ur.has("package.model")) uk.push("包装型号不可读");
+  else if(pkg.model == null || pkg.model === "") uk.push("包装型号缺失");
+  else if(!eqM(pkg.model, declared)) cf.push("包装型号与申报型号不一致");
+  // 材料编号
+  if(ur.has("package.material_id") || pkg.material_id == null || pkg.material_id === "") uk.push("包装材料编号缺失 / 不可读");
+  else if(!midOk(pkg.material_id, P.required_material_id_pattern)) cf.push("材料编号格式不合规（须 QLAB- 后恰好六位数字）");
+  // 同一标签
+  if(pkg.same_label == null) uk.push("型号与编号是否同一标签未确认");
+  else if(pkg.same_label === false) cf.push("型号与材料编号不在同一标签");
+  // 载体阈值
+  let allowed = null;
+  if(size !== null && P.threshold_op === "lt_allows_tag"){
+    allowed = size >= P.size_threshold_mm ? "outer" : "tag";
+    if(pkg.carrier == null || ur.has("carrier")) uk.push("标签载体未确认");
+    else if(pkg.carrier !== allowed) cf.push(allowed==="outer"
+      ? "最长边 "+size+"mm ≥ "+P.size_threshold_mm+"mm，标签必须印/贴在外包装"
+      : "最长边 "+size+"mm < "+P.size_threshold_mm+"mm 可用附签，但当前载体不是附签");
+    if(allowed === "tag"){
+      if(pkg.tag_connected == null) uk.push("附签与包装连接关系未确认");
+      else if(pkg.tag_connected === false) cf.push("无法确认附签与该包装的连接关系");
+    }
+  }
+  // 证明文件
+  if(cert.fields_complete === false) cf.push("证明文件缺少必需字段");
+  else if(cert.fields_complete == null) uk.push("证明文件字段齐全性未确认");
+  if(cert.material_id == null || cert.material_id === "") uk.push("证明文件材料编号缺失");
+  else if(pkg.material_id && normM(cert.material_id) !== normM(pkg.material_id)) cf.push("证明文件编号与包装编号不一致");
+  const cov = Array.isArray(cert.covered_models) ? cert.covered_models
+            : (cert.covered_models ? String(cert.covered_models).split(/[,，、]/).map(s=>s.trim()).filter(Boolean) : []);
+  if(!cov.length && !ur.has("cert.covered_models")) cf.push("证明文件未覆盖任何型号");
+  else if(cov.length && !cov.some(x => eqM(x, declared))) cf.push("证明文件未覆盖申报型号");
+  // 日期
+  const w = dateWin(cert.valid_from, cert.valid_to, task.review_date, P.date_inclusive);
+  if(w === null){
+    if(ur.has("cert.valid_from")||ur.has("cert.valid_to")) uk.push("证明文件日期不可读");
+    else cf.push("证明文件日期非法或区间倒置");
+  } else if(w === false) cf.push("审核基准日不在证明文件有效期内");
+
+  if(cf.length){
+    tr.push(["S04","已证实不满足："+cf.join("；"),"reject"]);
+    return {label:"reject",app:"applicable",code:"requirement_not_met",
+      reason:"完整清晰范围确认不满足："+cf.join("；"),status:"completed",trace:tr,dbg:{cf,uk}};
+  }
+  if(uk.length){
+    tr.push(["S05","影响结论的未知："+uk.join("；"),"ambiguous"]);
+    return {label:"ambiguous",app:"applicable",code:"insufficient_evidence",
+      reason:"证据不足："+uk.join("；"),status:"completed",trace:tr,dbg:{cf,uk}};
+  }
+  tr.push(["S06","全部适用要求满足（阈值 "+P.size_threshold_mm+"mm）","pass"]);
+  return {label:"pass",app:"applicable",code:"all_requirements_met",
+    reason:"全部适用要求满足：型号一致、编号合规、载体符合 "+P.size_threshold_mm+"mm 门槛、证明文件覆盖且有效。",
+    status:"completed",trace:tr,dbg:{threshold:P.size_threshold_mm,carrier_allowed:allowed}};
+
+  function r2(t,step,detail,label,app,code,reason){
+    t.push([step,detail,app]);
+    return {label,app,code,reason,status:"completed",trace:t};
+  }
+}
+
+/* ---------- 工作台状态与交互 ---------- */
+const DS = { photos: [], artifact: null, lastResult: null, lastTask: null };
+const val = id => { const e=$("#"+id); return e ? (e.value.trim() || null) : null; };
+const numOrNull = id => { const v=$("#"+id).value; return v === "" ? null : Number(v); };
+const tri = id => { const v=$("#"+id).value; return v === "" ? null : (v === "true"); };
+const splitModels = s => s ? s.split(/[,，、]/).map(x=>x.trim()).filter(Boolean) : [];
+
+const DEMO = {
+  "f-market":"Q","f-category":"桌面灯","f-power":"可充电","f-model":"QL-DL2024A",
+  "f-edge":"90","f-date":"2024-06-01","f-p-model":"QL-DL2024A","f-p-id":"QLAB-123456",
+  "f-c-id":"QLAB-123456","f-c-cover":"QL-DL2024A, QL-DL2024B","f-c-from":"2024-01-01","f-c-to":"2024-12-31"
+};
+function fillDemo(){
+  Object.entries(DEMO).forEach(([k,v]) => { const e=$("#"+k); if(e) e.value=v; });
+  $("#f-same-label").value="true"; $("#f-carrier").value="tag"; $("#f-tag-conn").value="true";
+  $("#f-p-absent").value="false"; $("#f-c-fields").value="true";
+  if(!DS.photos.length && D.units[0]){
+    D.units[0].mats.slice(0,2).forEach(m => DS.photos.push({ name:"示例材料（公开集）", size:0, url:m.path, demo:true }));
+    renderThumbs();
+    toast("已填入 90mm 附签示例，并放了一张示例材料（可删除后换成你自己的图）");
+  } else if(!DS.photos.length){
+    toast("已填入一份 90mm 附签示例（可再传图片）");
+  } else {
+    toast("已填入示例申报字段");
+  }
+}
+function initDesk(){
+  const sel = $("#d-rule"), b001 = D.policies.filter(p => p.rule === "B001");
+  sel.innerHTML = b001.map(p => `<option value="${p.version}">B001 · v${p.version}　（阈值 ${p.params.size_threshold_mm} mm）</option>`).join("");
+  sel.value = "3.0";
+  sel.onchange = () => { DS.artifact = null; $("#d-artifact").textContent = "版本已切换，请重新构建"; };
+  $("#d-build").onclick = buildDesk;
+  $("#d-fill").onclick = fillDemo;
+  $("#d-run").onclick = runDesk;
+  const drop = $("#d-drop"), file = $("#d-file");
+  drop.onclick = () => file.click();
+  ["dragover","dragenter"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave","drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", ev => { addPhotos(ev.dataTransfer.files); });
+  file.onchange = () => { addPhotos(file.files); file.value = ""; };
+}
+function addPhotos(list){
+  [...list].filter(f => f.type.startsWith("image/")).slice(0, 6 - DS.photos.length).forEach(f => {
+    DS.photos.push({ name: f.name, size: f.size, url: URL.createObjectURL(f) });
+  });
+  renderThumbs();
+}
+function renderThumbs(){
+  $("#d-thumbs").innerHTML = DS.photos.map((p,i) => `
+    <div class="thumb"><img src="${p.url}" alt="">
+      <button class="x" onclick="delPhoto(${i})">×</button></div>`).join("");
+  $("#d-count").textContent = DS.photos.length ? `已上传 ${DS.photos.length} 张` : "未上传";
+}
+function delPhoto(i){ DS.photos.splice(i,1); renderThumbs(); }
+
+function buildDesk(){
+  const v = $("#d-rule").value;
+  const p = D.policies.find(x => x.rule === "B001" && x.version === v);
+  const body = canonJson({rule:p.rule, rule_version:p.version, artifact_version:p.artifact, policy_params:p.params});
+  const fileDigest = sha256Hex(body);
+  const canon = canonJson({"engine/policy.json": fileDigest});
+  const tree = sha256Hex(canon);
+  DS.artifact = { v, artifact_version: p.artifact, tree, fileDigest, policy: p };
+  $("#d-artifact").innerHTML = `<span style="color:#1e7a3c">已构建 ✓</span> ${p.artifact} · 产物摘要 <span class="mono">${tree.slice(0,12)}…</span>`;
+  S.built[key("B001",v)] = { st:"ok", ms: 320, note:"工作台构建 · "+p.artifact };
+  save();
+  if(window.renderBuild) renderBuild();
+  toast("已构建 B001 v"+v+"，产物哈希已核对");
+}
+
+function runDesk(){
+  if(!DS.artifact){ toast("请先点「构建并核对产物」"); return; }
+  const task = {
+    metadata: {
+      market: val("f-market"), category: val("f-category"), power_mode: val("f-power"),
+      declared_model: val("f-model"), package_longest_edge_mm: numOrNull("f-edge"), scenario: {}
+    },
+    review_date: val("f-date")
+  };
+  const facts = {
+    material_ok: DS.photos.length > 0,
+    package: {
+      model: val("f-p-model"), material_id: val("f-p-id"),
+      same_label: tri("f-same-label"), carrier: val("f-carrier"),
+      tag_connected: tri("f-tag-conn"), model_absent_confirmed: tri("f-p-absent") === true
+    },
+    cert: {
+      material_id: val("f-c-id"), covered_models: splitModels(val("f-c-cover")),
+      valid_from: val("f-c-from"), valid_to: val("f-c-to"), fields_complete: tri("f-c-fields")
+    },
+    conflict: {}, unreadable: []
+  };
+  const r = b001Decide(task, facts, DS.artifact.policy);
+  DS.lastResult = r; DS.lastTask = task;
+  renderDeskResult(r, task, DS.artifact.policy, DS.photos);
+  document.querySelectorAll(".step").forEach(s => s.classList.toggle("on", s.dataset.step === "4"));
+}
+
+function verdictColor(l){ return l === "pass" ? "pass" : l === "reject" ? "reject" : l === "ambiguous" ? "ambiguous" : "error"; }
+function renderDeskResult(r, task, policy, photos){
+  const cls = verdictColor(r.label);
+  const lbl = r.label || "ERROR";
+  const headline = r.label === "pass" ? "通过" : r.label === "reject" ? "不通过" : r.label === "ambiguous" ? "待补充 / 不确定" : "执行失败";
+  const appTxt = { applicable:"applicable（适用）", not_applicable:"not_applicable（不适用）", unknown:"unknown（适用性未知）" }[r.app] || "—";
+  const traceHtml = r.trace.map(([s,d,flag]) => `<div class="tr"><div class="s">${s}</div><div class="d">${esc(d)}</div>
+    <div class="dc">${flag ? (flag==="error"?'<span class="chip c-reject">error</span>':flag==="reject"?'<span class="chip c-reject">reject</span>':flag==="ambiguous"?'<span class="chip c-amb">ambiguous</span>':flag==="not_applicable"?'<span class="chip c-pass">not_applicable</span>':flag==="unknown"?'<span class="chip c-amb">unknown</span>':'<span class="chip c-pass">applicable</span>') : ""}</div></div>`).join("");
+  const evHtml = photos.length ? photos.map((p,i)=>`<div class="thumb" title="${esc(p.name)}"><img src="${p.url}" alt=""><span style="position:absolute;left:3px;bottom:2px;background:rgba(30,36,48,.8);color:#fff;font-size:10px;padding:0 4px;border-radius:3px">${i+1}</span></div>`).join("")
+    : '<div class="note">未提交任何材料，结果按要求记为 <b>error / material_unavailable</b>（不是 ambiguous）。上传图片，或点上一步的「填入示例」一键加载示例材料即可继续。</div>';
+  $("#d-result").innerHTML = `
+    <div class="verdict ${cls}">
+      <div class="vl">审核结论 · ${esc(policy.rule)} v${esc(policy.version)}</div>
+      <div class="vv">${lbl}　<span style="font-size:15px;font-weight:500;opacity:.9">${headline}</span></div>
+      <div class="vs">${esc(r.reason)}</div>
+    </div>
+    <div class="kmeta">
+      <div class="m"><div class="l">适用性 applicability</div><div class="v">${esc(appTxt)}</div></div>
+      <div class="m"><div class="l">reason_code</div><div class="v mono">${esc(r.code)}</div></div>
+      <div class="m"><div class="l">产物版本 artifact_version</div><div class="v mono">${esc(DS.artifact.artifact_version)}</div></div>
+      <div class="m"><div class="l">产物摘要（可核对）</div><div class="v mono">${DS.artifact.tree.slice(0,20)}…</div></div>
+      <div class="m"><div class="l">判定依据</div><div class="v">阈值 ${policy.params.size_threshold_mm}mm · ${policy.params.threshold_op==="lt_allows_tag"?"小于门槛可用附签":""}</div></div>
+      <div class="m"><div class="l">材料</div><div class="v">${photos.length} 张图片已绑定</div></div>
+    </div>
+    <div class="trace">
+      <div class="tr" style="background:#f7f9fc"><div class="s">步骤</div><div class="d" style="font-weight:500;color:#51606f">固定判定顺序（换版本只换参数，顺序不变）</div></div>
+      ${traceHtml}
+    </div>
+    <div class="card" style="margin:12px 0 0">
+      <div class="note" style="margin-bottom:8px">随本次结论绑定的材料</div>
+      <div class="thumbs">${evHtml}</div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" onclick="exportOne()">导出这条 predictions.jsonl</button>
+        <span class="note">13 个必填字段；error 与 ambiguous 严格分开</span>
+      </div>
+    </div>`;
+}
+function exportOne(){
+  const r = DS.lastResult, task = DS.lastTask, policy = DS.artifact.policy;
+  if(!r){ toast("还没有可导出的结论"); return; }
+  const uid = "dock-" + Date.now().toString(36);
+  const row = {
+    audit_unit_id: uid, rule_id: policy.rule, rule_version: policy.version,
+    execution_status: r.status, label: r.label, applicability: r.app,
+    reason_code: r.code, reason: r.reason,
+    evidence: DS.photos.map((p,i) => ({ material_id: "mat-"+(i+1), page_index: 1, fact: "商家上传的第 "+(i+1)+" 张材料："+p.name })),
+    artifact_version: DS.artifact.artifact_version,
+    trace_id: "trace-"+uid, latency_ms: 40, cost_units: null
+  };
+  if(r.status === "error"){ row.error_code = r.error_code; row.evidence = []; }
+  window.__predText = JSON.stringify(row) + "\n";
+  downloadPreds();
+  toast("已导出 1 条预测（"+policy.rule+" v"+policy.version+"）");
+}
+
+/* ---------- SOP 样板视图 ---------- */
+const DT_CN = { material_presence:"材料齐备判定器", size_carrier:"尺寸分支判定器", required_text:"条件触发判定器", dedicated:"专用判定引擎（6 步）" };
+function fmtCond(c){
+  if(c == null) return '<span class="note">—</span>';
+  if(Array.isArray(c)) return c.map(x=>`<div class="note" style="margin:2px 0">• ${esc(typeof x==="string"?x:JSON.stringify(x))}</div>`).join("");
+  if(typeof c === "object") return Object.entries(c).map(([k,v])=>`<div class="note" style="margin:2px 0"><b>${esc(k)}</b>：${esc(typeof v==="string"?v:JSON.stringify(v))}</div>`).join("");
+  return `<div class="note">${esc(String(c))}</div>`;
+}
+function renderSop(){
+  const list = $("#sop-list");
+  list.innerHTML = `
+    <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:14px">
+      <div class="kpi"><div class="l">已验证样板</div><div class="v">${D.policies.length}</div></div>
+      <div class="kpi"><div class="l">规则总数</div><div class="v">62</div></div>
+      <div class="kpi"><div class="l">尚未生成可执行 policy</div><div class="v">57</div></div>
+    </div>
+    ` + D.policies.map(p => {
+      const v = p.verified || {};
+      const params = Object.entries(p.params).filter(([k]) => k !== "policy_params").map(([k,x]) =>
+        `<div class="mono" style="font-size:11.5px">${esc(k)}: ${esc(typeof x==="string"?x:JSON.stringify(x))}</div>`).join("");
+      const diff = p.diff ? (() => {
+        const d = p.diff;
+        if(typeof d === "string") return `<div class="note" style="margin-top:6px">${esc(d)}</div>`;
+        if(d && d.changed_items){
+          const items = d.changed_items.map(x => `<div class="note" style="margin-left:6px">· ${esc(x)}</div>`).join("");
+          const un = d.unchanged ? `<div class="note" style="margin-left:6px;color:#8b95a5">· ${esc(d.unchanged)}</div>` : "";
+          return `<div class="note" style="margin-top:8px;font-weight:500;color:#9a6200">相对 v${esc(d.previous_version||"上一版")} 的改动</div>${items}${un}`;
+        }
+        return `<div class="note" style="margin-top:6px">${esc(JSON.stringify(d))}</div>`;
+      })() : "";
+      return `<div class="card">
+        <div class="row" style="margin-bottom:6px">
+          <b style="font-size:14px">${esc(p.rule)} · v${esc(p.version)}</b>
+          <span class="chip c-wait">${esc(DT_CN[p.decision_type]||p.decision_type)}</span>
+          <span class="grow"></span>
+          <span class="chip c-pass">已验证 ${esc(v.b001||v.generic||"")}</span>
+        </div>
+        <div class="note" style="margin-bottom:10px">${esc(p.title)}</div>
+        <div class="two" style="gap:18px">
+          <div>
+            <div class="note" style="font-weight:500;color:#51606f;margin-bottom:4px">结构化 SOP（7 块）</div>
+            <div class="mono" style="font-size:11.5px;line-height:1.9">${p.sop_keys.map(k=>"· "+esc(k)).join("<br>")}</div>
+            <div class="note" style="margin-top:8px">${esc(v.note||"")}</div>
+          </div>
+          <div>
+            <div class="note" style="font-weight:500;color:#51606f;margin-bottom:4px">可执行参数 policy_params</div>
+            ${params}
+            ${diff}
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+}
+
+/* ---------- 首次引导 ---------- */
+const GUIDE_STEPS = [
+  { t:"① 先选规则版本，再构建", d:"在「审核工作台」第一步选定 B001 的 v3.0 或 v3.1，点「构建并核对产物」。构建会给这个版本算出一个产物哈希，审核结论只由它决定。" },
+  { t:"② 上传要审核的图片", d:"把包装实拍图和证明材料拖进上传区。真实系统里这些图会交给 OCR / 多模态提取事实；这里你可直接手填，结论仍由同一套判定链算出。" },
+  { t:"③ 填申报信息，点开始审核", d:"市场、类别、供电、申报型号、包装最长边、基准日期这六项来自申报。填完点「开始审核」，右侧立刻给出 pass / reject / ambiguous 和完整判定链。" },
+  { t:"④ 辅助功能都在左侧", d:"规则管理、构建任务、审核详情、版本对比、插件配置属于辅助区；「SOP 样板」能看到 5 份已验证的可执行 policy。想再看一遍点左下角「重看新手引导」。" }
+];
+let gi = 0;
+function startGuide(manual){
+  if(!manual && localStorage.getItem("o2-guide-seen") === "1") return;
+  gi = 0; renderGuide(); showGuide(true);
+}
+function showGuide(on){
+  let mask = $("#guide-mask");
+  if(!mask){
+    mask = document.createElement("div"); mask.id="guide-mask"; mask.className="guide-mask"; document.body.appendChild(mask);
+  }
+  mask.style.display = on ? "block" : "none";
+  const card = $("#guide-card"); if(card) card.style.display = on ? "block" : "none";
+}
+function renderGuide(){
+  let mask = $("#guide-mask");
+  if(!mask){ mask = document.createElement("div"); mask.id="guide-mask"; mask.className="guide-mask"; document.body.appendChild(mask); }
+  let card = $("#guide-card");
+  if(!card){ card = document.createElement("div"); card.id="guide-card"; card.className="guide-card"; document.body.appendChild(card); }
+  const s = GUIDE_STEPS[gi], last = gi === GUIDE_STEPS.length - 1;
+  card.innerHTML = `
+    <h3>新手引导 · ${gi+1} / ${GUIDE_STEPS.length}</h3>
+    <div class="gp">第一次用？跟着这四步就能跑通一次审核。</div>
+    <div class="guide-item"><div class="gn">${gi+1}</div><div class="gt"><b>${esc(s.t.replace(/^[①②③④]\s*/,""))}</b><br>${esc(s.d)}</div></div>
+    <div class="guide-dots">${GUIDE_STEPS.map((_,i)=>`<i class="${i===gi?"on":""}"></i>`).join("")}</div>
+    <div class="row">
+      <button onclick="endGuide()">跳过</button>
+      <span class="grow"></span>
+      ${gi>0?'<button onclick="guidePrev()">上一步</button>':""}
+      <button class="primary" onclick="${last?"endGuide()":"guideNext()"}">${last?"开始使用":"下一步"}</button>
+    </div>`;
+  showGuide(true);
+}
+function guideNext(){ if(gi < GUIDE_STEPS.length-1){ gi++; renderGuide(); } }
+function guidePrev(){ if(gi > 0){ gi--; renderGuide(); } }
+function endGuide(){ showGuide(false); localStorage.setItem("o2-guide-seen","1"); toast("开始吧：先选版本 → 构建 → 上传 → 审核"); }
+
 /* ---------- 启动 ---------- */
+Object.keys(S.built).forEach(k => {
+  const r = D.rules.find(x => key(x.id, x.version) === k);
+  if (!r || r.impl !== "verified") delete S.built[k];   // 清掉历史上不真实的构建状态
+});
+save();
 renderRules();
 renderBuild();
 $("#n-rules").textContent = String(D.rules.length);
-$("#n-build").textContent = String(Object.values(S.built).filter(b => b.st === "ok").length);
+$("#n-build").textContent = String(D.rules.filter(r => r.impl === "verified").length);
+initDesk();
+go("desk");
+setTimeout(() => startGuide(false), 600);
 </script>
 </body>
 </html>

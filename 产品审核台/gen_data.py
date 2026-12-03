@@ -28,6 +28,13 @@ for v in ("3.0", "3.1"):
     })
 rules.sort(key=lambda x: (x["id"] != "B001", x["id"], x["version"]))
 
+# 每条规则的实现状态（唯一真相：sop/ 里实际存在的可执行 policy）
+IMPLEMENTED = {"B001@3.0", "B001@3.1", "R001@3.0", "R022@3.0", "R055@3.0"}
+SEMANTIC_GAP = {"R059@3.0", "R060@3.0"}   # 原文未定义，按红线不得自补
+for r in rules:
+    k = r["id"] + "@" + r["version"]
+    r["impl"] = "verified" if k in IMPLEMENTED else ("gap" if k in SEMANTIC_GAP else "skeleton")
+
 inputs = {u["audit_unit_id"]: u for u in load_jsonl(os.path.join(PUB, "inputs", "audit_inputs.jsonl"))}
 gold = {g["audit_unit_id"]: g for g in load_jsonl(os.path.join(PUB, "references", "audit_gold.jsonl"))}
 pred = {p["audit_unit_id"]: p for p in load_jsonl(os.path.join(PUB, "reference_predictions.jsonl"))}
@@ -77,8 +84,37 @@ for uid in inputs:
         pairs.append({"uid": uid, "edge": edge, "version": inputs[uid]["rule_version"],
                       "label": gold[uid]["label"], "reason": gold[uid]["reason"]})
 
-data = {"rules": rules, "units": units, "pairs": pairs,
-        "meta": {"units": len(units), "rules": len(rules)}}
+# ---- SOP/policy 可执行样板摘要（给「SOP 样板」与「审核工作台」用）----
+import glob
+POLICY_DIR = os.path.join(os.path.dirname(BASE), "sop")
+policies = []
+for f in sorted(glob.glob(os.path.join(POLICY_DIR, "*.json"))):
+    d = json.load(open(f, encoding="utf-8"))
+    if d.get("template_only") is not False:
+        continue  # 跳过空模板
+    policies.append({
+        "rule": d["rule_id"], "version": d["rule_version"], "title": d.get("title", ""),
+        "artifact": d.get("artifact", {}).get("version"),
+        "decision_type": d.get("policy_params", {}).get("decision_type", "dedicated"),
+        "params": d.get("policy_params", {}),
+        "sop_keys": list(d.get("sop", {}).keys()),
+        "label_conditions": d.get("sop", {}).get("label_conditions"),
+        "diff": d.get("diff_from_previous"),
+        "quotes": d.get("source_quotes"),
+    })
+# 每条样板的验证状态（来自 sop/tests 实跑记录，手填为常量）
+VERIFIED = {
+    "B001@3.0": {"b001": "20/20", "note": "官方真题对拍全对"},
+    "B001@3.1": {"b001": "20/20", "note": "官方真题对拍全对，含 90mm 版本反转"},
+    "R001@3.0": {"generic": "27 项", "note": "材料齐备判定器覆盖"},
+    "R022@3.0": {"generic": "27 项", "note": "尺寸分支判定器覆盖"},
+    "R055@3.0": {"generic": "27 项", "note": "条件触发判定器覆盖"},
+}
+for p in policies:
+    p["verified"] = VERIFIED.get(p["rule"] + "@" + p["version"], {})
+
+data = {"rules": rules, "units": units, "pairs": pairs, "policies": policies,
+        "meta": {"units": len(units), "rules": len(rules), "policies": len(policies)}}
 
 with open(OUT, "w", encoding="utf-8") as f:
     f.write("window.DATA = ")
