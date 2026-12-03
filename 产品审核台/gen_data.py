@@ -30,10 +30,11 @@ rules.sort(key=lambda x: (x["id"] != "B001", x["id"], x["version"]))
 
 # 每条规则的实现状态（唯一真相：sop/ 里实际存在的可执行 policy）
 IMPLEMENTED = {"B001@3.0", "B001@3.1", "R001@3.0", "R022@3.0", "R055@3.0"}
-SEMANTIC_GAP = {"R059@3.0", "R060@3.0"}   # 原文未定义，按红线不得自补
+# 语义缺口已澄清为可执行分支（输出 ambiguous，不自补阈值）：policy 在 submissions/
+CLARIFIED = {"R059@3.0", "R060@3.0"}
 for r in rules:
     k = r["id"] + "@" + r["version"]
-    r["impl"] = "verified" if k in IMPLEMENTED else ("gap" if k in SEMANTIC_GAP else "skeleton")
+    r["impl"] = "verified" if k in IMPLEMENTED else ("clarified" if k in CLARIFIED else "skeleton")
 
 inputs = {u["audit_unit_id"]: u for u in load_jsonl(os.path.join(PUB, "inputs", "audit_inputs.jsonl"))}
 gold = {g["audit_unit_id"]: g for g in load_jsonl(os.path.join(PUB, "references", "audit_gold.jsonl"))}

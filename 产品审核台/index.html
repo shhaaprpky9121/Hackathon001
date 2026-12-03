@@ -308,13 +308,13 @@
 
     <section id="view-build" class="hide">
       <h1>构建任务</h1>
-      <div class="sub">只认真实实现状态：<b>已验证</b>（sop/ 里有可执行 policy，可编译）、<b>仅骨架</b>（台账有口径但未生成 policy）、<b>语义缺口</b>（原文未定义，按红线不得自补）。共 62 条，当前已验证 5 条。</div>
+      <div class="sub">只认真实实现状态：<b>已验证</b>（sop/ 内有可执行 policy，可编译）、<b>口径已澄清</b>（语义缺口已改为可执行分支，按 ambiguous 输出、不自补阈值）、<b>仅骨架</b>（台账有口径但未生成 policy）。共 62 条。</div>
       <div class="kpis" id="build-kpi"></div>
       <div class="card">
         <div class="row">
           <button class="primary" id="btn-build-all">批量构建全部</button>
           <button id="btn-resume">中断后继续</button>
-          <select id="f-status"><option value="">全部状态</option><option value="verified">已验证</option><option value="gap">语义缺口</option><option value="skeleton">仅骨架</option></select>
+          <select id="f-status"><option value="">全部状态</option><option value="verified">已验证</option><option value="clarified">口径已澄清</option><option value="skeleton">仅骨架</option></select>
           <span class="grow"></span>
           <span class="note" id="build-tip"></span>
         </div>
@@ -607,10 +607,12 @@ function renderRules(){
   $("#tb-rules").innerHTML = rows.map(r => {
     const st = r.impl;
     const chip = st === "verified" ? '<span class="chip c-pass">已验证</span>'
-               : st === "gap" ? '<span class="chip c-reject">语义缺口</span>'
+               : st === "clarified" ? '<span class="chip c-amb">口径已澄清</span>'
                : '<span class="chip c-wait">仅骨架</span>';
     const btn = st === "verified"
       ? `<button class="sm" onclick="buildOne('${r.id}','${r.version}')">构建</button>`
+      : st === "clarified"
+      ? `<button class="sm" onclick="go('build')" title="policy 在 submissions/，状态见构建任务">看状态</button>`
       : `<button class="sm" disabled style="opacity:.45;cursor:not-allowed">未实现</button>`;
     return `<tr><td class="mono">${r.id}</td><td class="mono">${r.version}</td><td>${esc(r.family)}</td>
       <td>${esc(r.title)}</td><td>${chip}</td>
@@ -666,8 +668,9 @@ $("#btn-import-again").onclick = () => {
 };
 
 /* ---------- 构建任务 ----------
-   状态只认真实实现：只有 sop/ 里存在可执行 policy 的条目才是「已验证」，
-   其余是「仅骨架」，原文有语义缺口的标「语义缺口」。不再有假成功。 */
+   状态只认真实实现：只有 sop/ 里存在可执行 policy 的条目才是「已验证」；
+   R059/R060 的语义缺口已澄清为并列分支（按 ambiguous 输出），标「口径已澄清」；
+   其余是「仅骨架」。不再有假成功。 */
 function buildOne(id, ver, silent){
   const r = D.rules.find(x => x.id === id && x.version === ver);
   if (!r || r.impl !== "verified") { toast("该规则尚无��执行 policy，不能构建"); return; }
@@ -682,11 +685,11 @@ function buildOne(id, ver, silent){
   }, 420);
 }
 function renderBuild(){
-  const c = { verified: 0, gap: 0, skeleton: 0 };
+  const c = { verified: 0, clarified: 0, skeleton: 0 };
   D.rules.forEach(r => c[r.impl]++);
   $("#build-kpi").innerHTML = `
     ${[["规则总数", D.rules.length, ""], ["已验证（可执行 policy）", c.verified, "c-pass"],
-       ["语义缺口（不得自补）", c.gap, "c-reject"], ["仅骨架（未生成 policy）", c.skeleton, ""]]
+       ["口径已澄清（输出 ambiguous）", c.clarified, "c-amb"], ["仅骨架（未生成 policy）", c.skeleton, ""]]
       .map(([l, v, cls]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")}`;
   const f = $("#f-status").value;
   const rows = D.rules.filter(r => !f || r.impl === f);
@@ -696,9 +699,11 @@ function renderBuild(){
     const hk = key(r.id, r.version);
     const chip = r.impl === "verified"
       ? (ok ? '<span class="chip c-pass">已验证 · 已编译</span>' : '<span class="chip c-pass">已验证</span>')
-      : r.impl === "gap" ? '<span class="chip c-reject">语义缺口</span>' : '<span class="chip c-wait">仅骨架</span>';
+      : r.impl === "clarified" ? '<span class="chip c-amb">口径已澄清</span>' : '<span class="chip c-wait">仅骨架</span>';
     const note = r.impl === "verified" ? (ok ? "产物哈希可核对" : "可编译：点击构建生成产物并核对哈希")
-      : r.impl === "gap" ? "原文未定义阈值或优先级，按红线不得自补，需澄清后再生成 policy"
+      : r.impl === "clarified" ? (r.id === "R059"
+          ? "蓝色练习盒 → ambiguous（记录同级冲突提请澄清）；确认非蓝按正面空心圆判 pass/reject。不自补优先级。"
+          : "外包装有型号 → pass；仅附签有型号 → ambiguous（“较小”仍未定义）；两处确认均无 → reject。不自补阈值。")
       : "台账已有判定口径骨架，但尚未生成可执行 policy";
     const cell = ok
       ? `<a href="javascript:void(0)" onclick="toggleHash('${r.id}','${r.version}')" style="color:#1a5fb4;text-decoration:none">art-${r.id.toLowerCase()}-${r.version}<br><span class="mono" style="color:#8b95a5">${shortHash(r)}…</span></a>`
@@ -714,7 +719,7 @@ function renderBuild(){
       <td>${btn}</td>
     </tr>` + (expanded.has(hk) && ok ? hashRow(r) : "");
   }).join("");
-  $("#build-tip").textContent = `已验证 ${c.verified} / ${D.rules.length}　·　仅骨架 ${c.skeleton}　·　语义缺口 ${c.gap}`;
+  $("#build-tip").textContent = `已验证 ${c.verified} / ${D.rules.length}　·　仅骨架 ${c.skeleton}　·　口径已澄清 ${c.clarified}`;
   $("#build-bar").style.width = Math.round(c.verified / D.rules.length * 100) + "%";
 }
 $("#f-status").onchange = renderBuild;
