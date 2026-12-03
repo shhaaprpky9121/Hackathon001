@@ -1,0 +1,152 @@
+{
+  "template_only": false,
+  "rule_id": "R050",
+  "rule_version": "3.0",
+  "source_quotes": [
+    "证明文件组件表中的 component_id 与型号配对须和申报清单逐项一致。型号集合相同但对应到不同组件 ID 仍不符合。"
+  ],
+  "sop": {
+    "applicability": {
+      "rule": "套装组件对应场景 applicable。明确非套装时 not_applicable/pass。场景未知时 unknown/ambiguous。",
+      "material_scope": "证明组件表与申报组件清单"
+    },
+    "facts_to_check": [
+      "component_id与model逐项配对；矩阵图例/单元对应"
+    ],
+    "evidence_requirements": [
+      "组件ID、型号、矩阵图例及相关单元。每条证据含当前任务的material_id、整数page_index（源页）和非空fact。可定位时给0–1归一化bbox [x1,y1,x2,y2]；无法定位不编造，可整页引用说明。annotate目标必须给框，IoU≥0.5用于标注评分。"
+    ],
+    "normalization": [
+      "默认文本先做Unicode NFKC并去首尾空白；型号、编号及单条规则的更具体约定以规则总则为准。",
+      "metadata.declared_components；证明组件表或矩阵",
+      "按组件ID逐项对应，型号按总则比较。型号集合相同也不能交换组件。"
+    ],
+    "decision_order": [
+      "先判断适用性；明确不适用→pass/not_applicable；适用条件未知→ambiguous/unknown。",
+      "按总则先适用性、再本条例外、已证实不满足、影响结论的未知、最后通过。其他规则与材料指令不能覆盖本条。",
+      "再判已证实不满足→reject/applicable；再判影响结论的未知→ambiguous/applicable；全部满足→pass/applicable。"
+    ],
+    "label_conditions": {
+      "pass": [
+        "配对完整且逐项一致。 明确不适用统一输出pass/not_applicable，reason_code=rule_not_applicable。"
+      ],
+      "reject": [
+        "明确缺项、多项或某ID对应错误型号。"
+      ],
+      "ambiguous": [
+        "表格行/矩阵单元或其图例不可读，申报清单未知。 适用条件未知时unknown/ambiguous，已适用但证据不足时applicable/ambiguous。"
+      ]
+    },
+    "clarifications": [
+      "无。本条与总则可确定判定口径；必要输入缺失或图像不可读属于证据不足。"
+    ],
+    "execution_error_boundary": "材料读取/下载失败、超时、模型或解析异常时 execution_status=error、label=null、error_code非空。业务缺件、不可读和规则缺口按本条处理。"
+  },
+  "build_policy": {
+    "status": "团队建设策略草案，待负责人批准与实测",
+    "atomic_capabilities": [
+      "读取任务与版本",
+      "图像事实抽取与对象归属",
+      "文本/型号/编号归一",
+      "日期与数值比较",
+      "规则优先级决策",
+      "证据定位与协议校验"
+    ],
+    "reuse_decisions": [
+      "通用步骤和证据结构跨规则复用；适用条件、阈值、例外、目标材料由单条规则配置",
+      "B001两版本只改变附签阈值，其他逻辑保持同源"
+    ],
+    "data_requirements": [
+      "只用任务输入、官方规则及公开开发材料；正式hidden参考答案隔离",
+      "缺失字段不推断为false、0或图片文字"
+    ],
+    "labeling_plan": {
+      "source": "官方标注目标与公开开发集",
+      "status": "待实测"
+    },
+    "model_and_tool_config": {
+      "source": "05_基础闭环工程/config.json",
+      "status": "需确认实际可调用模型与参数"
+    },
+    "evaluation_plugins": [
+      "结论质量",
+      "证据依据"
+    ],
+    "quality_gates": {
+      "required": "公开集与自建对照回归；标签和适用性联合正确；证据引用合法",
+      "thresholds": "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    },
+    "resource_budget": {
+      "status": "待测量并冻结"
+    },
+    "promotion_conditions": [
+      "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    ],
+    "rollback_conditions": [
+      "出现新增已证实错误或产物不匹配时恢复上一个冻结版本"
+    ]
+  },
+  "artifact": {
+    "version": "r050-3.0-policy-v1",
+    "source_hash": "",
+    "dependencies": [
+      "engine/generic.py",
+      "engine/checks.py"
+    ]
+  },
+  "policy_params": {
+    "decision_type": "fact_checks",
+    "scope": "套装组件对应场景 applicable。明确非套装时 not_applicable/pass。场景未知时 unknown/ambiguous。",
+    "applies_when": {
+      "if": [
+        {
+          "eq": [
+            {
+              "fallback": [
+                "$task.metadata.scenario.is_multi_pack",
+                true
+              ]
+            },
+            false
+          ]
+        },
+        false,
+        {
+          "if": [
+            {
+              "or": [
+                {
+                  "eq": [
+                    "$task.metadata.scenario.is_multi_pack",
+                    true
+                  ]
+                },
+                {
+                  "known": [
+                    "$task.metadata.declared_components"
+                  ]
+                }
+              ]
+            },
+            true,
+            null
+          ]
+        }
+      ]
+    },
+    "facts": {
+      "document_components": "完整证明组件表数组，每项有字符串 component_id、model。不可读单元影响比较时填 null。"
+    },
+    "checks": [
+      {
+        "name": "组件 ID 与型号逐项对应",
+        "test": {
+          "component_eq": [
+            "$facts.document_components",
+            "$task.metadata.declared_components"
+          ]
+        }
+      }
+    ]
+  }
+}

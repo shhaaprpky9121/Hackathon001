@@ -1,0 +1,261 @@
+"""Evaluate policy expressions over task metadata and observed facts.
+
+null means unreadable/unknown. A visual field confirmed absent in a complete,
+clear inspection scope is listed in facts.absent. Booleans are observations.
+"""
+import re
+import unicodedata
+from datetime import date, datetime
+from decimal import Decimal, DecimalException
+from urllib.parse import urlsplit
+
+ABSENT = object()
+
+
+def text(value):
+    if not isinstance(value, str):
+        raise TypeError("expected text")
+    return unicodedata.normalize("NFKC", value).strip()
+
+
+def model(value):
+    return re.sub(r"[A-Z]", lambda match: match[0].lower(),
+                  text(value).replace(" ", "").replace("-", ""))
+
+
+def number(value):
+    if type(value) not in (int, float, str, Decimal):
+        raise TypeError("expected number")
+    result = Decimal(text(value) if isinstance(value, str) else str(value))
+    if not result.is_finite():
+        raise ValueError("expected finite number")
+    return result
+
+
+def calendar(value):
+    value = text(value)
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("expected YYYY-MM-DD")
+    return date.fromisoformat(value)
+
+
+def is_valid(convert, value):
+    try:
+        convert(value)
+        return True
+    except (ValueError, TypeError, DecimalException):
+        return False
+
+
+def model_set(values):
+    if not isinstance(values, list):
+        raise TypeError("expected model list")
+    return {model(x) for x in values}
+
+
+def component_map(rows):
+    if not isinstance(rows, list):
+        raise TypeError("expected component list")
+    result = {}
+    for row in rows:
+        key = text(row["component_id"])
+        if not key or key in result:
+            raise ValueError("invalid or duplicate component_id")
+        result[key] = model(row["model"])
+    return result
+
+
+def page_range(pages, expected):
+    if type(expected) is not int or expected < 1:
+        return None
+    known = [x for x in pages if x is not None]
+    if any(type(x) is not int or not 1 <= x <= expected for x in known):
+        return False
+    if expected - len(set(known)) > pages.count(None):
+        return False
+    return None if None in pages else True
+
+
+def serials_unique(serials):
+    known = [text(x) for x in serials if x is not None]
+    if "" in known or len(known) != len(set(known)):
+        return False
+    return None if None in serials else True
+
+
+def normalize_unit(pair, units):
+    if not isinstance(pair, list) or len(pair) != 2:
+        raise TypeError("expected [value, unit]")
+    value, unit = pair
+    if value is None or unit is None:
+        return None
+    return number(value) * number(units[text(unit)])
+
+
+def lookup_model(rows, target):
+    matches = [text(row["spec"]) for row in rows
+               if model(row["model"]) == model(target)]
+    if not matches:
+        return ABSENT
+    return matches[0] if len(matches) == 1 else None
+
+
+def sources(task):
+    contexts = task.get("metadata", {}).get("material_context", {})
+    values = [contexts.get(m["material_id"], {}).get("source_type")
+              for m in task.get("materials", [])]
+    if "photo" in values:
+        return True
+    if values and all(v in ("render", "design") for v in values):
+        return False
+    return None
+
+
+def url_ok(value):
+    value = text(value)
+    return value.startswith("https://") and bool(urlsplit(value).hostname) and not re.search(r"\s", value)
+
+
+def contains_all(content, required, strip_linebreaks=False):
+    content = text(content)
+    if strip_linebreaks:
+        content = re.sub(r"\r?\n|\r", "", content)
+    return all(phrase in content for phrase in required)
+
+
+def comparable(a, b, compare):
+    if a is ABSENT or b is ABSENT:
+        return False
+    if a is None or b is None:
+        return None
+    return compare(a, b)
+
+
+def is_equal(a, b):
+    return type(a) is type(b) and a == b
+
+
+def valid_interval(start, end, review):
+    return calendar(start) <= calendar(review) <= calendar(end)
+
+
+OPS = {
+    "eq": is_equal,
+    "text_eq": lambda a, b: text(a) == text(b),
+    "model_eq": lambda a, b: model(a) == model(b),
+    "model_in": lambda a, b: model(a) in model_set(b),
+    "model_set_eq": lambda a, b: model_set(a) == model_set(b),
+    "in": lambda a, b: a in b,
+    "subset": lambda a, b: set(a) <= set(b),
+    "match": lambda value, pattern: bool(re.fullmatch(pattern, text(value))),
+    "batch_date": lambda value, pattern: bool(re.fullmatch(pattern, text(value)))
+    and is_valid(lambda x: datetime.strptime(x, "%Y%m%d"), text(value)[:8]),
+    "url": url_ok,
+    "nonempty": lambda value: bool(text(value)),
+    "contains_all": contains_all,
+    "date_valid": lambda value: is_valid(calendar, value),
+    "date_le": lambda a, b: calendar(a) <= calendar(b),
+    "date_lt": lambda a, b: calendar(a) < calendar(b),
+    "interval": valid_interval,
+    "elapsed": lambda start, review, days: 0 <= (calendar(review) - calendar(start)).days <= days,
+    "prefix": lambda value, prefix: text(value).startswith(prefix),
+    "strict_pos_int": lambda value: type(value) is int and value > 0,
+    "num_eq": lambda a, b: number(a) == number(b),
+    "num_le": lambda a, b: number(a) <= number(b),
+    "num_lt": lambda a, b: number(a) < number(b),
+    "unit": normalize_unit,
+    "ratio": lambda a, b, factor: number(b) > 0 and number(a) >= number(b) * number(factor),
+    "relative_difference": lambda a, b, tolerance: abs(a - b) <= max(a, b) * number(tolerance),
+    "sum_eq": lambda a, b, c, total: number(a) + number(b) + number(c) == number(total),
+    "length": len,
+    "steps_eq": lambda observed, required: [text(step) for step in observed] == required,
+    "pages": page_range,
+    "serials_unique": serials_unique,
+    "source_photo": sources,
+    "component_eq": lambda a, b: component_map(a) == component_map(b),
+    "lookup_model": lookup_model,
+    "map": lambda key, table: table.get(text(key)),
+}
+
+
+CONTROL_OPS = {"and", "or", "not", "if", "known", "fallback", "absent", "valid_unit", "literal"}
+
+
+def evaluate(expression, data):
+    if isinstance(expression, str) and expression.startswith("$"):
+        keys = expression[1:].split(".")
+        if keys[0] == "facts" and keys[1] in (data["facts"].get("absent") or []):
+            return ABSENT
+        value = data
+        for key in keys:
+            value = value.get(key) if isinstance(value, dict) else None
+        return value
+    if not isinstance(expression, dict):
+        return expression
+    if len(expression) != 1:
+        return expression
+    op, args = next(iter(expression.items()))
+    if op == "literal":
+        return args
+    if op not in OPS and op not in CONTROL_OPS:
+        raise ValueError(f"unknown policy operator: {op}")
+    values = [evaluate(arg, data) for arg in args]
+    if op == "and":
+        return False if any(v is False for v in values) else (True if all(v is True for v in values) else None)
+    if op == "or":
+        return True if any(v is True for v in values) else (False if all(v is False for v in values) else None)
+    if op == "not":
+        return not values[0] if isinstance(values[0], bool) else None
+    if op == "if":
+        condition, yes, no = values
+        return yes if condition is True else no if condition is False else None
+    if op == "known":
+        return values[0] is not None and values[0] is not ABSENT
+    if op == "fallback":
+        return values[1] if values[0] is None else values[0]
+    if op == "absent":
+        return values[0] is ABSENT
+    if op == "valid_unit":
+        quantity, units = values
+        if quantity is None:
+            return None
+        if quantity is ABSENT:
+            return False
+        try:
+            return True if normalize_unit(quantity, units) is not None else None
+        except (KeyError, ValueError, TypeError, DecimalException):
+            return False
+    if op in ("text_eq", "model_eq", "num_eq"):
+        try:
+            return comparable(*values, OPS[op])
+        except (TypeError, ValueError, DecimalException):
+            return None
+    if any(value is ABSENT for value in values):
+        return False
+    if any(value is None for value in values):
+        return None
+    try:
+        return OPS[op](*values)
+    except (TypeError, ValueError, KeyError, DecimalException):
+        return None
+
+
+def run(task, facts, params):
+    """Return the stage, result and specific checks used for the decision."""
+    data = {"task": task, "facts": facts}
+    gate = evaluate(params["applies_when"], data)
+    if gate is False:
+        return "S02", "pass", "not_applicable", "rule_not_applicable", [params["scope"]]
+    if gate is not True:
+        return "S02", "ambiguous", "unknown", "applicability_unknown", [params["scope"]]
+    for item in params.get("priority", []):
+        if evaluate(item["when"], data) is True:
+            return "S03", "ambiguous", "applicable", item["code"], [item["reason"]]
+    results = [(evaluate(check["test"], data), check["name"]) for check in params["checks"]]
+    failed = [name for value, name in results if value is False]
+    unknown = [name for value, name in results if value is not True and value is not False]
+    if failed:
+        return "S04", "reject", "applicable", "requirement_not_met", failed
+    if unknown:
+        return "S05", "ambiguous", "applicable", "insufficient_evidence", unknown
+    return "S06", "pass", "applicable", "all_requirements_met", [name for _, name in results]

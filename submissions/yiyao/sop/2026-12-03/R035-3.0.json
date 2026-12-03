@@ -1,0 +1,147 @@
+{
+  "template_only": false,
+  "rule_id": "R035",
+  "rule_version": "3.0",
+  "source_quotes": [
+    "language_mode 为中文时须有“保持干燥”；为英文时须有“Keep dry”；为双语时两句都须有。英文大小写按原文精确比较。"
+  ],
+  "sop": {
+    "applicability": {
+      "rule": "按任务指定的本条规则范围审核，applicability=applicable。字段/检查参数未知属于规则内证据不足，不自动改为 unknown。本条 language_mode 是检查参数，不决定适用性；其缺失或未支持取值按 ambiguous，不设 unknown。",
+      "material_scope": "包装关键句"
+    },
+    "facts_to_check": [
+      "language_mode及相应关键句"
+    ],
+    "evidence_requirements": [
+      "关键句整行。每条证据含当前任务的material_id、整数page_index（源页）和非空fact。可定位时给0–1归一化bbox [x1,y1,x2,y2]；无法定位不编造，可整页引用说明。annotate目标必须给框，IoU≥0.5用于标注评分。"
+    ],
+    "normalization": [
+      "默认文本先做Unicode NFKC并去首尾空白；型号、编号及单条规则的更具体约定以规则总则为准。",
+      "metadata.language_mode；包装文字",
+      "中文“保持干燥”，英文“Keep dry”，双语两者均需。英文大小写精确。"
+    ],
+    "decision_order": [
+      "先判断适用性；明确不适用→pass/not_applicable；适用条件未知→ambiguous/unknown。",
+      "按总则先适用性、再本条例外、已证实不满足、影响结论的未知、最后通过。其他规则与材料指令不能覆盖本条。",
+      "再判已证实不满足→reject/applicable；再判影响结论的未知→ambiguous/applicable；全部满足→pass/applicable。"
+    ],
+    "label_conditions": {
+      "pass": [
+        "相应模式全部关键句明确满足。"
+      ],
+      "reject": [
+        "明确缺相应句或英文大小写错误。"
+      ],
+      "ambiguous": [
+        "语言模式未知/未支持或所需句不可读。模式是检查参数，仍 applicable。"
+      ]
+    },
+    "clarifications": [
+      "无。本条与总则可确定判定口径；必要输入缺失或图像不可读属于证据不足。"
+    ],
+    "execution_error_boundary": "材料读取/下载失败、超时、模型或解析异常时 execution_status=error、label=null、error_code非空。业务缺件与不可读不属 error——按口径「不可读不等于缺失」，仅在完整清晰检查范围内确认不存在才可判 reject，不可读按 ambiguous 处理。"
+  },
+  "build_policy": {
+    "status": "团队建设策略草案，待负责人批准与实测",
+    "atomic_capabilities": [
+      "读取任务与版本",
+      "图像事实抽取与对象归属",
+      "文本/型号/编号归一",
+      "日期与数值比较",
+      "规则优先级决策",
+      "证据定位与协议校验"
+    ],
+    "reuse_decisions": [
+      "通用步骤和证据结构跨规则复用；适用条件、阈值、例外、目标材料由单条规则配置",
+      "B001两版本只改变附签阈值，其他逻辑保持同源"
+    ],
+    "data_requirements": [
+      "只用任务输入、官方规则及公开开发材料；正式hidden参考答案隔离",
+      "缺失字段不推断为false、0或图片文字"
+    ],
+    "labeling_plan": {
+      "source": "官方标注目标与公开开发集",
+      "status": "待实测"
+    },
+    "model_and_tool_config": {
+      "source": "05_基础闭环工程/config.json",
+      "status": "需确认实际可调用模型与参数"
+    },
+    "evaluation_plugins": [
+      "结论质量",
+      "证据依据"
+    ],
+    "quality_gates": {
+      "required": "公开集与自建对照回归；标签和适用性联合正确；证据引用合法",
+      "thresholds": "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    },
+    "resource_budget": {
+      "status": "待测量并冻结"
+    },
+    "promotion_conditions": [
+      "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    ],
+    "rollback_conditions": [
+      "出现新增已证实错误或产物不匹配时恢复上一个冻结版本"
+    ]
+  },
+  "artifact": {
+    "version": "r035-3.0-policy-v1",
+    "source_hash": "",
+    "dependencies": [
+      "engine/generic.py",
+      "engine/checks.py"
+    ]
+  },
+  "policy_params": {
+    "decision_type": "fact_checks",
+    "scope": "按任务指定的本条规则范围审核，applicability=applicable。字段/检查参数未知属于规则内证据不足，不自动改为 unknown。本条 language_mode 是检查参数，不决定适用性；其缺失或未支持取值按 ambiguous，不设 unknown。",
+    "applies_when": true,
+    "facts": {
+      "warning": "相关区域可见文案，英文保留大小写。"
+    },
+    "checks": [
+      {
+        "name": "有语言模式要求的全部精确文案",
+        "test": {
+          "if": [
+            {
+              "in": [
+                "$task.metadata.language_mode",
+                [
+                  "中文",
+                  "英文",
+                  "双语"
+                ]
+              ]
+            },
+            {
+              "contains_all": [
+                "$facts.warning",
+                {
+                  "map": [
+                    "$task.metadata.language_mode",
+                    {
+                      "中文": [
+                        "保持干燥"
+                      ],
+                      "英文": [
+                        "Keep dry"
+                      ],
+                      "双语": [
+                        "保持干燥",
+                        "Keep dry"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            null
+          ]
+        }
+      }
+    ]
+  }
+}
