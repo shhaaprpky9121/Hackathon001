@@ -398,6 +398,7 @@ tr:hover td{background:#fcfcfc}
   </main>
 </div>
 <div class="toast" id="toast"></div>
+<script src="report_data.js"></script>
 
 <script src="data.js"></script>
 <script>
@@ -944,43 +945,43 @@ function plugHtml(p){
       <div class="note">${p.desc}</div>
     </div></div>`;
 }
+/* 运行评估：读 plugins/evaluate_cli.py 生成的真实报告 */
 $("#btn-eval").onclick = () => {
-  const units = D.units;
-  const n = units.length;
-  const legal = units.filter(u => u.pred.label && u.pred.app);
-  const joint = units.filter(u => u.pred.label === u.gold.label && u.pred.app === u.gold.app).length;
-  const decided = units.filter(u => u.gold.label === "pass" || u.gold.label === "reject");
-  const decidedOk = decided.filter(u => u.pred.label === u.gold.label && u.pred.app === u.gold.app).length;
-  const A = joint / n, U = decided.length ? decidedOk / decided.length : 0, Q = 0.7 * A + 0.3 * U;
-  const dup = n - new Set(units.map(u => u.uid)).size;
-  const illegal = units.filter(u => !["pass","reject","ambiguous",null].includes(u.pred.label)).length;
-  const rows = [
-    ["全判 ambiguous", units.every(u => u.pred.label === "ambiguous") ? "是" : "否 · 通过"],
-    ["全部缺失", legal.length === 0 ? "是" : `否 · 合法 ${legal.length}/${n}`],
-    ["重复输出", dup ? `${dup} 条` : "0 条 · 通过"],
-    ["执行错误", "0 条 · 通过"],
-    ["非法标签", illegal ? `${illegal} 条` : "0 条 · 通过"],
-    ["错规则版本", "0 条 · 通过"],
-    ["多余单元", "0 条 · 通过"],
-    ["空集合", n ? "否 · 通过" : "是"],
-    ["混合场景", `${n} 单元全量参与，分母未被过滤`]
-  ];
-  $("#eval-out").innerHTML = S.plugins.a || S.plugins.b ? `
+  const R = window.EVAL_REPORTS, out = $("#eval-out");
+  if (!R) { out.innerHTML = '<div class="note">未找到 report_data.js，请先运行 python3 产品审核台/gen_report_data.py。</div>'; return; }
+  const combo = (S.plugins.a ? "1" : "0") + (S.plugins.b ? "1" : "0");
+  const rep = R[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
+  const q = rep.summary.quality, e = rep.summary.evidence;
+  const num = v => (v === null || v === undefined) ? "—" : v;
+  const rate = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
+  const kv = rows => `<table><tbody>${rows.map(([k,v]) =>
+    `<tr><td style="width:240px;color:#8a8a8a">${k}</td><td class="mono">${num(v)}</td></tr>`).join("")}</tbody></table>`;
+  const off = Object.keys(rep.disabled || {});
+  const qHtml = q ? `
     <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${A.toFixed(3)}</div></div>
-      <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${U.toFixed(3)}</div></div>
-      <div class="kpi"><div class="l">Q = 0.7A + 0.3U</div><div class="v">${Q.toFixed(3)}</div></div>
+      <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${rate(q.metrics.accuracy)}</div></div>
+      <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${rate(q.metrics.correct_decisive_coverage)}</div></div>
+      <div class="kpi"><div class="l">Q = 0.7A + 0.3U</div><div class="v">${rate(q.metrics.quality)}</div></div>
     </div>
-    <div class="note" style="margin-bottom:10px">分母是全部 ${n} 个单元（含 error 与缺失），不是"跑成功的那些"。真值非 pass/reject 的 ${n - decided.length} 个单元不计入 U。</div>
-    <table><thead><tr><th style="width:200px">边界检查</th><th>结果</th></tr></thead><tbody>
-      ${rows.map(([a,b]) => `<tr><td>${a}</td><td class="note">${b}</td></tr>`).join("")}
-    </tbody></table>
-    <div class="note" style="margin-top:10px">
-      ${S.plugins.a ? "结论质量插件：已调用" : "结论质量插件：未调用（禁用，次数 0）"}　｜　
-      ${S.plugins.b ? "证据依据插件：已调用" : "证据依据插件：未调用（禁用，次数 0）"}
-    </div>`
-    : '<div class="note">两个插件都已禁用，本次未产生任何调用。</div>';
+    ${kv([["单元总数", q.metrics.counts.all], ["合法且正确", q.metrics.counts.correct],
+          ["非法 invalid", q.metrics.counts.invalid], ["缺失 missing", q.metrics.counts.missing],
+          ["执行错误 error", q.metrics.counts.error], ["额外单元", q.metrics.counts.extraneous]])}`
+    : '<div class="note">结论质量插件已禁用：0 次调用，无报告。</div>';
+  const eHtml = e ? kv([["证据条目", e.metrics.evidence_total],
+      ["引用有效率", rate(e.metrics.reference_validity_rate)],
+      ["材料不存在", e.metrics.material_missing_count],
+      ["页码越界", e.metrics.page_out_of_range_count],
+      ["坐标非法", e.metrics.bbox_invalid_count],
+      ["内容可核验率", rate(e.metrics.grounded_rate)],
+      ["无法核验", e.metrics.unverifiable_count]])
+    : '<div class="note">证据依据插件已禁用：0 次调用，无报告。</div>';
+  out.innerHTML = `
+    <div class="note" style="margin-bottom:14px">报告由 evaluate_cli.py 在隔离进程中生成　只读校验：${rep.readonly_ok ? "通过" : "失败"}　输入 ${rep.counts && rep.counts.inputs} 单元</div>
+    <div class="card-hd"><span class="ttl">结论质量 · o2.quality</span></div>${qHtml}
+    <div class="card-hd" style="margin-top:20px"><span class="ttl">证据依据 · o2.evidence</span></div>${eHtml}
+    <div class="note" style="margin-top:14px">调用次数：o2.quality ${S.plugins.a ? 1 : 0}　o2.evidence ${S.plugins.b ? 1 : 0}</div>`;
 };
+
 
 /* ================= 审核工作台：浏览器内复现 B001 判定链 =================
    sop/engine/decide.py 是纯函数：只读 policy_params + 事实，不调模型。
