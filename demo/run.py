@@ -182,7 +182,11 @@ def analyse(case, pages, defaults, review_date, version):
     return res, facts, evidence
 
 
-def main():
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--standalone", action="store_true", help="把图片内嵌，产出单文件 HTML")
+    args = ap.parse_args(argv)
     cfg = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
     names = sorted({f for c in cfg["cases"] for f in c["images"]})
     pages = ocr([ASSETS / n for n in names])
@@ -207,7 +211,12 @@ def main():
         json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
 
     html = render(out, pages, cfg)
-    (HERE / "index.html").write_text(html, encoding="utf-8")
+    if args.standalone:
+        html = render(out, pages, cfg, standalone=True)
+        dest = HERE / "O2审核台_单文件.html"
+    else:
+        dest = HERE / "index.html"
+    dest.write_text(html, encoding="utf-8")
 
     tally = {}
     for r in out:
@@ -216,11 +225,17 @@ def main():
     print(f"已跑 {len(out)} 个案例（每案两版规则）")
     print("3.0/3.1 结论分布：", tally)
     print("结果：demo/out/results.json")
-    print("试用页：demo/index.html")
+    print("试用页：", dest.relative_to(ROOT))
 
 
-def render(rows, pages, cfg):
-    payload = json.dumps({"rows": rows,
+def render(rows, pages, cfg, standalone=False):
+    img_data = {}
+    if standalone:
+        import base64
+        for n in sorted({f for r in rows for f in r["images"]}):
+            b = (ASSETS / n).read_bytes()
+            img_data[n] = "data:image/jpeg;base64," + base64.b64encode(b).decode()
+    payload = json.dumps({"rows": rows, "imgData": img_data,
                           "pages": {k: {"lines": v.get("lines", []),
                                         "width": v.get("width"),
                                         "height": v.get("height")}
@@ -313,7 +328,8 @@ function shots(r){
       const b=l.bbox;
       return `<div class="box" style="left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%"><span>${esc(l.text)}</span></div>`;
     }).join("");
-    return `<div class="shot"><img src="../产品审核台/assets/自测案例_C01-C12/${encodeURIComponent(f)}" title="${esc(f)}">${boxes}</div>`;
+    const src = (D.imgData && D.imgData[f]) || ("../产品审核台/assets/自测案例_C01-C12/" + encodeURIComponent(f));
+    return `<div class="shot"><img src="${src}" title="${esc(f)}">${boxes}</div>`;
   }).join("")+`</div>`;
   const dump = r.images.map(f=>{
     const p=D.pages[f]||{};

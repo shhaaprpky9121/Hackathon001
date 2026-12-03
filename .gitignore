@@ -46,3 +46,6 @@ sop/build_out/
 
 # 演示用本地识图可执行文件（由 demo/ocr.swift 编译生成）
 demo/bin/
+
+# 单文件试用版（内嵌图片，由 --standalone 生成）
+demo/O2审核台_单文件.html
