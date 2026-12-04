@@ -1,107 +1,139 @@
-# 评估插件
+# 评估插件（两个独立包）
 
-比赛评分里的「插件化 10 分」：把打分能力做成**可插拔的独立模块**，换审核模型不影响打分，
-关掉一个插件另一个照常工作。审核结论由 `infer` 产生，**插件只做事后评估，绝不参与判定**。
+比赛评分里的「插件化 10 分」：把打分能力做成**可插拔的独立模块**。
+审核结论由 `infer` 产生，**插件只做事后评估，绝不参与判定**。
 
 对应 20 个检查点：L-FUNC-01~16（功能与故障）、L-STRUCT-01~04（结构隔离）。
 
-## 两个插件
+## 目录
 
-| 插件 | plugin_id | 看什么 | 对应检查点 |
-| --- | --- | --- | --- |
-| 结论质量 | `o2.quality` | A / U / Q，九种边界情况 | L-FUNC-01~09 |
-| 证据依据 | `o2.evidence` | 引用是否成立、内容是否支持 | L-FUNC-10~12 |
+```
+plugins/
+  o2.quality/            ← 一个完整插件包：manifest + 代码 + 说明
+    manifest.json
+    quality_plugin.py    entry: quality_plugin:evaluate
+    metric_core.py       A/U/Q 与九种边界（与官方 quality.py 对拍一致）
+    README.md
+  o2.evidence/
+    manifest.json
+    evidence_plugin.py   entry: evidence_plugin:evaluate
+    README.md
+  loader.py              扫描 */manifest.json 自动注册
+  runner.py              进程隔离 / 超时 / 只读校验
+  evaluate_cli.py        统一入口（--plugin / --disable / --compare / --list）
+  tests/                 五套测试
+```
 
-## 怎么跑
+**主流程只有三个文件**：`loader.py`、`runner.py`、`evaluate_cli.py`。
+增删插件不需要改它们——这是 L-STRUCT-01 的证据。
+
+## 插入 / 退出（三步）
 
 ```bash
-# 两个插件一起跑
-python3 plugins/evaluate_cli.py \
-  --plugin all \
+# 1. 插入：把插件目录放进来
+cp -R my_plugin/ plugins/my_plugin/
+
+# 2. 确认被发现
+python3 plugins/evaluate_cli.py --list
+
+# 3. 退出：移走目录即可（或运行时禁用）
+mv plugins/my_plugin /tmp/
+# 或
+python3 plugins/evaluate_cli.py --plugin all --disable o2.evidence ...
+```
+
+一个最小 manifest：
+
+```json
+{
+  "plugin_id": "my.plugin", "plugin_version": "1.0.0",
+  "input_schema_version": "1.3.1",
+  "module": "my_plugin", "function": "evaluate",
+  "timeout_seconds": 60
+}
+```
+
+插件本体只有一个函数：`evaluate(inputs, outputs, references, context) -> dict`，
+返回 `plugin_id / plugin_version / input_schema_version / metrics / diagnostics / errors`。
+
+## 跑一次真实评估
+
+```bash
+python3 plugins/evaluate_cli.py --plugin all \
   --inputs     O2_AI商品审核官_资料包/03_公开开发集/inputs/audit_inputs.jsonl \
   --outputs    O2_AI商品审核官_资料包/03_公开开发集/reference_predictions.jsonl \
   --references O2_AI商品审核官_资料包/03_公开开发集/references/audit_gold.jsonl \
   --assets-root O2_AI商品审核官_资料包/03_公开开发集/inputs \
+  --compare    O2_AI商品审核官_资料包/03_公开开发集/reference_predictions.jsonl \
   --out report.json
-
-# 只跑一个；禁用另一个（验证「禁用即零调用」）
-python3 plugins/evaluate_cli.py --plugin all ... --disable evidence --out report.json
 ```
 
-用官方参考输出跑，`quality` 应等于 **1.0**（64 个单元全对，机审率 0.8125）。
+用官方参考输出跑，`quality` 应为 **1.0**（64 单元，机审率 0.8125），
+版本比较应为「未变化 64」。
 
-## 报告长什么样
+## 版本比较（L-FUNC-16）
+
+`--compare baseline.jsonl` 与基线逐单元比，写进报告的 `comparison`：
 
 ```json
 {
-  "schema_version": "1.3.1",
-  "inputs": { "sha256_before": {...}, "sha256_after": {...}, "readonly_ok": true },
-  "plugins": {
-    "quality": { "report": { "plugin_id": "o2.quality", "metrics": {...} }, "meta": {...} }
-  },
-  "disabled": { "evidence": { "invocations": 0, "reason": "disabled_by_caller" } }
+  "available": true,
+  "counts": {"fixed": 0, "new_error": 3, "unchanged": 61,
+             "changed_still_wrong": 0, "missing_in_baseline": 0},
+  "groups": {"B001@3.0": {...}, "B001@3.1": {...}},
+  "details": [{"audit_unit_id": "...", "before": "pass", "after": "reject",
+               "change": "new_error"}]
 }
 ```
 
-`readonly_ok: true` 就是 L-STRUCT-03 的证据：跑完一轮，三个输入文件的哈希一个字节都没变。
+四条口径：
 
-## 三个设计纪律
+1. 分组键是 `audit_unit_id` + `rule_id@version`，**3.0 与 3.1 各算各的**；
+2. 基线里没有答案的单元记为 `missing_in_baseline`，**不算修复**；
+3. `error` / `invalid` / 缺失都不算「正确」，按同一套指标口径判定；
+4. 判定对错复用 `o2.quality/metric_core.py`，与打分完全一致；
+   `o2.quality` 被移除时，比较能力自动降级为 `available: false`，其他插件不受影响。
 
-**① error 不等于 ambiguous。** 执行故障记 `execution_status=error`，不计正确但仍占分母；
-业务判不了才是 `ambiguous`。这两者混用会直接塌 Q 分，所以 `metric_core` 里把它们分开计数。
+## 隔离怎么做的
 
-**② 引用合法 ≠ 内容支持。** 证据插件先查「材料在不在、页码对不对、框合不合法」，
-再查「这段话材料里到底有没有」。前者是结构，后者是语义，两件事分别出指标（L-FUNC-10 的要求）。
+每次调用起**新进程**，输入以序列化副本传入，进程内比对输入哈希；超时直接 kill；
+一个插件失败不影响其他插件；每个插件的目录会插到 `sys.path` 最前，
+所以不同包可以有同名模块而互不干扰。
 
-**③ 核验不了就说核验不了。** 公开集全是 PNG 位图，没有文本层，插件的 `grounded_rate` 就是
-`null`，`unverifiable_count` 记 197。**宁可报「无法核验」，也不虚报一条 grounded**——
-这正是 L-FUNC-12 要考的点：「不能仅因文件存在就报告 grounded=true」。
+失败错误码：`plugin_failed` / `plugin_timeout` / `plugin_invalid_output` /
+`readonly_input_violated`。这四种都不许伪装成业务结论。
+
+**限制**：本运行器提供进程隔离与超时，**不提供容器级网络隔离**。
+官方口径也只要求前者。
 
 ## 测试
 
 ```bash
 python3 plugins/tests/test_boundaries.py   # 54 项：九种边界 + 证据三类
-python3 plugins/tests/test_isolation.py    # 27 项：崩溃 / 超时 / 禁用 / 只读
-python3 plugins/tests/check_parity.py      # 与官方 quality.py 对拍 300 组随机数据
+python3 plugins/tests/test_isolation.py    # 29 项：崩溃 / 超时 / 禁用 / 只读 / 版本入报告
+python3 plugins/tests/check_parity.py      # 300 组随机数据与官方 quality.py 对拍
+python3 plugins/tests/test_registry.py     # 14 项：插拔增删不改主流程、坏 manifest 隔离
+python3 plugins/tests/test_compare.py      # 16 项：修复 / 新增错误 / 未变化 / 版本不混算
 ```
 
-三个都必须全绿才算这块完成。`check_parity.py` 尤其重要：它证明我们的指标实现
-和官方评分器**语义一致**，不是「自己觉得对」。
+五套全绿才算这块完成。
 
-其中 L-FUNC-02 用的是官方细则给出的精确期望值，不是我们估的：
+## 接到产品界面
 
-```
-全 ambiguous 时：all=64, correct=12, accuracy=0.1875,
-                machine_review_rate=0, machine_accuracy=null, quality=0.13125
-```
+`产品审核台/gen_report_data.py` 用四种开关组合各跑一次 CLI，压成 `report_data.js`；
+界面的「插件配置 → 运行评估」读它，按当前开关显示对应那份真实报告，
+并在下方展示版本比较的四个计数。
 
-## 隔离是怎么做的
-
-每次调用起**新进程**，输入以序列化副本传入，进程内比对输入哈希；超时直接 kill；
-一个插件失败不影响其他插件。
-
-```python
-runner.run_plugin("quality_plugin:evaluate", inputs, outputs, references, context,
-                  timeout=30)
+```bash
+python3 产品审核台/gen_report_data.py   # 改了插件或预测后重跑
 ```
 
-失败时的错误码：`plugin_failed` / `plugin_timeout` / `plugin_invalid_output` /
-`readonly_input_violated`。这四种都不许伪装成业务结论。
+## 两条设计纪律
 
-**限制要说清**：本运行器提供进程隔离与超时，**不提供容器级网络隔离**。
-官方口径也只要求前者；容器隔离由组织方按需施加。
+**① error 不等于 ambiguous。** 执行故障记 `execution_status=error`，不计正确但仍占分母；
+业务判不了才是 `ambiguous`。混用会直接塌 Q 分。
 
-## 接到产品界面上
-
-`report.json` 的 `plugins[*].metrics` 直接给「插件配置」那一屏用（P-TASK-15）：
-
-- 开/关开关 → 对应 `--disable`，关掉后 `disabled.invocations = 0`；
-- 页面上的指标卡片 → 读 `summary[plugin_id].metrics`；
-- 「运行评估」按钮 → 调 `evaluate_cli.py`，把 stdout 摘要显示出来。
-
-## 还没做的
-
-- 证据插件对 PDF 之外的文本类材料（如 `.txt` 清单）没有覆盖；
-- 位图内容核验依赖 OCR 或视觉模型，目前**故意不做**——做了也拿不到可靠结论，
-  反而会诱使实现去猜。若后续接了 OCR，只需在 `evidence_plugin._content_supported`
-  里补一个分支，不影响其他部分。
+**② 引用合法 ≠ 内容支持。** 证据插件先查「材料在不在、页码对不对、框合不合法」，
+再查「这段话材料里到底有没有」。前者是结构，后者是语义，分开出指标（L-FUNC-10）。
+位图没有文本层时诚实报 `grounded_rate = null`、`unverifiable` 计数——
+宁可报「无法核验」，也不虚报一条 grounded（L-FUNC-12）。

@@ -24,13 +24,16 @@ def _digest(obj):
 
 
 def run_plugin(entry, inputs, outputs, references, context, timeout=None, cwd=None,
-               extra_path=None):
+               extra_path=None, plugin_dir=None):
     """
     entry 形如 "module:function"。
+    plugin_dir：插件自己所在的目录，子进程会把它放到 sys.path 最前面，
+    这样每个插件包可以带自己的模块，互不干扰（同名模块也不会串）。
     返回 (report, meta)。meta 含 invocations / duration_ms / mutated / error_code。
     """
     payload = {
         "entry": entry,
+        "plugin_dir": plugin_dir,
         "inputs": inputs,
         "outputs": outputs,
         "references": references,
@@ -93,6 +96,10 @@ def worker():
     sys.path.insert(0, HERE)
 
     payload = json.load(sys.stdin)
+    pdir = payload.get("plugin_dir")
+    if pdir:
+        # 插件包自带模块优先，避免不同包的同名模块互相覆盖
+        sys.path.insert(0, pdir)
     module_name, func_name = payload["entry"].rsplit(":", 1)
     fn = getattr(importlib.import_module(module_name), func_name)
 

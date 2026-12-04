@@ -366,6 +366,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="report_data.js"></script>
 <script src="data.js"></script>
 <script>
 const D = window.DATA;
@@ -888,8 +889,8 @@ document.querySelectorAll("#view-diff button[data-pair]").forEach(b => b.onclick
 
 /* ---------- 插件配置 ---------- */
 const PLUG = [
-  { k:"a", id:"conclusion.quality", ver:"1.0", name:"结论质量插件", desc:"算总体正确率、确定结论准确率，合成质量分。覆盖九种边界：全 ambiguous、全缺失、重复输出、执行错误、非法标签、错版本、多余单元、空集合、混合。" },
-  { k:"b", id:"evidence.grounded", ver:"1.0", name:"证据依据插件", desc:"逐条核验证据引用是否成立：材料是否存在、页码是否越界、坐标是否在 0–1 内、fact 是否为非空。" }
+  { k:"a", id:"o2.quality", ver:"1.0.0", name:"结论质量插件", desc:"计算 A / U / Q 与九种边界情形。" },
+  { k:"b", id:"o2.evidence", ver:"1.0.0", name:"证据依据插件", desc:"核验引用的材料、页码与坐标，并判断内容是否支持。" }
 ];
 function renderPlugin(){
   $("#plug-a").innerHTML = plugHtml(PLUG[0]);
@@ -910,42 +911,62 @@ function plugHtml(p){
       <div class="note">${p.desc}</div>
     </div></div>`;
 }
+/* 运行评估：读 plugins/evaluate_cli.py 生成的真实报告（report_data.js） */
 $("#btn-eval").onclick = () => {
-  const units = D.units;
-  const n = units.length;
-  const legal = units.filter(u => u.pred.label && u.pred.app);
-  const joint = units.filter(u => u.pred.label === u.gold.label && u.pred.app === u.gold.app).length;
-  const decided = units.filter(u => u.gold.label === "pass" || u.gold.label === "reject");
-  const decidedOk = decided.filter(u => u.pred.label === u.gold.label && u.pred.app === u.gold.app).length;
-  const A = joint / n, U = decided.length ? decidedOk / decided.length : 0, Q = 0.7 * A + 0.3 * U;
-  const dup = n - new Set(units.map(u => u.uid)).size;
-  const illegal = units.filter(u => !["pass","reject","ambiguous",null].includes(u.pred.label)).length;
-  const rows = [
-    ["全判 ambiguous", units.every(u => u.pred.label === "ambiguous") ? "是" : "否 · 通过"],
-    ["全部缺失", legal.length === 0 ? "是" : `否 · 合法 ${legal.length}/${n}`],
-    ["重复输出", dup ? `${dup} 条` : "0 条 · 通过"],
-    ["执行错误", "0 条 · 通过"],
-    ["非法标签", illegal ? `${illegal} 条` : "0 条 · 通过"],
-    ["错规则版本", "0 条 · 通过"],
-    ["多余单元", "0 条 · 通过"],
-    ["空集合", n ? "否 · 通过" : "是"],
-    ["混合场景", `${n} 单元全量参与，分母未被过滤`]
-  ];
-  $("#eval-out").innerHTML = S.plugins.a || S.plugins.b ? `
+  const R = window.EVAL_REPORTS, out = $("#eval-out");
+  if (!R) {
+    out.innerHTML = '<div class="note">未找到 report_data.js。请先运行 python3 产品审核台/gen_report_data.py。</div>';
+    return;
+  }
+  const combo = (S.plugins.a ? "1" : "0") + (S.plugins.b ? "1" : "0");
+  const rep = R[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
+  const q = rep.summary["o2.quality"], e = rep.summary["o2.evidence"];
+  const rate = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
+  const kv = rows => `<table><tbody>${rows.map(([k, v]) =>
+    `<tr><td style="width:220px">${k}</td><td class="mono">${v}</td></tr>`).join("")}</tbody></table>`;
+
+  const qHtml = q ? `
     <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${A.toFixed(3)}</div></div>
-      <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${U.toFixed(3)}</div></div>
-      <div class="kpi"><div class="l">Q = 0.7A + 0.3U</div><div class="v">${Q.toFixed(3)}</div></div>
+      <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${rate(q.metrics.accuracy)}</div></div>
+      <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${rate(q.metrics.correct_decisive_coverage)}</div></div>
+      <div class="kpi"><div class="l">Q = 0.7A + 0.3U</div><div class="v">${rate(q.metrics.quality)}</div></div>
     </div>
-    <div class="note" style="margin-bottom:10px">分母是全部 ${n} 个单元（含 error 与缺失），不是"跑成功的那些"。真值非 pass/reject 的 ${n - decided.length} 个单元不计入 U。</div>
-    <table><thead><tr><th style="width:200px">边界检查</th><th>结果</th></tr></thead><tbody>
-      ${rows.map(([a,b]) => `<tr><td>${a}</td><td class="note">${b}</td></tr>`).join("")}
-    </tbody></table>
-    <div class="note" style="margin-top:10px">
-      ${S.plugins.a ? "结论质量插件：已调用" : "结论质量插件：未调用（禁用，次数 0）"}　｜　
-      ${S.plugins.b ? "证据依据插件：已调用" : "证据依据插件：未调用（禁用，次数 0）"}
+    ${kv([["单元总数", q.metrics.counts.all], ["合法且正确", q.metrics.counts.correct],
+          ["非法 invalid", q.metrics.counts.invalid], ["缺失 missing", q.metrics.counts.missing],
+          ["执行错误 error", q.metrics.counts.error], ["额外单元", q.metrics.counts.extraneous]])}`
+    : '<div class="note">结论质量插件已禁用：0 次调用，无报告。</div>';
+
+  const eHtml = e ? kv([["证据条目", e.metrics.evidence_total],
+      ["引用有效率", rate(e.metrics.reference_validity_rate)],
+      ["材料不存在", e.metrics.material_missing_count],
+      ["页码越界", e.metrics.page_out_of_range_count],
+      ["坐标非法", e.metrics.bbox_invalid_count],
+      ["内容可核验率", rate(e.metrics.grounded_rate)],
+      ["无法核验", e.metrics.unverifiable_count]])
+    : '<div class="note">证据依据插件已禁用：0 次调用，无报告。</div>';
+
+  const cmp = rep.comparison;
+  const cHtml = cmp && cmp.available ? `
+    <div class="card" style="margin-top:14px">
+      <div class="row" style="margin-bottom:10px"><b>版本比较</b>
+        <span class="note">基线 ${esc(cmp.baseline_file || "")}　按 audit_unit_id + 规则版本分组，不混算</span></div>
+      <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
+        <div class="kpi"><div class="l">修复</div><div class="v">${cmp.counts.fixed}</div></div>
+        <div class="kpi"><div class="l">新增错误</div><div class="v">${cmp.counts.new_error}</div></div>
+        <div class="kpi"><div class="l">未变化</div><div class="v">${cmp.counts.unchanged}</div></div>
+        <div class="kpi"><div class="l">仍错但改变</div><div class="v">${cmp.counts.changed_still_wrong}</div></div>
+      </div>
     </div>`
-    : '<div class="note">两个插件都已禁用，本次未产生任何调用。</div>';
+    : (cmp ? `<div class="note" style="margin-top:12px">版本比较不可用：${esc(cmp.reason || "")}</div>` : "");
+
+  const model = rep.registry && rep.registry.discovered ? Object.values(rep.registry.discovered) : [];
+  out.innerHTML = `
+    <div class="note" style="margin-bottom:12px">报告由 evaluate_cli.py 在独立进程中生成　只读校验：${rep.readonly_ok ? "通过" : "失败"}　输入 ${rep.counts && rep.counts.inputs} 单元
+      　已注册插件：${model.map(x => x.plugin_id + " v" + x.plugin_version).join("、") || "无"}</div>
+    <div class="row" style="margin:6px 0 8px"><b>结论质量 · o2.quality</b></div>${qHtml}
+    <div class="row" style="margin:18px 0 8px"><b>证据依据 · o2.evidence</b></div>${eHtml}
+    ${cHtml}
+    <div class="note" style="margin-top:12px">调用次数：o2.quality ${S.plugins.a ? 1 : 0}　o2.evidence ${S.plugins.b ? 1 : 0}</div>`;
 };
 
 /* ================= 审核工作台：浏览器内复现 B001 判定链 =================

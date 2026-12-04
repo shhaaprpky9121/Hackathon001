@@ -1,0 +1,14 @@
+{
+  "plugin_id": "o2.evidence",
+  "plugin_version": "1.0.0",
+  "input_schema_version": "1.3.1",
+  "module": "evidence_plugin",
+  "function": "evaluate",
+  "timeout_seconds": 60,
+  "display_name": "证据依据插件",
+  "summary": "核验引用的材料、页码与坐标，并判断内容是否支持。",
+  "capabilities": ["evidence_reference", "content_support"],
+  "requires": {"python": ">=3.10", "packages": []},
+  "reads": ["inputs", "outputs", "references"],
+  "writes": ["report"]
+}

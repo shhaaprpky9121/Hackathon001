@@ -17,7 +17,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGINS = os.path.dirname(HERE)
 ROOT = os.path.dirname(PLUGINS)
-sys.path.insert(0, PLUGINS)
+sys.path.insert(0, os.path.join(PLUGINS, "o2.quality"))
+sys.path.insert(0, os.path.join(PLUGINS, "o2.evidence"))
 
 import metric_core  # noqa: E402
 import evidence_plugin  # noqa: E402
