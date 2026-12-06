@@ -19,6 +19,58 @@ class ObservationError(RuntimeError):
     pass
 
 
+def _extract_json(text):
+    """从模型输出里取出 JSON 对象：容忍 ```json 围栏与前后解释文字。"""
+    if not isinstance(text, str):
+        raise ValueError("not text")
+    body = text.strip()
+    if body.startswith("```"):
+        body = body.split("\n", 1)[1] if "\n" in body else body
+        body = body.rsplit("```", 1)[0]
+    body = body.strip()
+    try:
+        return strict_loads(body)
+    except ValueError:
+        pass
+    start = body.find("{")
+    end = body.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("no json object")
+    return strict_loads(body[start:end + 1])
+
+
+def _sanitize(record, task):
+    """丢弃/裁剪非法证据条目，保留可用事实。协议层对多余字段或空 fact 是整条判 invalid。"""
+    if not isinstance(record, dict):
+        return record
+    pages = {(m["material_id"], m["page_index"]) for m in task["materials"]}
+    kept, seen = [], set()
+    for item in record.get("evidence") or []:
+        if not isinstance(item, dict):
+            continue
+        mid, fact, page = item.get("material_id"), item.get("fact"), item.get("page_index")
+        if (mid, page) not in pages:
+            continue
+        if not isinstance(fact, str) or not fact.strip():
+            continue
+        entry = {"material_id": mid, "page_index": page, "fact": fact}
+        rule_quote = item.get("rule_quote")
+        if isinstance(rule_quote, str) and rule_quote.strip():
+            entry["rule_quote"] = rule_quote
+        box = item.get("bbox")
+        if (isinstance(box, list) and len(box) == 4
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1
+                        for v in box)):
+            entry["bbox"] = box
+        signature = json.dumps(entry, sort_keys=True, ensure_ascii=False)
+        if signature in seen:
+            continue
+        seen.add(signature)
+        kept.append(entry)
+    record["evidence"] = kept
+    return record
+
+
 CACHE_ENV = "O2_OBSERVE_CACHE"
 CACHE_OFF = {"off", "0", "false", "no"}
 
@@ -179,6 +231,8 @@ def _cache_store(key, payload):
 def observe(task, policy, input_dir, model):
     if not task["materials"]:
         return {"facts": {}}
+    # 构建配置可能没有 model（官方样例为 null），环境变量优先兜底
+    model = model or os.environ.get("O2_MODEL")
     key = fingerprint(task, policy, input_dir)
     cached = _cache_load(key)
     if cached is not None:
@@ -206,23 +260,30 @@ def observe(task, policy, input_dir, model):
             {key: material[key] for key in ("material_id", "page_index")}, ensure_ascii=False)})
         content.append({"type": "image_url", "image_url": {"url": material_image(material, input_dir)}})
     body = {"model": model, "messages": [{"role": "user", "content": content}],
-            "temperature": 0, "max_tokens": 4096}
-    request = urllib.request.Request(
-        os.environ["OPENAI_BASE_URL"].rstrip("/") + "/chat/completions",
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json",
-                 "Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "")},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=300) as response:
-            result = json.load(response)
-    except (OSError, ValueError) as err:
-        raise ObservationError("observation_gateway_failed") from err
-    try:
-        record = strict_loads(result["choices"][0]["message"]["content"])
-        if not isinstance(record, dict) or not isinstance(record.get("facts"), dict):
-            raise ValueError("invalid facts")
-    except (KeyError, IndexError, TypeError, ValueError) as err:
-        raise ObservationError("observation_response_invalid") from err
-    _cache_store(key, _to_cache(record, task))
-    return record
+            "temperature": 0, "max_tokens": 8192}
+    payload = json.dumps(body).encode("utf-8")
+    last_error = None
+    for _ in range(2):  # 解析失败重试一次，降低输出抖动带来的整条 error
+        request = urllib.request.Request(
+            os.environ["OPENAI_BASE_URL"].rstrip("/") + "/chat/completions",
+            data=payload,
+            headers={"Content-Type": "application/json",
+                     "Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "")},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:
+                result = json.load(response)
+        except (OSError, ValueError) as err:
+            last_error = ObservationError("observation_gateway_failed")
+            continue
+        try:
+            record = _extract_json(result["choices"][0]["message"]["content"])
+            if not isinstance(record, dict) or not isinstance(record.get("facts"), dict):
+                raise ValueError("invalid facts")
+        except (KeyError, IndexError, TypeError, ValueError):
+            last_error = ObservationError("observation_response_invalid")
+            continue
+        record = _sanitize(record, task)
+        _cache_store(key, _to_cache(record, task))
+        return record
+    raise last_error
