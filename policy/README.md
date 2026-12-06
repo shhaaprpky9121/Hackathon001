@@ -30,6 +30,38 @@ export O2_MODEL=<模型名>     # 缺省取构建配置的 model
 
 包含 PDF 的任务需要运行环境提供 `pdftoppm`。网关未配置或调用失败时，该单元输出执行错误，不崩溃。
 
+## 识图：网关 + 缓存回放
+
+`engine/observe.py` 分两层：
+
+1. **网关（主路径）**：把该规则 `policy_params.facts` 的字段表和全部材料图一次性发给多模态模型，要求只回 `{facts, evidence}`，不生成标签。协议是 OpenAI 兼容（`/chat/completions` + `image_url` 的 base64 data URL），模型可换，只要能看图。
+2. **缓存回放**：调用前先按指纹查本地缓存，命中就不调网关。
+
+缓存指纹 = `规则版本 + 字段表 + 每页材料的字节摘要`，**不含 `audit_unit_id` / `material_id`**（这两者由操作系统随机分配）。因此：
+
+- 同一张图换个随机 ID，缓存照样命中，回放时把 `page_index` 映射回当前任务的 `material_id`；
+- 换一张没见过的图，指纹必然不同，一定不命中，**缓存无法伪造审核结果**。
+
+控制方式：
+
+```bash
+export O2_OBSERVE_CACHE=/path/to/cache     # 自定义缓存目录
+export O2_OBSERVE_CACHE=off                # 关闭缓存，强制走网关
+# 不设时默认 policy/.observe_cache，已 gitignore
+```
+
+缓存文件里只存 `facts`、`evidence`（按 `page_index`）和 `source`。人工复核产出的对照事实可以按同样格式写入缓存当种子，用于在没有模型密钥时跑通端到端；此时 `source` 应为 `seed`，与模型结果区分。
+
+导入种子：
+
+```bash
+python3 seed_cache.py --facts observed_facts.jsonl \
+  --input audit_inputs.jsonl --artifacts /tmp/o2-62-artifacts \
+  --cache /tmp/o2-cache
+```
+
+`seed_cache.py` 会把 evidence 的 `material_id` 转成 `page_index` 落盘，指纹算法与 `observe()` 完全相同，因此导入后 `infer` 能直接命中。这是人工标注唯一合规的用法：不进运行时评分，只作为可复现的对照集。
+
 ## 产物结构
 
 ```

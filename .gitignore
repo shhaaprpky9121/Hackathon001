@@ -43,3 +43,6 @@ config.local.json
 
 # SOP 编译产物（可重新生成）
 sop/build_out/
+# 识图观察缓存（模型输出，含真实材料内容，不进版本库）
+.observe_cache/
+**/.observe_cache/

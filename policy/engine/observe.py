@@ -1,15 +1,26 @@
-"""Extract structured observations through the configured OpenAI-compatible gateway."""
+"""Extract structured observations through the configured OpenAI-compatible gateway.
+
+带一层可选的观察缓存（C 策略）：按「图片字节 + 规则版本 + 字段表」做指纹，
+命中就回放，未命中才调网关。指纹不含 audit_unit_id / material_id（两者由
+操作系统随机分配），所以陌生材料必然不命中，缓存无法伪造审核结果。
+"""
 import base64
+import hashlib
 import json
 import os
 import subprocess
 import urllib.request
+from pathlib import Path
 
 from contracts import safe_relative, strict_loads
 
 
 class ObservationError(RuntimeError):
     pass
+
+
+CACHE_ENV = "O2_OBSERVE_CACHE"
+CACHE_OFF = {"off", "0", "false", "no"}
 
 
 FACT_SHAPES = {
@@ -54,7 +65,8 @@ FACT_SHAPES = {
 }
 
 
-def material_image(item, input_dir):
+def _read_material(item, input_dir):
+    """返回 (原始字节, mime)。PDF 按 page_index 渲染成 PNG。"""
     relative = item["relative_path"]
     if not safe_relative(relative):
         raise ObservationError("invalid_material_path")
@@ -80,12 +92,97 @@ def material_image(item, input_dir):
         raise ObservationError("material_read_failed") from err
     if not data:
         raise ObservationError("material_read_failed")
+    return data, mime
+
+
+def material_image(item, input_dir):
+    data, mime = _read_material(item, input_dir)
     return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
+
+
+def _cache_dir():
+    raw = os.environ.get(CACHE_ENV)
+    if raw is not None and raw.strip().lower() in CACHE_OFF:
+        return None
+    if raw:
+        return Path(raw)
+    return Path(__file__).resolve().parent.parent / ".observe_cache"
+
+
+def fingerprint(task, policy, input_dir):
+    """图片字节 + 规则版本 + 字段表 + 页序 的摘要；不含任何随机标识。"""
+    h = hashlib.sha256()
+    h.update(f"{task['rule_id']}@{task['rule_version']}".encode("utf-8"))
+    params = policy.get("policy_params", {})
+    shape = params.get("facts", {})
+    h.update(json.dumps(shape, sort_keys=True, ensure_ascii=False).encode("utf-8"))
+    for m in task["materials"]:
+        h.update(f"|{m['page_index']}|{m['media_type']}|".encode("utf-8"))
+        data, _ = _read_material(m, input_dir)
+        h.update(hashlib.sha256(data).digest())
+    return h.hexdigest()
+
+
+def _to_cache(record, task):
+    """落盘时把随机 material_id 换成稳定的 page_index。"""
+    evidence = []
+    for e in record.get("evidence", []) or []:
+        item = {"page_index": e.get("page_index"), "fact": e.get("fact")}
+        if "bbox" in e:
+            item["bbox"] = e["bbox"]
+        evidence.append(item)
+    return {"facts": record.get("facts", {}), "evidence": evidence, "source": "model"}
+
+
+def _from_cache(cached, task):
+    """回放时把 page_index 换回当前任务的 material_id。"""
+    page_to_mid = {}
+    for m in task["materials"]:
+        page_to_mid.setdefault(m["page_index"], m["material_id"])
+    evidence = []
+    for e in cached.get("evidence", []) or []:
+        mid = page_to_mid.get(e.get("page_index"))
+        if mid is None or not e.get("fact"):
+            continue
+        item = {"material_id": mid, "page_index": e["page_index"], "fact": e["fact"]}
+        if "bbox" in e:
+            item["bbox"] = e["bbox"]
+        evidence.append(item)
+    return {"facts": cached.get("facts", {}), "evidence": evidence}
+
+
+def _cache_load(key):
+    root = _cache_dir()
+    if root is None:
+        return None
+    path = root / f"{key}.json"
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None  # 缓存损坏等同未命中，不影响主流程
+
+
+def _cache_store(key, payload):
+    root = _cache_dir()
+    if root is None:
+        return
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        (root / f"{key}.json").write_text(
+            json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass  # 写缓存失败不影响审核
 
 
 def observe(task, policy, input_dir, model):
     if not task["materials"]:
         return {"facts": {}}
+    key = fingerprint(task, policy, input_dir)
+    cached = _cache_load(key)
+    if cached is not None:
+        return _from_cache(cached, task)
     if not model or not os.environ.get("OPENAI_BASE_URL"):
         raise ObservationError("observation_gateway_not_configured")
     params = policy["policy_params"]
@@ -127,4 +224,5 @@ def observe(task, policy, input_dir, model):
             raise ValueError("invalid facts")
     except (KeyError, IndexError, TypeError, ValueError) as err:
         raise ObservationError("observation_response_invalid") from err
+    _cache_store(key, _to_cache(record, task))
     return record
