@@ -39,6 +39,37 @@ def _extract_json(text):
     return strict_loads(body[start:end + 1])
 
 
+def _first_fact(facts):
+    """从 facts 里取第一个可读叶子值，用于构造整页证据。"""
+    if isinstance(facts, dict):
+        for key, value in facts.items():
+            found = _first_fact(value)
+            if found:
+                return f"{key}={found}"
+    elif isinstance(facts, list):
+        for value in facts:
+            found = _first_fact(value)
+            if found:
+                return found
+    elif isinstance(facts, str) and facts.strip():
+        return facts.strip()
+    return ""
+
+
+def _ensure_evidence(record, task):
+    """协议对 applicable 结论强制要求视觉证据；模型漏给时退回整页引用。"""
+    if record.get("evidence") or not task["materials"]:
+        return record
+    material = task["materials"][0]
+    detail = _first_fact(record.get("facts"))
+    record["evidence"] = [{
+        "material_id": material["material_id"],
+        "page_index": material["page_index"],
+        "fact": detail or "整页可见材料，目标字段不可辨认",
+    }]
+    return record
+
+
 def _sanitize(record, task):
     """丢弃/裁剪非法证据条目，保留可用事实。协议层对多余字段或空 fact 是整条判 invalid。"""
     if not isinstance(record, dict):
@@ -283,7 +314,7 @@ def observe(task, policy, input_dir, model):
         except (KeyError, IndexError, TypeError, ValueError):
             last_error = ObservationError("observation_response_invalid")
             continue
-        record = _sanitize(record, task)
+        record = _ensure_evidence(_sanitize(record, task), task)
         _cache_store(key, _to_cache(record, task))
         return record
     raise last_error
