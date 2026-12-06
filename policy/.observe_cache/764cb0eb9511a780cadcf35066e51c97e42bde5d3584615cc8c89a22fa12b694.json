@@ -1,0 +1,33 @@
+{
+ "facts": {
+  "document_components": [
+   {
+    "component_id": "T3",
+    "model": null
+   },
+   {
+    "component_id": "T2",
+    "model": "P487"
+   },
+   {
+    "component_id": "T1",
+    "model": "P213"
+   }
+  ]
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "T3 行与 P253 列交叉单元格为斜纹不可读；T3 行其余可见单元格无黑点。"
+  },
+  {
+   "material_index": 0,
+   "fact": "T2 行与 P487 列交叉处有黑点，表示一条对应记录。"
+  },
+  {
+   "material_index": 0,
+   "fact": "T1 行与 P213 列交叉处有黑点，表示一条对应记录。"
+  }
+ ],
+ "source": "model"
+}

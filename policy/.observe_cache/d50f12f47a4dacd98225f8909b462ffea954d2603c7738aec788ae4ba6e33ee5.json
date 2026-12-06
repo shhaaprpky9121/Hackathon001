@@ -1,0 +1,22 @@
+{
+ "facts": {
+  "closed_triangle": true,
+  "solid_dot_count": 1,
+  "dot_inside": false
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "closed_triangle: true"
+  },
+  {
+   "material_index": 0,
+   "fact": "solid_dot_count: 1"
+  },
+  {
+   "material_index": 0,
+   "fact": "dot_inside: false"
+  }
+ ],
+ "source": "model"
+}

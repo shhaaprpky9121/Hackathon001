@@ -1,0 +1,12 @@
+{
+ "facts": {
+  "batch": "20320229-75"
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "批次号：20320229-75"
+  }
+ ],
+ "source": "model"
+}

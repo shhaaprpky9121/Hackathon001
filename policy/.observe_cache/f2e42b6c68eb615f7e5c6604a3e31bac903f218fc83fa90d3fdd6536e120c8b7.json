@@ -1,0 +1,17 @@
+{
+ "facts": {
+  "outer_model_visible": null,
+  "tag_model_visible": false
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "图片标题为“包装资料 / 正面”；包装正面可见“型号：”字样，但其后的型号内容被灰色块遮挡，无法辨认。"
+  },
+  {
+   "material_index": 1,
+   "fact": "图片标题为“包装资料 / 正面”；外包装框内标有“外包装”，旁侧标注/附签内容为“批次：P53”，未见型号。"
+  }
+ ],
+ "source": "model"
+}

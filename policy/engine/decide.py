@@ -109,6 +109,29 @@ def decide(task, facts, policy):
     confirmed = []   # 明确不满足（完整清晰范围内）
     unknown_items = []  # 读不清或缺失但非"明确不存在"
 
+    # 包装实拍（原文：应提交包装实拍图）。source_type 由任务上下文提供，
+    # 设计稿/渲染稿不是实拍证据；只有全部包装图都不是 photo 才算已证实不满足。
+    if params.get("require_photo_for_package"):
+        ctx = md.get("material_context") or {}
+        ctx = ctx if isinstance(ctx, dict) else {}
+        sources = []
+        for m in task.get("materials", []):
+            if m.get("role") not in ("package_photos", "package"):
+                continue
+            info = ctx.get(m["material_id"])
+            sources.append(info.get("source_type") if isinstance(info, dict) else None)
+        if sources:
+            if any(s == "photo" for s in sources):
+                pass
+            elif all(s in ("design", "render") for s in sources):
+                confirmed.append("package image is design/render, not a live photo")
+            else:
+                unknown_items.append("package source_type")
+
+    # 作废文件不作为有效证据（原文第 5 项），也不能单独用于满足要求
+    if params.get("void_document_excluded") and cert.get("voided") is True:
+        confirmed.append("certificate marked void, cannot satisfy the requirement")
+
     # 尺寸：只读申报值，禁像素反推
     size = md.get("package_longest_edge_mm")
     if size is None:

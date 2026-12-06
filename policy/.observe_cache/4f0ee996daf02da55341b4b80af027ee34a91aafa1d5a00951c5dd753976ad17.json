@@ -1,0 +1,25 @@
+{
+ "facts": {
+  "document_components": [
+   {
+    "component_id": "a",
+    "model": "EDU-753"
+   },
+   {
+    "component_id": "b",
+    "model": "EDU-268"
+   }
+  ]
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "a → EDU-753"
+  },
+  {
+   "material_index": 0,
+   "fact": "b → EDU-268"
+  }
+ ],
+ "source": "model"
+}

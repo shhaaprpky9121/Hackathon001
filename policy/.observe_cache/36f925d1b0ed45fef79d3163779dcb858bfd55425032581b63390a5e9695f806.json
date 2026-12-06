@@ -1,0 +1,12 @@
+{
+ "facts": {
+  "warning": "keep dry"
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "keep dry"
+  }
+ ],
+ "source": "model"
+}

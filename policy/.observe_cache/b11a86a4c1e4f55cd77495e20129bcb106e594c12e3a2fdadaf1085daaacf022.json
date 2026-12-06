@@ -1,0 +1,15 @@
+{
+ "facts": {
+  "same_label": false,
+  "absent": [
+   "材料编号"
+  ]
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "单一清晰标签边框内可见“型号：EDU-753”，未见“材料编号”。"
+  }
+ ],
+ "source": "model"
+}

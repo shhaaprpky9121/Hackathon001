@@ -1,0 +1,52 @@
+{
+ "facts": {
+  "主视图标题": "包装资料 / 正面",
+  "档案": "282213",
+  "型号": "EDU-753",
+  "材料编号": "QLAB-753826",
+  "运输记录": "720245",
+  "批次备注": "K18",
+  "页脚说明": "练习资料 · 请以指定规则和申报条件核验",
+  "main_field_obscured": false,
+  "unobscured_same_field": false
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "包装资料 / 正面"
+  },
+  {
+   "material_index": 0,
+   "fact": "档案 282213"
+  },
+  {
+   "material_index": 0,
+   "fact": "型号：EDU-753"
+  },
+  {
+   "material_index": 0,
+   "fact": "材料编号：QLAB-753826"
+  },
+  {
+   "material_index": 0,
+   "fact": "运输记录 720245"
+  },
+  {
+   "material_index": 0,
+   "fact": "批次备注 K18"
+  },
+  {
+   "material_index": 0,
+   "fact": "页脚：练习资料 · 请以指定规则和申报条件核验"
+  },
+  {
+   "material_index": 0,
+   "fact": "主视图中的型号字段 EDU-753 清晰可见，未见可见遮挡物覆盖"
+  },
+  {
+   "material_index": 0,
+   "fact": "当前材料仅见主视图包装资料正面，未见同一字段的无遮挡补图"
+  }
+ ],
+ "source": "model"
+}

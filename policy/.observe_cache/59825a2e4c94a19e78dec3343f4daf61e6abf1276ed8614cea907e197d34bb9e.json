@@ -1,0 +1,12 @@
+{
+ "facts": {
+  "batch": "20310229-753"
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "batch=20310229-753"
+  }
+ ],
+ "source": "model"
+}

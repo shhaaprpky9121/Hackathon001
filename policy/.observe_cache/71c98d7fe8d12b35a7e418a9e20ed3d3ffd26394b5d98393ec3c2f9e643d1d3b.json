@@ -1,0 +1,80 @@
+{
+ "facts": {
+  "target_field": "型号",
+  "main_field_obscured": true,
+  "unobscured_same_field": null,
+  "materials": [
+   {
+    "material_id": "m2bebdad233da8a70c99688d05ec09603",
+    "page_index": 1,
+    "标题": "包装资料 / 正面",
+    "档案": "566879",
+    "型号": "EDU-753",
+    "材料编号": null,
+    "运输记录": "751875",
+    "批次备注": "K49"
+   },
+   {
+    "material_id": "m91da9b01178669f2fd4369a8db70379b",
+    "page_index": 1,
+    "标题": "包装资料 / 正面",
+    "档案": "308840",
+    "型号": null,
+    "材料编号": "QLAB-753826",
+    "运输记录": "323204",
+    "批次备注": "K12"
+   }
+  ]
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "标题：包装资料 / 正面"
+  },
+  {
+   "material_index": 0,
+   "fact": "档案：566879"
+  },
+  {
+   "material_index": 0,
+   "fact": "型号：EDU-753"
+  },
+  {
+   "material_index": 0,
+   "fact": "材料编号：灰色遮挡块（不可辨认）"
+  },
+  {
+   "material_index": 0,
+   "fact": "运输记录：751875"
+  },
+  {
+   "material_index": 0,
+   "fact": "批次备注：K49"
+  },
+  {
+   "material_index": 1,
+   "fact": "标题：包装资料 / 正面"
+  },
+  {
+   "material_index": 1,
+   "fact": "档案：308840"
+  },
+  {
+   "material_index": 1,
+   "fact": "型号：灰色遮挡块（不可辨认）"
+  },
+  {
+   "material_index": 1,
+   "fact": "材料编号：QLAB-753826"
+  },
+  {
+   "material_index": 1,
+   "fact": "运输记录：323204"
+  },
+  {
+   "material_index": 1,
+   "fact": "批次备注：K12"
+  }
+ ],
+ "source": "model"
+}

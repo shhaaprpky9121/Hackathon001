@@ -1,0 +1,17 @@
+{
+ "facts": {
+  "outer_model_visible": false,
+  "tag_model_visible": true
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "外包装矩形内未见型号文字；型号“EDU-753”位于与外包装相连的独立标签框内。"
+  },
+  {
+   "material_index": 0,
+   "fact": "标签框内文字为“型号：EDU-753”。"
+  }
+ ],
+ "source": "model"
+}

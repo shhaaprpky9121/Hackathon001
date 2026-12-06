@@ -1,0 +1,12 @@
+{
+ "facts": {
+  "primary_model": "EDU-268"
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "主型号：EDU-268"
+  }
+ ],
+ "source": "model"
+}

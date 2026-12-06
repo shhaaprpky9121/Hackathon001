@@ -1,0 +1,81 @@
+{
+ "facts": {
+  "target_field": "型号",
+  "main_field_obscured": true,
+  "unobscured_same_field": false,
+  "main_material_id": "m2dd7d2dbb23a392776f4b306b612cac7",
+  "candidate_supplement_material_id": "m6285e23ffe0e177af2f0eb400f4998f5",
+  "same_field_anchor": {
+   "main_material_number": "QLAB-753826",
+   "candidate_material_number": "QLAB-753827",
+   "match": false
+  },
+  "materials": [
+   {
+    "material_id": "m2dd7d2dbb23a392776f4b306b612cac7",
+    "page_index": 1,
+    "heading": "包装资料 / 正面",
+    "header": {
+     "档案": "196056"
+    },
+    "form_rows": [
+     {
+      "field": "型号",
+      "value": null,
+      "obscured": true
+     },
+     {
+      "field": "材料编号",
+      "value": "QLAB-753826"
+     }
+    ],
+    "footer": {
+     "运输记录": "110672",
+     "批次备注": "K34"
+    }
+   },
+   {
+    "material_id": "m6285e23ffe0e177af2f0eb400f4998f5",
+    "page_index": 1,
+    "heading": "包装资料 / 正面",
+    "header": {
+     "档案": "647382"
+    },
+    "form_rows": [
+     {
+      "field": "型号",
+      "value": "EDU-753",
+      "obscured": false
+     },
+     {
+      "field": "材料编号",
+      "value": "QLAB-753827"
+     }
+    ],
+    "footer": {
+     "运输记录": "760820",
+     "批次备注": "K89"
+    }
+   }
+  ]
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "包装资料 / 正面：档案 196056；型号字段被灰色矩形覆盖，型号值不可读；材料编号 QLAB-753826；运输记录 110672；批次备注 K34。"
+  },
+  {
+   "material_index": 1,
+   "fact": "包装资料 / 正面：档案 647382；型号 EDU-753；材料编号 QLAB-753827；运输记录 760820；批次备注 K89。"
+  },
+  {
+   "material_index": 0,
+   "fact": "主视图的型号字段被可见灰色矩形遮挡。"
+  },
+  {
+   "material_index": 1,
+   "fact": "候选补图的型号字段无遮挡，但材料编号为 QLAB-753827，与主视图材料编号 QLAB-753826 不一致，不能确认为同一字段的补图。"
+  }
+ ],
+ "source": "model"
+}

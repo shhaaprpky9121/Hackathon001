@@ -10,7 +10,7 @@
         [--cache /path/to/cache]
 
 facts JSONL 每行：{"audit_unit_id": "...", "facts": {...}, "evidence": [...]}
-evidence 的 material_id 必须属于该单元材料，导入时转成 page_index 存储。
+evidence 的 material_id 必须属于该单元材料，导入时转成材料序号存储。
 """
 import argparse
 import json
@@ -35,7 +35,7 @@ def main():
 
     if args.cache:
         os.environ["O2_OBSERVE_CACHE"] = args.cache
-    from observe import fingerprint  # 延迟导入，确保环境变量先生效
+    from observe import FACT_SHAPES, fingerprint  # 延迟导入，确保环境变量先生效
 
     engine = Path(args.artifacts) / "engine"
     policies = json.loads((engine / "policy.json").read_text(encoding="utf-8"))
@@ -55,15 +55,15 @@ def main():
         if policy is None:
             skipped.append((uid, f"policy_missing:{key}"))
             continue
-        page_to_mid = {m["material_id"]: m["page_index"] for m in task["materials"]}
+        id_to_index = {m["material_id"]: i for i, m in enumerate(task["materials"])}
         evidence = []
         for e in record.get("evidence", []) or []:
-            page = e.get("page_index")
-            if page is None and e.get("material_id") in page_to_mid:
-                page = page_to_mid[e["material_id"]]
-            if page is None or not e.get("fact"):
+            index = e.get("material_index")
+            if index is None:
+                index = id_to_index.get(e.get("material_id"))
+            if index is None or not e.get("fact"):
                 continue
-            item = {"page_index": page, "fact": e["fact"]}
+            item = {"material_index": index, "fact": e["fact"]}
             if "bbox" in e:
                 item["bbox"] = e["bbox"]
             evidence.append(item)
@@ -73,7 +73,10 @@ def main():
             "source": "seed",
         }
         try:
-            fp = fingerprint(task, policy, input_path.parent)
+            params = policy["policy_params"]
+            kind = "b001" if task["rule_id"] == "B001" else params["decision_type"]
+            shape = params["facts"] if kind == "fact_checks" else FACT_SHAPES[kind]
+            fp = fingerprint(task, policy, input_path.parent, shape)
         except Exception as err:  # noqa: BLE001
             skipped.append((uid, f"fingerprint_failed:{err}"))
             continue

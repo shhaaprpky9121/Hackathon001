@@ -1,0 +1,59 @@
+{
+ "facts": {
+  "package": {
+   "model": null,
+   "material_id": "QLAB-753826",
+   "model_absent_confirmed": true,
+   "material_id_absent_confirmed": false,
+   "same_label": false,
+   "carrier": "outer",
+   "tag_connected": null
+  },
+  "cert": {
+   "material_id": "QLAB-753826",
+   "covered_models": [
+    "EDU-753"
+   ],
+   "covered_models_absent_confirmed": false,
+   "valid_from": "2029-01-01",
+   "valid_to": "2029-07-12",
+   "fields_complete": true,
+   "voided": false
+  },
+  "conflict": {
+   "different_active_label_ids": false,
+   "same_id_different_period": false
+  },
+  "unreadable": [],
+  "absent": [
+   "package.model"
+  ]
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "包装资料 / 正面"
+  },
+  {
+   "material_index": 0,
+   "fact": "材料编号：QLAB-753826"
+  },
+  {
+   "material_index": 1,
+   "fact": "材料编号：QLAB-753826"
+  },
+  {
+   "material_index": 1,
+   "fact": "覆盖型号：EDU-753"
+  },
+  {
+   "material_index": 1,
+   "fact": "有效起始日：2029-01-01"
+  },
+  {
+   "material_index": 1,
+   "fact": "有效截止日：2029-07-12"
+  }
+ ],
+ "source": "model"
+}

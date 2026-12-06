@@ -1,0 +1,12 @@
+{
+ "facts": {
+  "batch": null
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "包装正面有“批次号：”字段，其后的值区域被灰色矩形遮挡，无法辨认原文。"
+  }
+ ],
+ "source": "model"
+}

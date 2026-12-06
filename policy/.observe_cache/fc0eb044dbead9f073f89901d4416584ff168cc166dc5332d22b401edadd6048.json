@@ -1,0 +1,33 @@
+{
+ "facts": {
+  "document_components": [
+   {
+    "component_id": "T1",
+    "model": "P279"
+   },
+   {
+    "component_id": "T2",
+    "model": "P438"
+   },
+   {
+    "component_id": "T3",
+    "model": "P470"
+   }
+  ]
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "T1 行与 P279 列交叉单元格有黑点，表示 T1 对应 P279。"
+  },
+  {
+   "material_index": 0,
+   "fact": "T2 行与 P438 列交叉单元格有黑点，表示 T2 对应 P438。"
+  },
+  {
+   "material_index": 0,
+   "fact": "T3 行与 P470 列交叉单元格有黑点，表示 T3 对应 P470。"
+  }
+ ],
+ "source": "model"
+}

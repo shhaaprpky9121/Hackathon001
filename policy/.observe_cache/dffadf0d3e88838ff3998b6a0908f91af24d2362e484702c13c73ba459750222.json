@@ -1,0 +1,41 @@
+{
+ "facts": {
+  "package": {
+   "model": "EDU-753",
+   "material_id": "QLAB-753826",
+   "model_absent_confirmed": false,
+   "material_id_absent_confirmed": false,
+   "same_label": true,
+   "carrier": "outer",
+   "tag_connected": null
+  },
+  "cert": {
+   "material_id": "QLAB-753826",
+   "covered_models": [
+    "EDU-753"
+   ],
+   "covered_models_absent_confirmed": false,
+   "valid_from": "2029-01-01",
+   "valid_to": "2029-07-12",
+   "fields_complete": true,
+   "voided": false
+  },
+  "conflict": {
+   "different_active_label_ids": false,
+   "same_id_different_period": false
+  },
+  "unreadable": [],
+  "absent": []
+ },
+ "evidence": [
+  {
+   "material_index": 1,
+   "fact": "package.model=EDU-753; package.material_id=QLAB-753826; package.same_label=true; package.carrier=outer"
+  },
+  {
+   "material_index": 0,
+   "fact": "cert.material_id=QLAB-753826; cert.covered_models=[\"EDU-753\"]; cert.valid_from=2029-01-01; cert.valid_to=2029-07-12; cert.fields_complete=true; cert.voided=false"
+  }
+ ],
+ "source": "model"
+}

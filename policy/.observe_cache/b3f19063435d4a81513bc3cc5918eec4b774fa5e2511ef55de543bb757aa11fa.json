@@ -1,0 +1,33 @@
+{
+ "facts": {
+  "closed_triangle": true,
+  "solid_dot_count": 0,
+  "dot_inside": null,
+  "absent": [
+   "dot_inside"
+  ]
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "存在闭合三角边框",
+   "bbox": [
+    0.315,
+    0.463,
+    0.533,
+    0.731
+   ]
+  },
+  {
+   "material_index": 0,
+   "fact": "三角边框内未见可确认的实心点",
+   "bbox": [
+    0.315,
+    0.463,
+    0.533,
+    0.731
+   ]
+  }
+ ],
+ "source": "model"
+}

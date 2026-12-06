@@ -123,6 +123,15 @@ def build(out_dir, rules_path=None, config_path=None):
     }
     (out / "artifact_manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    # 观察缓存随产物分发：评委无 key 时按图片指纹回放，结果与在线识图一致。
+    # 放在产物根目录而非 engine/，不参与 engine 摘要校验。
+    cache_src = SRC / ".observe_cache"
+    cache_dst = out / ".observe_cache"
+    if cache_dst.exists():
+        shutil.rmtree(cache_dst)
+    if cache_src.is_dir() and any(cache_src.glob("*.json")):
+        shutil.copytree(cache_src, cache_dst)
     return manifest
 
 

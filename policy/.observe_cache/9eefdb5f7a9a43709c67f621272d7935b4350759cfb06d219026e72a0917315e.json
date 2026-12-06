@@ -1,0 +1,16 @@
+{
+ "facts": {
+  "primary_model": null
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "主型号：灰色遮挡块（不可读）"
+  },
+  {
+   "material_index": 0,
+   "fact": "兼容型号：EDU-753"
+  }
+ ],
+ "source": "model"
+}

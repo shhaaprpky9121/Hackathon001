@@ -1,0 +1,25 @@
+{
+ "facts": {
+  "outer_model_visible": false,
+  "tag_model_visible": false
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "包装正面展示框内仅见“批次：P53”，未见型号。"
+  },
+  {
+   "material_index": 0,
+   "fact": "画面中未见附签型号；可见文字仅含“批次：P53”等批次信息。"
+  },
+  {
+   "material_index": 1,
+   "fact": "外包装区域仅标“外包装”，未见型号。"
+  },
+  {
+   "material_index": 1,
+   "fact": "引线指向的标注框内仅见“批次：P53”，未见型号。"
+  }
+ ],
+ "source": "model"
+}

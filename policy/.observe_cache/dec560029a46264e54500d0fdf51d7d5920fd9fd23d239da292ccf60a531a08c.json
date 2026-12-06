@@ -1,0 +1,17 @@
+{
+ "facts": {
+  "outer_model_visible": true,
+  "tag_model_visible": false
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "包装正面可见“型号：EDU-753”"
+  },
+  {
+   "material_index": 0,
+   "fact": "画面未显示独立附签"
+  }
+ ],
+ "source": "model"
+}

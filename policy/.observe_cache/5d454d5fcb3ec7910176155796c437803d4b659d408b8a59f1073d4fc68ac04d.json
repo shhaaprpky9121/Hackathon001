@@ -1,0 +1,37 @@
+{
+ "facts": {
+  "document_components": [
+   {
+    "component_id": "T3",
+    "model": null
+   },
+   {
+    "component_id": "T1",
+    "model": "P687"
+   },
+   {
+    "component_id": "T2",
+    "model": "P282"
+   }
+  ]
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "列标题为 P687、P282、P133；行标题为 T3、T1、T2。"
+  },
+  {
+   "material_index": 0,
+   "fact": "T3 行与 P133 列交叉单元格为斜纹，不可读。"
+  },
+  {
+   "material_index": 0,
+   "fact": "T1 行与 P687 列交叉单元格有黑点，表示对应记录。"
+  },
+  {
+   "material_index": 0,
+   "fact": "T2 行与 P282 列交叉单元格有黑点，表示对应记录。"
+  }
+ ],
+ "source": "model"
+}

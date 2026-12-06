@@ -17,16 +17,17 @@ REVIEW_DATE = "2026-07-01"
 
 # 每个用例：用哪些图、申报型号、申报尺寸、事实、以及人工预期结论
 # 事实字段严格对齐 policy/engine/decide.py 的读取项
-def case(cid, imgs, declared, size, facts, expect):
+def case(cid, imgs, declared, size, facts, expect, sources=None):
     return {"id": cid, "imgs": imgs, "declared": declared, "size": size,
-            "facts": facts, "expect": expect}
+            "facts": facts, "expect": expect,
+            "sources": sources or ["photo"] * len(imgs)}
 
 
 def b001_facts(pkg_model="EDU-1", pkg_id="QLAB-000123", same_label=True,
                carrier="outer", tag_connected=None, cert_id="QLAB-000123",
                covered=("EDU-1",), valid_from="2026-01-01", valid_to="2026-12-31",
                fields_complete=True, unreadable=None, conflict=None,
-               model_absent=False, id_absent=False):
+               model_absent=False, id_absent=False, voided=False):
     return {
         "material_ok": True,
         "package": {
@@ -39,7 +40,7 @@ def b001_facts(pkg_model="EDU-1", pkg_id="QLAB-000123", same_label=True,
             "material_id": cert_id,
             "covered_models": list(covered) if covered is not None else None,
             "valid_from": valid_from, "valid_to": valid_to,
-            "fields_complete": fields_complete,
+            "fields_complete": fields_complete, "voided": voided,
         },
         "conflict": conflict or {"different_active_label_ids": False,
                                  "same_id_different_period": False},
@@ -91,12 +92,11 @@ CASES = [
     # 证明盖作废章：不作为有效证据 -> 没有有效证明
     case("C08", ["C01_baseline_pass_pack.jpg", "C08_cert_void_stamp_cert.jpg"],
          "EDU-1", 150,
-         b001_facts(fields_complete=None, cert_id=None, covered=None,
-                    valid_from=None, valid_to=None,
-                    unreadable=["cert.valid_from", "cert.valid_to"]),
-         {"B001@3.0": "ambiguous", "B001@3.1": "ambiguous"}),
+         b001_facts(voided=True),
+         {"B001@3.0": "reject", "B001@3.1": "reject"}),
 
-    # 主视图被裁切，但两个关键字段完整可读
+    # 主视图被裁切，但两个关键字段完整可读。B001 原文只要求「包装上清晰展示」
+    # 型号与编号，未要求主视图四边完整，故 pass（四边要求属 R001，不在本条）。
     case("C09", ["C09_main_view_cropped_pack.jpg"],
          "EDU-1", 150, b001_facts(),
          {"B001@3.0": "pass", "B001@3.1": "pass"}),
@@ -113,7 +113,7 @@ CASES = [
     # 设计稿而非实拍，但字段齐全
     case("C12", ["C12_render_not_photo_pack.jpg"],
          "EDU-1", 150, b001_facts(),
-         {"B001@3.0": "pass", "B001@3.1": "pass"}),
+         {"B001@3.0": "reject", "B001@3.1": "reject"}, sources=["render"]),
 ]
 
 
@@ -157,6 +157,10 @@ def main():
                     "power_mode": "可充电",
                     "declared_model": c["declared"],
                     "package_longest_edge_mm": c["size"],
+                    "material_context": {
+                        m["material_id"]: {"source_type": src}
+                        for m, src in zip(materials, c["sources"])
+                    },
                 },
                 "materials": materials,
             })

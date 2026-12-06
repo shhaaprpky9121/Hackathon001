@@ -1,0 +1,33 @@
+{
+ "facts": {
+  "document_components": [
+   {
+    "component_id": "T2",
+    "model": "P707"
+   },
+   {
+    "component_id": "T3",
+    "model": "P579"
+   },
+   {
+    "component_id": "T1",
+    "model": "P871"
+   }
+  ]
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "T2 行 P707 列有黑点，对应 component_id=T2、model=P707"
+  },
+  {
+   "material_index": 0,
+   "fact": "T3 行 P579 列有黑点，对应 component_id=T3、model=P579"
+  },
+  {
+   "material_index": 0,
+   "fact": "T1 行 P871 列有黑点，对应 component_id=T1、model=P871"
+  }
+ ],
+ "source": "model"
+}

@@ -1,0 +1,25 @@
+{
+ "facts": {
+  "front_weight": {
+   "raw": "标称重量：0.75 kg",
+   "value": "0.75",
+   "unit": "kg"
+  },
+  "back_weight": {
+   "raw": "标称重量：750 g",
+   "value": "750",
+   "unit": "g"
+  }
+ },
+ "evidence": [
+  {
+   "material_index": 1,
+   "fact": "标称重量：0.75 kg"
+  },
+  {
+   "material_index": 0,
+   "fact": "标称重量：750 g"
+  }
+ ],
+ "source": "model"
+}

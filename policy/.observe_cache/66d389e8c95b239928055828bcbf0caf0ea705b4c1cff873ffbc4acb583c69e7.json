@@ -1,0 +1,20 @@
+{
+ "facts": {
+  "front_weight": [
+   "750",
+   "g"
+  ],
+  "back_weight": null
+ },
+ "evidence": [
+  {
+   "material_index": 1,
+   "fact": "正面标称重量：750 g"
+  },
+  {
+   "material_index": 0,
+   "fact": "背面标称重量：数值位置被灰色遮挡，不可读"
+  }
+ ],
+ "source": "model"
+}

@@ -1,0 +1,12 @@
+{
+ "facts": {
+  "same_label": true
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "型号：EDU-753 与材料编号：QLAB-753826 位于同一白色矩形标签内，标签具有灰色可辨认边界。"
+  }
+ ],
+ "source": "model"
+}

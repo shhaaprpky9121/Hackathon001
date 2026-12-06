@@ -1,0 +1,62 @@
+{
+ "facts": {
+  "target_field": "型号",
+  "main_field_obscured": true,
+  "main_field_obscured_material_id": "mbecbb3adb80ae545e4f87c78c9119afb",
+  "unobscured_same_field": {
+   "exists": true,
+   "material_id": "m74eedcc88b79f802cc76e4a2997e5d5b",
+   "page_index": 1,
+   "field": "型号",
+   "value": "EDU-753",
+   "anchor_field": "材料编号",
+   "anchor_value": "QLAB-753826"
+  },
+  "materials": [
+   {
+    "material_id": "mbecbb3adb80ae545e4f87c78c9119afb",
+    "page_index": 1,
+    "face_id": "front",
+    "页眉": "包装资料 / 正面",
+    "档案": "987155",
+    "型号": null,
+    "材料编号": "QLAB-753826",
+    "运输记录": "598572",
+    "批次备注": "K94",
+    "型号遮挡": true
+   },
+   {
+    "material_id": "m74eedcc88b79f802cc76e4a2997e5d5b",
+    "page_index": 1,
+    "face_id": "front",
+    "页眉": "包装资料 / 正面",
+    "档案": "998362",
+    "型号": "EDU-753",
+    "材料编号": "QLAB-753826",
+    "运输记录": "199818",
+    "批次备注": "K62",
+    "型号遮挡": false
+   }
+  ],
+  "absent": []
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "型号：被灰色矩形遮挡，无法辨认原文"
+  },
+  {
+   "material_index": 0,
+   "fact": "材料编号：QLAB-753826"
+  },
+  {
+   "material_index": 1,
+   "fact": "型号：EDU-753"
+  },
+  {
+   "material_index": 1,
+   "fact": "材料编号：QLAB-753826"
+  }
+ ],
+ "source": "model"
+}

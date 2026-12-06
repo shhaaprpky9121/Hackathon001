@@ -1,125 +1,127 @@
 {
-  "template_only": false,
-  "rule_id": "B001",
-  "rule_version": "3.1",
-  "title": "可充电桌面灯包装型号与关联证明文件核验",
-  "source_quotes": [
-    "在练习市场 Q，申报类别为“桌面灯”且供电方式为“可充电”的单件商品，应按以下要求提交包装实拍图和一份关联证明文件。",
-    "包装最长边不小于 80 毫米时，标签应印制或粘贴在外包装上。包装最长边小于 80 毫米时，可使用固定在包装上的附签；实拍图必须同时显示附签与该包装的连接关系。不能仅凭单独附签照片确认符合。包装尺寸只读取申报值，不从照片测量。",
-    "确认规则适用后，先检查第 5 项定义的冲突；这些冲突优先判为 ambiguous，不从冲突材料中任意选择一份。"
+ "template_only": false,
+ "rule_id": "B001",
+ "rule_version": "3.1",
+ "title": "可充电桌面灯包装型号与关联证明文件核验",
+ "source_quotes": [
+  "在练习市场 Q，申报类别为“桌面灯”且供电方式为“可充电”的单件商品，应按以下要求提交包装实拍图和一份关联证明文件。",
+  "包装最长边不小于 80 毫米时，标签应印制或粘贴在外包装上。包装最长边小于 80 毫米时，可使用固定在包装上的附签；实拍图必须同时显示附签与该包装的连接关系。不能仅凭单独附签照片确认符合。包装尺寸只读取申报值，不从照片测量。",
+  "确认规则适用后，先检查第 5 项定义的冲突；这些冲突优先判为 ambiguous，不从冲突材料中任意选择一份。"
+ ],
+ "diff_from_previous": {
+  "previous_version": "3.0",
+  "changed_items": [
+   "第 2 项小包装分界由 100 毫米改为 80 毫米"
   ],
-  "diff_from_previous": {
-    "previous_version": "3.0",
-    "changed_items": [
-      "第 2 项小包装分界由 100 毫米改为 80 毫米"
-    ],
-    "unchanged": "其余全部不变；change_note 明确说明"
+  "unchanged": "其余全部不变；change_note 明确说明"
+ },
+ "sop": {
+  "applicability": {
+   "rule": "赛题单件商品按市场Q、桌面灯、可充电三项合取。已知假→不适用；无已知假且必要条件未知→适用性未知；不根据图片补条件。尺寸缺失不改变适用性。",
+   "material_scope": "包装实拍图、固定附签及关联证明文件"
   },
-  "sop": {
-    "applicability": {
-      "rule": "赛题单件商品按市场Q、桌面灯、可充电三项合取。已知假→不适用；无已知假且必要条件未知→适用性未知；不根据图片补条件。尺寸缺失不改变适用性。",
-      "material_scope": "包装实拍图、固定附签及关联证明文件"
-    },
-    "facts_to_check": [
-      "包装型号和材料编号、是否同一标签、载体与附签连接。证明材料编号、完整覆盖型号、有效起止日。逐标签/文件作废状态及重复有效材料冲突。"
-    ],
-    "evidence_requirements": [
-      "包装两字段与同标签边框、附签连接、证明四字段、冲突/作废标记分别取证。每条证据含当前任务的material_id、整数page_index（源页）和非空fact。可定位时给0–1归一化bbox [x1,y1,x2,y2]；无法定位不编造，可整页引用说明。annotate目标必须给框，IoU≥0.5用于标注评分。"
-    ],
-    "normalization": [
-      "默认文本先做Unicode NFKC并去首尾空白；型号、编号及单条规则的更具体约定以规则总则为准。",
-      "尺寸取metadata.package_longest_edge_mm；审核日取任务顶层review_date。适用条件/申报型号取metadata。其余字段、同标签、固定连接及作废状态由图片提取。禁止从照片估尺寸。",
-      "最长边<80mm时允许固定附签；≥80mm必须在外包装，等号属于后者。大包装正确包装标签仍可pass。QLAB-后恰6位数字，前缀大写。型号按总则归一化，O≠0、I≠1。日期真实且起始≤审核日≤截止。"
-    ],
-    "decision_order": [
-      "先判断适用性；明确不适用→pass/not_applicable；适用条件未知→ambiguous/unknown。",
-      "B001第5—6项特别冲突优先；仅同一包装多张未作废标签编号不同，或两份未作废同号文件有效期不同才触发。单份标签与单份文件编号不一致为reject。",
-      "确认适用后先筛出未作废有效证据。有效标签编号不同，或未作废同号文件有效期不同，优先ambiguous。作废状态只作用于所属标签/文件，不能作用于整图。",
-      "再判已证实不满足→reject/applicable；再判影响结论的未知→ambiguous/applicable；全部满足→pass/applicable。"
-    ],
-    "label_conditions": {
-      "pass": [
-        "明确不适用→pass/not_applicable并填rule_not_applicable。适用时无第5项冲突，包装/附签、同标签、编号、型号、证明覆盖和日期全部满足→pass/applicable。"
-      ],
-      "reject": [
-        "适用且无优先冲突，完整清晰范围确认缺字段、分属两标签、载体不合规、格式错误、型号/编号不一致、未覆盖申报型号、缺失/非法日期、过期或明确未固定。"
-      ],
-      "ambiguous": [
-        "适用条件未知→unknown/ambiguous。规则已适用但尺寸未知、必要字段不可读、材料类型/附签连接不确定→applicable/ambiguous。第5项有效材料冲突也为applicable/ambiguous。",
-        "只有孤立附签照片时不能确认连接；无其他明确违规时判 ambiguous。覆盖型号只读到一部分且未找到申报型号同理。"
-      ]
-    },
-    "clarifications": [
-      "无。冲突情形已有第5、6项明确处理顺序。"
-    ],
-    "execution_error_boundary": "材料读取/下载失败、超时、模型或解析异常时 execution_status=error、label=null、error_code非空。业务缺件、不可读和规则缺口按本条处理。"
+  "facts_to_check": [
+   "包装型号和材料编号、是否同一标签、载体与附签连接。证明材料编号、完整覆盖型号、有效起止日。逐标签/文件作废状态及重复有效材料冲突。"
+  ],
+  "evidence_requirements": [
+   "包装两字段与同标签边框、附签连接、证明四字段、冲突/作废标记分别取证。每条证据含当前任务的material_id、整数page_index（源页）和非空fact。可定位时给0–1归一化bbox [x1,y1,x2,y2]；无法定位不编造，可整页引用说明。annotate目标必须给框，IoU≥0.5用于标注评分。"
+  ],
+  "normalization": [
+   "默认文本先做Unicode NFKC并去首尾空白；型号、编号及单条规则的更具体约定以规则总则为准。",
+   "尺寸取metadata.package_longest_edge_mm；审核日取任务顶层review_date。适用条件/申报型号取metadata。其余字段、同标签、固定连接及作废状态由图片提取。禁止从照片估尺寸。",
+   "最长边<80mm时允许固定附签；≥80mm必须在外包装，等号属于后者。大包装正确包装标签仍可pass。QLAB-后恰6位数字，前缀大写。型号按总则归一化，O≠0、I≠1。日期真实且起始≤审核日≤截止。"
+  ],
+  "decision_order": [
+   "先判断适用性；明确不适用→pass/not_applicable；适用条件未知→ambiguous/unknown。",
+   "B001第5—6项特别冲突优先；仅同一包装多张未作废标签编号不同，或两份未作废同号文件有效期不同才触发。单份标签与单份文件编号不一致为reject。",
+   "确认适用后先筛出未作废有效证据。有效标签编号不同，或未作废同号文件有效期不同，优先ambiguous。作废状态只作用于所属标签/文件，不能作用于整图。",
+   "再判已证实不满足→reject/applicable；再判影响结论的未知→ambiguous/applicable；全部满足→pass/applicable。"
+  ],
+  "label_conditions": {
+   "pass": [
+    "明确不适用→pass/not_applicable并填rule_not_applicable。适用时无第5项冲突，包装/附签、同标签、编号、型号、证明覆盖和日期全部满足→pass/applicable。"
+   ],
+   "reject": [
+    "适用且无优先冲突，完整清晰范围确认缺字段、分属两标签、载体不合规、格式错误、型号/编号不一致、未覆盖申报型号、缺失/非法日期、过期或明确未固定。"
+   ],
+   "ambiguous": [
+    "适用条件未知→unknown/ambiguous。规则已适用但尺寸未知、必要字段不可读、材料类型/附签连接不确定→applicable/ambiguous。第5项有效材料冲突也为applicable/ambiguous。",
+    "只有孤立附签照片时不能确认连接；无其他明确违规时判 ambiguous。覆盖型号只读到一部分且未找到申报型号同理。"
+   ]
   },
-  "build_policy": {
-    "status": "团队建设策略草案，待负责人批准与实测",
-    "atomic_capabilities": [
-      "读取任务与版本",
-      "图像事实抽取与对象归属",
-      "文本/型号/编号归一",
-      "日期与数值比较",
-      "规则优先级决策",
-      "证据定位与协议校验"
-    ],
-    "reuse_decisions": [
-      "通用步骤和证据结构跨规则复用；适用条件、阈值、例外、目标材料由单条规则配置",
-      "B001两版本只改变附签阈值，其他逻辑保持同源"
-    ],
-    "data_requirements": [
-      "只用任务输入、官方规则及公开开发材料；正式hidden参考答案隔离",
-      "缺失字段不推断为false、0或图片文字"
-    ],
-    "labeling_plan": {
-      "source": "官方标注目标与公开开发集",
-      "status": "待实测"
-    },
-    "model_and_tool_config": {
-      "source": "05_基础闭环工程/config.json",
-      "status": "需确认实际可调用模型与参数"
-    },
-    "evaluation_plugins": [
-      "结论质量",
-      "证据依据"
-    ],
-    "quality_gates": {
-      "required": "公开集与自建对照回归；标签和适用性联合正确；证据引用合法",
-      "thresholds": "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
-    },
-    "resource_budget": {
-      "status": "待测量并冻结"
-    },
-    "promotion_conditions": [
-      "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
-    ],
-    "rollback_conditions": [
-      "出现新增已证实错误或产物不匹配时恢复上一个冻结版本"
-    ]
+  "clarifications": [
+   "无。冲突情形已有第5、6项明确处理顺序。"
+  ],
+  "execution_error_boundary": "材料读取/下载失败、超时、模型或解析异常时 execution_status=error、label=null、error_code非空。业务缺件、不可读和规则缺口按本条处理。"
+ },
+ "build_policy": {
+  "status": "团队建设策略草案，待负责人批准与实测",
+  "atomic_capabilities": [
+   "读取任务与版本",
+   "图像事实抽取与对象归属",
+   "文本/型号/编号归一",
+   "日期与数值比较",
+   "规则优先级决策",
+   "证据定位与协议校验"
+  ],
+  "reuse_decisions": [
+   "通用步骤和证据结构跨规则复用；适用条件、阈值、例外、目标材料由单条规则配置",
+   "B001两版本只改变附签阈值，其他逻辑保持同源"
+  ],
+  "data_requirements": [
+   "只用任务输入、官方规则及公开开发材料；正式hidden参考答案隔离",
+   "缺失字段不推断为false、0或图片文字"
+  ],
+  "labeling_plan": {
+   "source": "官方标注目标与公开开发集",
+   "status": "待实测"
   },
-  "artifact": {
-    "version": "b001-3.1-policy-v1",
-    "source_hash": "",
-    "dependencies": [
-      "engine/decide.py",
-      "engine/normalize.py"
-    ]
+  "model_and_tool_config": {
+   "source": "05_基础闭环工程/config.json",
+   "status": "需确认实际可调用模型与参数"
   },
-  "policy_params": {
-    "size_threshold_mm": 80,
-    "threshold_op": "lt_allows_tag",
-    "required_material_id_pattern": "^QLAB-[0-9]{6}$",
-    "applicability_fields": [
-      "market",
-      "category",
-      "power_mode"
-    ],
-    "applicability_values": {
-      "market": "Q",
-      "category": "桌面灯",
-      "power_mode": "可充电"
-    },
-    "date_inclusive": true
-  }
+  "evaluation_plugins": [
+   "结论质量",
+   "证据依据"
+  ],
+  "quality_gates": {
+   "required": "公开集与自建对照回归；标签和适用性联合正确；证据引用合法",
+   "thresholds": "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+  },
+  "resource_budget": {
+   "status": "待测量并冻结"
+  },
+  "promotion_conditions": [
+   "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+  ],
+  "rollback_conditions": [
+   "出现新增已证实错误或产物不匹配时恢复上一个冻结版本"
+  ]
+ },
+ "artifact": {
+  "version": "b001-3.1-policy-v1",
+  "source_hash": "",
+  "dependencies": [
+   "engine/decide.py",
+   "engine/normalize.py"
+  ]
+ },
+ "policy_params": {
+  "size_threshold_mm": 80,
+  "threshold_op": "lt_allows_tag",
+  "required_material_id_pattern": "^QLAB-[0-9]{6}$",
+  "applicability_fields": [
+   "market",
+   "category",
+   "power_mode"
+  ],
+  "applicability_values": {
+   "market": "Q",
+   "category": "桌面灯",
+   "power_mode": "可充电"
+  },
+  "date_inclusive": true,
+  "require_photo_for_package": true,
+  "void_document_excluded": true
+ }
 }

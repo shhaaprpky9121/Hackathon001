@@ -1,0 +1,22 @@
+{
+ "facts": {
+  "closed_triangle": true,
+  "solid_dot_count": 1,
+  "dot_inside": true
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "存在闭合三角边框"
+  },
+  {
+   "material_index": 0,
+   "fact": "三角框内可见1个实心点"
+  },
+  {
+   "material_index": 0,
+   "fact": "实心点位于三角框内部"
+  }
+ ],
+ "source": "model"
+}

@@ -47,8 +47,10 @@ export O2_MODEL=<模型名>     # 缺省取构建配置的 model
 ```bash
 export O2_OBSERVE_CACHE=/path/to/cache     # 自定义缓存目录
 export O2_OBSERVE_CACHE=off                # 关闭缓存，强制走网关
-# 不设时默认 policy/.observe_cache，已 gitignore
+# 不设时默认 <产物根>/.observe_cache（从 policy/ 跑则是 policy/.observe_cache）
 ```
+
+**缓存在仓库里**：`policy/.observe_cache/` 已随仓库提交，收录公开开发集 64 个单元的真实识图结果（`source=model`，DeepSeek `deepseek-flash` 产出）。`build` 会把它复制到产物根目录 `<out>/.observe_cache`，所以**评委不配任何密钥也能跑出同一批结论**；要验证真实在线识图，设 `O2_OBSERVE_CACHE=off` 即可。
 
 缓存文件里只存 `facts`、`evidence`（按 `page_index`）和 `source`。人工复核产出的对照事实可以按同样格式写入缓存当种子，用于在没有模型密钥时跑通端到端；此时 `source` 应为 `seed`，与模型结果区分。
 
@@ -112,8 +114,23 @@ python3 infer.py --artifacts /tmp/o2-62-artifacts \
 
 `annotate` 按 `annotation_task.schema.json` 逐目标抽取，输出四行格式并做协议自校验；失败重试一次，仍失败写入 `<out>.errors.json`，不污染标注文件。未配置网关时不产出标注，全部记入 errors。
 
+## B001 的三类材料形态（作废 / 非实拍 / 主视图裁切）
+
+`B001-3.x.json` 的 `policy_params` 有两个开关，判定逻辑在 `engine/decide.py`：
+
+| 形态 | 参数 | 依据 | 结论 |
+|---|---|---|---|
+| 证明文件盖「作废」章 | `void_document_excluded: true` | 原文第 5 项：清楚标注作废的文件不作为有效证据，也不能单独用于满足要求 | reject |
+| 包装图为设计稿/渲染稿（`source_type=design/render`） | `require_photo_for_package: true` | 原文：应提交包装**实拍图** | reject（只在全部包装图都不是 photo 时才判） |
+| 主视图被裁切，但型号与编号完整可读 | — | B001 原文只要求「包装上清晰展示」，未要求四边完整；四边完整性属 R001 | **pass**（不额外加限制，避免用常识扩充规则） |
+
+`source_type` 由任务 `metadata.material_context` 提供，不需要模型鉴别相机来源；`cert.voided` 由识图阶段产出（看清是 `true`，未见标注是 `false`，看不清是 `null`）。
+
 ## 当前验证范围
 
-已验证：结构化事实 → 审核输出（189 条事实层断言）、五命令契约、构建原文一致性、迭代双路径、插件评测接入。
+已验证：
+- 结构化事实 → 审核输出（205 条事实层断言）；
+- 五命令契约、构建原文一致性、迭代双路径、插件评测接入；
+- **真实识图端到端**：DeepSeek `deepseek-flash` 跑公开开发集 64 单元，0 error，Q = 0.9556（详见 `output/O2_端到端识图实测_DeepSeek.md`）；
+- B001 自制 11 例 × 2 版自测 22/22（`output/selftest_b001.py`）。
 
-尚未验证：真实模型的图像识别准确率。`observe.py` 已接网关，但端到端 Q 值需要在有模型密钥的环境实跑才能出具。

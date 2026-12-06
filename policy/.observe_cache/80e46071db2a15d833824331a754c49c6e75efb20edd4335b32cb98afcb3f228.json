@@ -1,0 +1,12 @@
+{
+ "facts": {
+  "warning": "保持干燥"
+ },
+ "evidence": [
+  {
+   "material_index": 0,
+   "fact": "保持干燥"
+  }
+ ],
+ "source": "model"
+}

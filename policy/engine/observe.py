@@ -121,6 +121,7 @@ FACT_SHAPES = {
             "covered_models_absent_confirmed": "清晰完整范围确认无覆盖型号",
             "valid_from": "起始日原文", "valid_to": "截止日原文",
             "fields_complete": "四字段都已确认才填 true，确认缺字段填 false，读不清填 null",
+            "voided": "文件上是否清楚标注“作废”或盖作废章；未见标注填 false，看不清填 null",
         },
         "conflict": {
             "different_active_label_ids": "同包装未作废标签编号是否冲突",
@@ -192,12 +193,10 @@ def _cache_dir():
     return Path(__file__).resolve().parent.parent / ".observe_cache"
 
 
-def fingerprint(task, policy, input_dir):
-    """图片字节 + 规则版本 + 字段表 + 页序 的摘要；不含任何随机标识。"""
+def fingerprint(task, policy, input_dir, shape):
+    """图片字节 + 规则版本 + 事实字段表 + 页序 的摘要；不含任何随机标识。"""
     h = hashlib.sha256()
     h.update(f"{task['rule_id']}@{task['rule_version']}".encode("utf-8"))
-    params = policy.get("policy_params", {})
-    shape = params.get("facts", {})
     h.update(json.dumps(shape, sort_keys=True, ensure_ascii=False).encode("utf-8"))
     for m in task["materials"]:
         h.update(f"|{m['page_index']}|{m['media_type']}|".encode("utf-8"))
@@ -207,10 +206,19 @@ def fingerprint(task, policy, input_dir):
 
 
 def _to_cache(record, task):
-    """落盘时把随机 material_id 换成稳定的 page_index。"""
+    """落盘时把随机 material_id 换成材料序号。
+
+    不能用 page_index 当键：同一单元常有多张图，page_index 都是 1，
+    回放时会把不同图的证据都映射到第一张，产生重复证据而整条作废。
+    材料在任务内的顺序是稳定的，序号可以安全映射。
+    """
+    order = {m["material_id"]: i for i, m in enumerate(task["materials"])}
     evidence = []
     for e in record.get("evidence", []) or []:
-        item = {"page_index": e.get("page_index"), "fact": e.get("fact")}
+        index = order.get(e.get("material_id"))
+        if index is None:
+            continue
+        item = {"material_index": index, "fact": e.get("fact")}
         if "bbox" in e:
             item["bbox"] = e["bbox"]
         evidence.append(item)
@@ -218,18 +226,29 @@ def _to_cache(record, task):
 
 
 def _from_cache(cached, task):
-    """回放时把 page_index 换回当前任务的 material_id。"""
+    """回放时把材料序号换回当前任务的 material_id。"""
+    materials = task["materials"]
     page_to_mid = {}
-    for m in task["materials"]:
+    for m in materials:
         page_to_mid.setdefault(m["page_index"], m["material_id"])
-    evidence = []
+    evidence, seen = [], set()
     for e in cached.get("evidence", []) or []:
-        mid = page_to_mid.get(e.get("page_index"))
-        if mid is None or not e.get("fact"):
+        index = e.get("material_index")
+        if isinstance(index, int) and 0 <= index < len(materials):
+            material = materials[index]
+        else:  # 兼容更早的 page_index 格式
+            mid = page_to_mid.get(e.get("page_index"))
+            material = next((m for m in materials if m["material_id"] == mid), None)
+        if material is None or not e.get("fact"):
             continue
-        item = {"material_id": mid, "page_index": e["page_index"], "fact": e["fact"]}
+        item = {"material_id": material["material_id"],
+                "page_index": material["page_index"], "fact": e["fact"]}
         if "bbox" in e:
             item["bbox"] = e["bbox"]
+        signature = json.dumps(item, sort_keys=True, ensure_ascii=False)
+        if signature in seen:
+            continue
+        seen.add(signature)
         evidence.append(item)
     return {"facts": cached.get("facts", {}), "evidence": evidence}
 
@@ -264,15 +283,15 @@ def observe(task, policy, input_dir, model):
         return {"facts": {}}
     # 构建配置可能没有 model（官方样例为 null），环境变量优先兜底
     model = model or os.environ.get("O2_MODEL")
-    key = fingerprint(task, policy, input_dir)
+    params = policy["policy_params"]
+    kind = "b001" if task["rule_id"] == "B001" else params["decision_type"]
+    shape = params["facts"] if kind == "fact_checks" else FACT_SHAPES[kind]
+    key = fingerprint(task, policy, input_dir, shape)
     cached = _cache_load(key)
     if cached is not None:
         return _from_cache(cached, task)
     if not model or not os.environ.get("OPENAI_BASE_URL"):
         raise ObservationError("observation_gateway_not_configured")
-    params = policy["policy_params"]
-    kind = "b001" if task["rule_id"] == "B001" else params["decision_type"]
-    shape = params["facts"] if kind == "fact_checks" else FACT_SHAPES[kind]
     context = {
         "task": task, "rule_quotes": policy["source_quotes"], "scope": policy["sop"]["applicability"],
         "normalization": policy["sop"]["normalization"], "facts_to_extract": shape,
