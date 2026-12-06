@@ -2,17 +2,46 @@
 
 本目录对应 62 个规则版本。原有的 B001 3.0、B001 3.1、R001、R022、R055 沿用各自的判定器。其余 57 条各有一份版本化 JSON，包含规则原文、可复核 SOP、建设策略和执行参数。构建会校验覆盖范围、计算规则来源摘要并生成 manifest。
 
-## 构建和回归
+## 五命令入口（官方契约）
 
-评测入口可以在本目录用官方参数调用。构建校验输入规则原文，模型名称从构建配置的 `model` 字段读取。部署时通过环境变量提供 `OPENAI_BASE_URL` 和 `OPENAI_API_KEY`。包含 PDF 的任务需要运行环境提供 `pdftoppm`。
+`app.py` 是统一入口，参数与《执行与评分协议》1.3.1 第 1 节一致：
 
 ```bash
-python3 build.py --rules rules.jsonl --config config.json --out /tmp/o2-62-artifacts
-python3 infer.py --artifacts /tmp/o2-62-artifacts --input audit_inputs.jsonl --out predictions.jsonl
-python3 test_policies.py
+python3 app.py build    --rules RULES_JSONL --config CONFIG_JSON --out BUILD_DIR
+python3 app.py infer    --input INPUT_JSONL --artifacts BUILD_DIR --out PREDICTIONS_JSONL [--facts FACTS_JSONL]
+python3 app.py annotate --input INPUT_JSONL --targets TARGETS_JSONL --artifacts BUILD_DIR --out ANNOTATIONS_JSONL
+python3 app.py iterate  --base BUILD_DIR --feedback FEEDBACK_JSON --input REPAIR_JSONL --out CANDIDATE_DIR
+python3 app.py evaluate --plugin PLUGIN_ID --inputs INPUT_JSONL --outputs PREDICTIONS_JSONL --references REFERENCES_JSONL --out REPORT_JSON
 ```
 
-测试经由构建产物和 `infer.py` 运行，覆盖符合、不符合、证据不足及优先条款，并用公开校验器核对每条输出的协议字段和证据。构建配置可以省略 `model` 来跑离线事实回归。需要图像提取而网关未配置或调用失败时，推理输出该单元的执行错误。
+- `build / infer / annotate / iterate` 不读取参考答案；只有 `evaluate` 接收 references。
+- `infer` 不带 `--facts` 时由 `engine/observe.py` 直接识图；带 `--facts` 时走离线事实回归。
+- `build.py` / `infer.py` 仍可单独调用，参数与 `app.py` 同名子命令一致。
+
+## 构建与模型网关
+
+构建校验传入规则与 SOP 目录的逐字一致性，模型名取构建配置的 `model`。部署时通过环境变量提供网关：
+
+```bash
+export OPENAI_BASE_URL=https://your-gateway/v1
+export OPENAI_API_KEY=...
+export O2_MODEL=<模型名>     # 缺省取构建配置的 model
+```
+
+包含 PDF 的任务需要运行环境提供 `pdftoppm`。网关未配置或调用失败时，该单元输出执行错误，不崩溃。
+
+## 产物结构
+
+```
+BUILD_DIR/
+  artifact_manifest.json     # entries: rule_id / rule_version / artifact_version / path / sha256
+  engine/
+    policy.json              # {rule_id@version: 结构化 policy}
+    model_config.json        # model / general / supplement（来自 --config）
+    sop_catalog.json         # 62 条可复核 SOP 目录
+    contracts.py             # 公开校验器
+    decide.py generic.py checks.py normalize.py observe.py
+```
 
 ## 结构化事实入口
 
@@ -21,7 +50,7 @@ python3 infer.py --artifacts /tmp/o2-62-artifacts \
   --input audit_inputs.jsonl --facts observed_facts.jsonl --out predictions.jsonl
 ```
 
-事实文件按 `audit_unit_id` 对应任务，每行包含 `facts`。依赖视觉判断的结论须附上 `evidence`，引用任务材料的整数源页。例如 R007：
+事实文件按 `audit_unit_id` 对应任务，每行包含 `facts`。依赖视觉判断的结论须附 `evidence`，引用任务材料的整数源页。例如 R007：
 
 ```json
 {"audit_unit_id":"example-1","facts":{"package_model":"A-01"},"evidence":[{"material_id":"pack-1","page_index":1,"fact":"包装型号字段显示 A-01"}]}
@@ -31,8 +60,28 @@ python3 infer.py --artifacts /tmp/o2-62-artifacts \
 - 观察不到或无法辨认时填 `null`。文字字段只有在完整清晰的规定范围内确认不存在时才加入 `facts.absent`。布尔观察只有明确为否才填 `false`。
 - R022 的编号可读状态使用 `material_number_present`。R050 的组件表保留已确认配对，并将不可读的个别字段填 `null`。
 - 上游读取失败可用事实行顶层的 `error_code` 报告。缺少整条事实记录也会输出执行错误。
-- `policy_params.applies_when`、`priority` 和 `checks` 决定适用性、特别条款和各项条件，由判定引擎执行。OCR 或人工复核提供原始观察及证据定位。
-- R036 和 R042 接收明确的任务声明证据；声明缺失按适用性未知处理。R008 和 R050 以任务提供的套装场景或组件申报判断范围。
-- `O2_62条审核SOP_可复核版.json` 保留台账来源和复核记录。可执行版本与哈希以构建的 `artifact_manifest.json` 为准。
 
-当前回归覆盖结构化事实到审核输出。真实模型的图像识别准确率和负责人签收仍待验证。
+## 迭代语义
+
+`feedback` 严格按 `feedback.schema.json`，只含 `packet_id / audit_unit_id / teacher_proposal / teacher_source`，**不含决策**。接受、拒绝或搁置放在 `--input REPAIR_JSONL`：
+
+```json
+{"packet_id":"p1","audit_unit_id":"...","decision":"accept",
+ "policy_patch":{"rule_id":"R060","rule_version":"3.0","set":{"artifact.revision_note":"..."}},
+ "reason":"...","rule_citations":["..."]}
+```
+
+- `decision` 取 `accept / reject / defer`；`accept` 必须带 `policy_patch`，否则降级为 `defer`。
+- 无 `accept` 时动作为 `no_change`，候选与 base 字节相同。
+- 有 `accept` 时重算 `engine` 摘要并刷新 `artifact_manifest.json`，候选可直接再跑 `infer`。
+- `base_artifact_sha256` 与 base 不一致时直接拒绝迭代。
+
+## 标注
+
+`annotate` 按 `annotation_task.schema.json` 逐目标抽取，输出四行格式并做协议自校验；失败重试一次，仍失败写入 `<out>.errors.json`，不污染标注文件。未配置网关时不产出标注，全部记入 errors。
+
+## 当前验证范围
+
+已验证：结构化事实 → 审核输出（189 条事实层断言）、五命令契约、构建原文一致性、迭代双路径、插件评测接入。
+
+尚未验证：真实模型的图像识别准确率。`observe.py` 已接网关，但端到端 Q 值需要在有模型密钥的环境实跑才能出具。

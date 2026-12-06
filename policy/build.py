@@ -104,7 +104,8 @@ def build(out_dir, rules_path=None, config_path=None):
     (eng / "sop_catalog.json").write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
     (eng / "policy.json").write_text(
         json.dumps(policies, ensure_ascii=False, indent=1), encoding="utf-8")
-    model_config = {key: config[key] for key in ("model",) if key in config}
+    # 规则总则与补充说明供标注/识图提示词复用；model 为模型名
+    model_config = {k: config[k] for k in ("model", "general", "supplement") if k in config}
     (eng / "model_config.json").write_text(json.dumps(model_config), encoding="utf-8")
     for f in ("decide.py", "normalize.py", "generic.py", "checks.py", "observe.py"):
         shutil.copy2(SRC / "engine" / f, eng / f)
