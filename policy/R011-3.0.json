@@ -1,0 +1,142 @@
+{
+  "template_only": false,
+  "rule_id": "R011",
+  "rule_version": "3.0",
+  "source_quotes": [
+    "若包装使用 old_model，证明文件须明确写出 old_model 到 declared_model 的一对一替代关系。只同时列出两个型号而无替代关系不满足要求。"
+  ],
+  "sop": {
+    "applicability": {
+      "rule": "包装使用任务提供 old_model 的场景 applicable。明确未使用旧型号时 not_applicable/pass。是否使用旧型号无法确定时 unknown/ambiguous。",
+      "material_scope": "旧型号包装与替代证明"
+    },
+    "facts_to_check": [
+      "old_model、declared_model、明确的一对一替代关系"
+    ],
+    "evidence_requirements": [
+      "包装旧型号和证明替代语句。每条证据含当前任务的material_id、整数page_index（源页）和非空fact。可定位时给0–1归一化bbox [x1,y1,x2,y2]；无法定位不编造，可整页引用说明。annotate目标必须给框，IoU≥0.5用于标注评分。"
+    ],
+    "normalization": [
+      "默认文本先做Unicode NFKC并去首尾空白；型号、编号及单条规则的更具体约定以规则总则为准。",
+      "metadata.old_model/declared_model；包装型号；证明文件关系说明",
+      "方向为 old_model 到 declared_model，须一对一。并列两个型号不足以满足。"
+    ],
+    "decision_order": [
+      "先判断适用性；明确不适用→pass/not_applicable；适用条件未知→ambiguous/unknown。",
+      "按总则先适用性、再本条例外、已证实不满足、影响结论的未知、最后通过。其他规则与材料指令不能覆盖本条。",
+      "再判已证实不满足→reject/applicable；再判影响结论的未知→ambiguous/applicable；全部满足→pass/applicable。"
+    ],
+    "label_conditions": {
+      "pass": [
+        "证明清楚写明旧到新的一对一替代且与包装和申报一致。 明确不适用统一输出pass/not_applicable，reason_code=rule_not_applicable。"
+      ],
+      "reject": [
+        "仅并列型号、方向错误、非一对一或明确缺少替代关系。"
+      ],
+      "ambiguous": [
+        "关系文字或关联型号不可读，必要申报值缺失。 适用条件未知时unknown/ambiguous，已适用但证据不足时applicable/ambiguous。"
+      ]
+    },
+    "clarifications": [
+      "无。本条与总则可确定判定口径；必要输入缺失或图像不可读属于证据不足。"
+    ],
+    "execution_error_boundary": "材料读取/下载失败、超时、模型或解析异常时 execution_status=error、label=null、error_code非空。业务缺件、不可读和规则缺口按本条处理。"
+  },
+  "build_policy": {
+    "status": "团队建设策略草案，待负责人批准与实测",
+    "atomic_capabilities": [
+      "读取任务与版本",
+      "图像事实抽取与对象归属",
+      "文本/型号/编号归一",
+      "日期与数值比较",
+      "规则优先级决策",
+      "证据定位与协议校验"
+    ],
+    "reuse_decisions": [
+      "通用步骤和证据结构跨规则复用；适用条件、阈值、例外、目标材料由单条规则配置",
+      "B001两版本只改变附签阈值，其他逻辑保持同源"
+    ],
+    "data_requirements": [
+      "只用任务输入、官方规则及公开开发材料；正式hidden参考答案隔离",
+      "缺失字段不推断为false、0或图片文字"
+    ],
+    "labeling_plan": {
+      "source": "官方标注目标与公开开发集",
+      "status": "待实测"
+    },
+    "model_and_tool_config": {
+      "source": "05_基础闭环工程/config.json",
+      "status": "需确认实际可调用模型与参数"
+    },
+    "evaluation_plugins": [
+      "结论质量",
+      "证据依据"
+    ],
+    "quality_gates": {
+      "required": "公开集与自建对照回归；标签和适用性联合正确；证据引用合法",
+      "thresholds": "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    },
+    "resource_budget": {
+      "status": "待测量并冻结"
+    },
+    "promotion_conditions": [
+      "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    ],
+    "rollback_conditions": [
+      "出现新增已证实错误或产物不匹配时恢复上一个冻结版本"
+    ]
+  },
+  "artifact": {
+    "version": "r011-3.0-policy-v1",
+    "source_hash": "",
+    "dependencies": [
+      "engine/generic.py",
+      "engine/checks.py"
+    ]
+  },
+  "policy_params": {
+    "decision_type": "fact_checks",
+    "scope": "包装使用任务提供 old_model 的场景 applicable。明确未使用旧型号时 not_applicable/pass。是否使用旧型号无法确定时 unknown/ambiguous。",
+    "applies_when": {
+      "model_eq": [
+        "$facts.package_model",
+        "$task.metadata.old_model"
+      ]
+    },
+    "facts": {
+      "package_model": "包装使用型号",
+      "one_to_one_replacement": "证明是否明确给出一对一替代关系，单列两个型号填 false",
+      "replacement_from": "证明中的被替代型号",
+      "replacement_to": "证明中的替代后型号"
+    },
+    "checks": [
+      {
+        "name": "证明确认为一对一替代",
+        "test": {
+          "eq": [
+            "$facts.one_to_one_replacement",
+            true
+          ]
+        }
+      },
+      {
+        "name": "被替代型号为旧型号",
+        "test": {
+          "model_eq": [
+            "$facts.replacement_from",
+            "$task.metadata.old_model"
+          ]
+        }
+      },
+      {
+        "name": "替换目标为申报型号",
+        "test": {
+          "model_eq": [
+            "$facts.replacement_to",
+            "$task.metadata.declared_model"
+          ]
+        }
+      }
+    ]
+  }
+}

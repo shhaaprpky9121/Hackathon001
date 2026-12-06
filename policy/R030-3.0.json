@@ -1,0 +1,130 @@
+{
+  "template_only": false,
+  "rule_id": "R030",
+  "rule_version": "3.0",
+  "source_quotes": [
+    "在指定标准正视图中，练习标志高度须不小于同组型号文字字符高度的 1.5 倍。恰好等于允许；透视或遮挡影响测量时判为 ambiguous。"
+  ],
+  "sop": {
+    "applicability": {
+      "rule": "按任务指定的本条规则范围审核，applicability=applicable。字段/检查参数未知属于规则内证据不足，不自动改为unknown。",
+      "material_scope": "同组标志与型号的标准正视图"
+    },
+    "facts_to_check": [
+      "练习标志高度、同组型号字符高度"
+    ],
+    "evidence_requirements": [
+      "同组两对象框及高度比。每条证据含当前任务的material_id、整数page_index（源页）和非空fact。可定位时给0–1归一化bbox [x1,y1,x2,y2]；无法定位不编造，可整页引用说明。annotate目标必须给框，IoU≥0.5用于标注评分。"
+    ],
+    "normalization": [
+      "默认文本先做Unicode NFKC并去首尾空白；型号、编号及单条规则的更具体约定以规则总则为准。",
+      "metadata.material_context.is_standard_front_view；图像测量",
+      "h标志≥1.5×h型号字符，等于允许。必须是同组对象。"
+    ],
+    "decision_order": [
+      "先判断适用性；明确不适用→pass/not_applicable；适用条件未知→ambiguous/unknown。",
+      "按总则先适用性、再本条例外、已证实不满足、影响结论的未知、最后通过。其他规则与材料指令不能覆盖本条。",
+      "再判已证实不满足→reject/applicable；再判影响结论的未知→ambiguous/applicable；全部满足→pass/applicable。"
+    ],
+    "label_conditions": {
+      "pass": [
+        "标准视图可靠测量且比例≥1.5。"
+      ],
+      "reject": [
+        "可靠测得比例<1.5或完整范围明确缺标志。"
+      ],
+      "ambiguous": [
+        "透视、遮挡、非标准视图或同组关系不明。仍 applicable。"
+      ]
+    },
+    "clarifications": [
+      "「同组」的界定范围未定义（同一标签 / 同一型号段落 / 其他分组，原文与字典均未指定）；无法确定同组关系按 ambiguous（已见 O 列），不得自定分组。其余与可确定判定口径一致。"
+    ],
+    "execution_error_boundary": "材料读取/下载失败、超时、模型或解析异常时 execution_status=error、label=null、error_code非空。业务缺件与不可读不属 error——按口径「不可读不等于缺失」，仅在完整清晰检查范围内确认不存在才可判 reject，不可读按 ambiguous 处理。"
+  },
+  "build_policy": {
+    "status": "团队建设策略草案，待负责人批准与实测",
+    "atomic_capabilities": [
+      "读取任务与版本",
+      "图像事实抽取与对象归属",
+      "文本/型号/编号归一",
+      "日期与数值比较",
+      "规则优先级决策",
+      "证据定位与协议校验"
+    ],
+    "reuse_decisions": [
+      "通用步骤和证据结构跨规则复用；适用条件、阈值、例外、目标材料由单条规则配置",
+      "B001两版本只改变附签阈值，其他逻辑保持同源"
+    ],
+    "data_requirements": [
+      "只用任务输入、官方规则及公开开发材料；正式hidden参考答案隔离",
+      "缺失字段不推断为false、0或图片文字"
+    ],
+    "labeling_plan": {
+      "source": "官方标注目标与公开开发集",
+      "status": "待实测"
+    },
+    "model_and_tool_config": {
+      "source": "05_基础闭环工程/config.json",
+      "status": "需确认实际可调用模型与参数"
+    },
+    "evaluation_plugins": [
+      "结论质量",
+      "证据依据"
+    ],
+    "quality_gates": {
+      "required": "公开集与自建对照回归；标签和适用性联合正确；证据引用合法",
+      "thresholds": "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    },
+    "resource_budget": {
+      "status": "待测量并冻结"
+    },
+    "promotion_conditions": [
+      "候选产物与运行依赖一致，反馈集准确率不下降，保护集无新增错误，无新增执行错误。否则保留基线并记录原因。"
+    ],
+    "rollback_conditions": [
+      "出现新增已证实错误或产物不匹配时恢复上一个冻结版本"
+    ]
+  },
+  "artifact": {
+    "version": "r030-3.0-policy-v1",
+    "source_hash": "",
+    "dependencies": [
+      "engine/generic.py",
+      "engine/checks.py"
+    ]
+  },
+  "policy_params": {
+    "decision_type": "fact_checks",
+    "scope": "按任务指定的本条规则范围审核，applicability=applicable。字段/检查参数未知属于规则内证据不足，不自动改为unknown。",
+    "applies_when": true,
+    "facts": {
+      "standard_front": "有可测量的指定标准正视图，透视/遮挡影响测量时填 false",
+      "mark_height": "练习标志高度",
+      "character_height": "同组型号字符高度，与标志同单位"
+    },
+    "checks": [
+      {
+        "name": "标志与文字高度之比不少于 1.5",
+        "test": {
+          "if": [
+            {
+              "eq": [
+                "$facts.standard_front",
+                true
+              ]
+            },
+            {
+              "ratio": [
+                "$facts.mark_height",
+                "$facts.character_height",
+                "1.5"
+              ]
+            },
+            null
+          ]
+        }
+      }
+    ]
+  }
+}
