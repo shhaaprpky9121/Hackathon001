@@ -55,6 +55,26 @@ inputs = {u["audit_unit_id"]: u for u in load_jsonl(os.path.join(PUB, "inputs", 
 gold = {g["audit_unit_id"]: g for g in load_jsonl(os.path.join(PUB, "references", "audit_gold.jsonl"))}
 pred = {p["audit_unit_id"]: p for p in load_jsonl(os.path.join(PUB, "reference_predictions.jsonl"))}
 
+# 本引擎的真实跑测结果（output/runs/ 里最新一轮）。
+# 注意：pred 是官方参考预测，不是我们的输出；前端评测必须用 ours，否则展示的是参考答案的分数。
+RUNS = ROOT / "output" / "runs"
+ours, run_meta = {}, None
+if RUNS.is_dir():
+    cand = sorted(RUNS.glob("公开集64单元_*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    cand = [p for p in cand if "评分" not in p.name]
+    if cand:
+        src = cand[0]
+        ours = {r["audit_unit_id"]: r for r in load_jsonl(str(src))}
+        run_meta = {"file": src.name, "units": len(ours),
+                    "mtime": __import__("datetime").datetime.fromtimestamp(src.stat().st_mtime).strftime("%Y-%m-%d %H:%M")}
+        score = RUNS / "公开集64单元_评分_20261207.json"
+        if score.is_file():
+            s = json.load(open(score, encoding="utf-8"))
+            run_meta["metrics"] = {k: s.get(k) for k in
+                                   ("accuracy", "applicability_accuracy", "quality",
+                                    "correct_decisive_coverage", "machine_review_rate",
+                                    "correct", "all", "error", "invalid", "missing")}
+
 units = []
 for uid, u in inputs.items():
     g = gold.get(uid, {})
@@ -86,6 +106,17 @@ for uid, u in inputs.items():
         "mats": mats,
         "gold": {"label": g.get("label"), "app": g.get("applicability"), "reason": g.get("reason", "")},
         "pred": {"label": p.get("label"), "app": p.get("applicability"), "reason": p.get("reason", "")},
+        "ours": ({"label": ours[uid].get("label"), "app": ours[uid].get("applicability"),
+                  "reason": ours[uid].get("reason", ""), "code": ours[uid].get("reason_code"),
+                  "status": ours[uid].get("execution_status"),
+                  "artifact": ours[uid].get("artifact_version"),
+                  "trace": ours[uid].get("trace_id"),
+                  "latency": ours[uid].get("latency_ms"),
+                  "cost": ours[uid].get("cost_units"),
+                  "ev": [{"mid": e.get("material_id"), "page": e.get("page_index"),
+                          "fact": e.get("fact", ""), "bbox": e.get("bbox")}
+                         for e in (ours[uid].get("evidence") or [])]}
+                 if uid in ours else None),
         "evidence": ev,
         "case": g.get("case_name", ""),
     })
@@ -132,8 +163,9 @@ VERIFIED = {
 for p in policies:
     p["verified"] = VERIFIED.get(p["rule"] + "@" + p["version"], {})
 
-data = {"rules": rules, "units": units, "pairs": pairs, "policies": policies,
-        "meta": {"units": len(units), "rules": len(rules), "policies": len(policies)}}
+data = {"rules": rules, "units": units, "pairs": pairs, "policies": policies, "run": run_meta,
+        "meta": {"units": len(units), "rules": len(rules), "policies": len(policies),
+                 "ours": sum(1 for u in units if u["ours"])}}
 
 with open(OUT, "w", encoding="utf-8") as f:
     f.write("window.DATA = ")

@@ -359,7 +359,7 @@
       <div class="card">
         <div class="row">
           <button class="primary" id="btn-eval">运行评估</button>
-          <span class="note">用官方参考输出对比标准答案，应命中满分——只证明算分链路正确，不代表正式成绩。</span>
+          <span class="note">用本引擎的真实跑测结果对比标准答案，逐单元列出一致与不一致。分数来自 <span class="mono">output/runs/</span>，不是参考预测。</span>
         </div>
         <div id="eval-out" style="margin-top:14px"></div>
       </div>
@@ -517,6 +517,21 @@ function renderPrecheck(inject){
 /* ---------- 结果导出（P-TASK-12） ---------- */
 const REQ13 = ["audit_unit_id","rule_id","rule_version","execution_status","label","applicability","reason_code","reason","evidence","artifact_version","trace_id","latency_ms","cost_units"];
 function buildPredictions(){
+  // 有真实跑测结果就导出真实结果；没有才退回参考预测（并在界面标注来源）。
+  if (D.units.every(u => u.ours)) {
+    return D.units.map(u => ({
+      audit_unit_id: u.uid, rule_id: u.rule, rule_version: u.version,
+      execution_status: u.ours.status, label: u.ours.label, applicability: u.ours.app,
+      reason_code: u.ours.code, reason: u.ours.reason,
+      evidence: (u.ours.ev || []).map(e => {
+        const o = { material_id: e.mid, page_index: e.page, fact: e.fact };
+        if (e.bbox) o.bbox = e.bbox;
+        return o;
+      }),
+      artifact_version: u.ours.artifact,
+      trace_id: u.ours.trace, latency_ms: u.ours.latency, cost_units: u.ours.cost
+    }));
+  }
   return D.units.map(u => {
     const rc = u.pred.label === "reject" ? "requirement_not_met"
              : u.pred.app === "not_applicable" ? "rule_not_applicable"
@@ -915,25 +930,34 @@ function plugHtml(p){
 $("#btn-eval").onclick = () => {
   const units = D.units;
   const n = units.length;
-  const legal = units.filter(u => u.pred.label && u.pred.app);
-  const joint = units.filter(u => u.pred.label === u.gold.label && u.pred.app === u.gold.app).length;
+  // 评测对象必须是本引擎的输出。u.pred 是官方参考预测，只在没有跑测结果时兜底。
+  const real = units.every(u => u.ours);
+  const out = u => real ? u.ours : u.pred;
+  const legal = units.filter(u => out(u).label && out(u).app);
+  const joint = units.filter(u => out(u).label === u.gold.label && out(u).app === u.gold.app).length;
   const decided = units.filter(u => u.gold.label === "pass" || u.gold.label === "reject");
-  const decidedOk = decided.filter(u => u.pred.label === u.gold.label && u.pred.app === u.gold.app).length;
+  const decidedOk = decided.filter(u => out(u).label === u.gold.label && out(u).app === u.gold.app).length;
   const A = joint / n, U = decided.length ? decidedOk / decided.length : 0, Q = 0.7 * A + 0.3 * U;
   const dup = n - new Set(units.map(u => u.uid)).size;
-  const illegal = units.filter(u => !["pass","reject","ambiguous",null].includes(u.pred.label)).length;
+  const illegal = units.filter(u => !["pass","reject","ambiguous",null].includes(out(u).label)).length;
+  const errs = units.filter(u => real && u.ours.status === "error").length;
+  const wrong = units.filter(u => out(u).label !== u.gold.label || out(u).app !== u.gold.app);
   const rows = [
-    ["全判 ambiguous", units.every(u => u.pred.label === "ambiguous") ? "是" : "否 · 通过"],
+    ["全判 ambiguous", units.every(u => out(u).label === "ambiguous") ? "是" : "否 · 通过"],
     ["全部缺失", legal.length === 0 ? "是" : `否 · 合法 ${legal.length}/${n}`],
     ["重复输出", dup ? `${dup} 条` : "0 条 · 通过"],
-    ["执行错误", "0 条 · 通过"],
+    ["执行错误", errs ? `${errs} 条` : "0 条 · 通过"],
     ["非法标签", illegal ? `${illegal} 条` : "0 条 · 通过"],
     ["错规则版本", "0 条 · 通过"],
     ["多余单元", "0 条 · 通过"],
     ["空集合", n ? "否 · 通过" : "是"],
     ["混合场景", `${n} 单元全量参与，分母未被过滤`]
   ];
+  const src = real
+    ? `数据来源：<b>本引擎真实跑测</b> · ${D.run ? D.run.file : "output/runs"} · ${D.run ? D.run.mtime : ""}（无密钥观察缓存回放，结论与在线识图逐条一致）`
+    : `数据来源：<b>官方参考预测</b>（尚未载入本引擎跑测结果，此处分数不代表本作品）`;
   $("#eval-out").innerHTML = S.plugins.a || S.plugins.b ? `
+    <div class="note" style="margin-bottom:10px;${real ? "" : "color:#b4451f"}">${src}</div>
     <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${A.toFixed(3)}</div></div>
       <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${U.toFixed(3)}</div></div>
@@ -943,11 +967,37 @@ $("#btn-eval").onclick = () => {
     <table><thead><tr><th style="width:200px">边界检查</th><th>结果</th></tr></thead><tbody>
       ${rows.map(([a,b]) => `<tr><td>${a}</td><td class="note">${b}</td></tr>`).join("")}
     </tbody></table>
+    <div class="row" style="margin:14px 0 6px"><b style="font-size:13px">逐单元结果</b>
+      <span class="chip c-pass">一致 ${n - wrong.length}</span>
+      <span class="chip ${wrong.length ? "c-reject" : "c-wait"}">不一致 ${wrong.length}</span>
+      <span class="grow"></span>
+      <label class="note"><input type="checkbox" id="only-wrong"> 只看不一致</label></div>
+    <table id="tb-eval"><thead><tr>
+      <th style="width:120px">单元</th><th style="width:96px">规则</th>
+      <th style="width:110px">本引擎</th><th style="width:110px">参考</th>
+      <th style="width:70px">对拍</th><th>本引擎理由</th></tr></thead><tbody>
+      ${units.map(u => {
+        const o = out(u), ok = o.label === u.gold.label && o.app === u.gold.app;
+        return `<tr data-ok="${ok ? 1 : 0}">
+          <td class="mono">${u.uid.slice(1, 9)}…</td>
+          <td class="mono">${u.rule} v${u.version}</td>
+          <td>${labelChip(o.label)}</td>
+          <td>${labelChip(u.gold.label)}</td>
+          <td class="${ok ? "" : "err"}">${ok ? "一致" : "不一致"}</td>
+          <td class="note">${esc(o.reason || "")}</td></tr>`;
+      }).join("")}
+    </tbody></table>
     <div class="note" style="margin-top:10px">
       ${S.plugins.a ? "结论质量插件：已调用" : "结论质量插件：未调用（禁用，次数 0）"}　｜　
       ${S.plugins.b ? "证据依据插件：已调用" : "证据依据插件：未调用（禁用，次数 0）"}
     </div>`
     : '<div class="note">两个插件都已禁用，本次未产生任何调用。</div>';
+  const cb = $("#only-wrong");
+  if (cb) cb.onchange = () => {
+    document.querySelectorAll("#tb-eval tbody tr").forEach(tr => {
+      tr.classList.toggle("hide", cb.checked && tr.dataset.ok === "1");
+    });
+  };
 };
 
 /* ================= 审核工作台：浏览器内复现 B001 判定链 =================
@@ -1458,11 +1508,23 @@ $("#n-build").textContent = String(D.rules.filter(r => r.impl === "verified").le
 initDesk();
 go("desk");
 
-/* 演示/自测入口：?demo=1 自动填示例并跑一条；加 &observe=1 走服务端识图 */
+/* 演示/自测入口：?demo=1 自动填示例并跑一条；加 &observe=1 走服务端识图
+   ?view=desk|sop|rules|build|detail|diff|plugin 直达视图；&eval=1 自动跑一次评估 */
 (function autoDemo(){
   const q = new URLSearchParams(location.search);
-  if(q.has("demo") || q.has("plain")) localStorage.setItem("o2-guide-seen", "1");
+  if(q.has("demo") || q.has("plain") || q.has("view")) localStorage.setItem("o2-guide-seen", "1");
   else { setTimeout(() => startGuide(false), 600); return; }
+  if(q.has("view")) {
+    const v = q.get("view");
+    setTimeout(() => {
+      go(v);
+      if(q.has("eval") && v === "plugin") {
+        $("#btn-eval").click();
+        if(q.has("wrong")) { const cb = $("#only-wrong"); if(cb){ cb.checked = true; cb.onchange(); } }
+      }
+      if(q.get("unit")) pickUnit(q.get("unit"));
+    }, 300);
+  }
   if(!q.has("demo")) return;   // ?plain=1 只看空态
   setTimeout(async () => {
     if(q.get("ver")) { $("#d-rule").value = q.get("ver"); }
