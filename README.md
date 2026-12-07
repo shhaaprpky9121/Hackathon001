@@ -15,15 +15,19 @@ SHEIN AI 创新挑战赛 · 运营赛道 · **O2「AI 商品审核官」** 参�
 | --- | --- | --- |
 | `O2_AI商品审核官_资料包/` | 官方资料包（66 个文件）：规则包、协议与评分、公开开发集、最小对接样例 | 只读，勿改 |
 | `规则台账_62行判定口径补全.xlsx` | **核心工作簿**：62 条规则版本的判定口径、SOP、版本差异、陷阱用例、复核签收、初审记录 | A 主笔，全员用 |
-| `产品审核台/` | 产品化原型：五视图静态站（规则管理／构建任务／审核详情／版本对比／插件配置） | C |
-| `policy/` | **审核引擎主目录**：62 条 policy + 识图（`engine/observe.py`）+ 五命令入口 `app.py` | 唯一维护 |
+| `产品审核台/` | 产品化原型：商家工作台 + 6 个视图 + 本地服务 `server.py`（`/api/observe` 识图、`/api/audit` 审核） | C |
+| `policy/` | **审核引擎主目录**：62 条 policy + 识图（`engine/observe.py`）+ 五命令入口 `app.py` + `test_policies.py` | 唯一维护 |
+| `artifacts/` | **可执行产物**（入库）：`engine/policy.json` 62 版、`artifact_manifest.json` 哈希清单、`.observe_cache/` 64 条真实识图结果 | 由 `build` 生成 |
+| `plugins/` | 评估插件：`quality` 质量分、`evidence` 证据质量，入口 `evaluate_cli.py` | 唯一维护 |
+| `tools/package.py` | 打提交包（`dist/O2_提交包.zip`，`dist/` 不入库） | — |
+| `dist/` | 本地生成的提交包，解压即跑；不提交到仓库 | 本地 |
 | `submissions/` | 按日期归档的历史提交快照（`2026-12-03` 已停止维护） | 只读 |
 | `O2_AI商品审核官_备赛完整指南.docx` | 赛制解读 + 五类命令 + 评分构成 + 产品化插件化详解 | 全员 |
 | `O2资料包逐文件说明书_小白版.docx` | 66 个文件逐个说明，「哪个现在必读」 | 全员 |
 | `产品化与插件化落地方向.docx` | 25 分怎么做：16 项操作分档、两个插件、10 天排期 | C |
 | `规则解读.docx` / `具体步骤.docx` / `思考.docx` | 早期草稿与笔记（含已修正的口径错误，**以工作簿为准**） | — |
 | `SHEIN_AI创新挑战赛_答疑纪要_运营赛道(1).html` | 官方答疑纪要 | 只读 |
-| `output/` | 生成脚本与中间产物（`.bak.xlsx` 已忽略） | — |
+| `output/` | 实测报告、预测产物、自测脚本、提交说明、演示脚本、截图（`.bak.xlsx` 已忽略） | — |
 
 > 口径以 `规则台账_62行判定口径补全.xlsx` 为唯一真相源。文档里与工作簿冲突的地方，一律以工作簿为准。
 
@@ -31,13 +35,32 @@ SHEIN AI 创新挑战赛 · 运营赛道 · **O2「AI 商品审核官」** 参�
 
 ## 二、怎么看、怎么跑
 
-**看产品原型**（不需要服务器，直接开）：
+**看产品原型（推荐：起本地服务，识图与审核走真实引擎）**：
+
+```bash
+python3 产品审核台/server.py            # http://127.0.0.1:8765/
+```
+
+打开页面后：选版本 → 构建 → 点「填入示例」（载入公开集真实样本）→「让服务端识图」→「开始审核」。
+不需要任何模型密钥，命中 `artifacts/.observe_cache/` 直接回放，结论与在线识图一致。
+
+想看真实在线识图：
+
+```bash
+export OPENAI_BASE_URL=https://api.deepseek.com
+export OPENAI_API_KEY=<key>
+export O2_MODEL=deepseek-flash
+export O2_OBSERVE_CACHE=off
+python3 产品审核台/server.py
+```
+
+**只看界面、不起服务**（降级模式，识图按钮不可用，字段手动填）：
 
 ```bash
 open 产品审核台/index.html
 ```
 
-**重算原型数据**（从公开开发集重新生成 `data.js`）：
+**重算原型数据**（从公开开发集重新生成 `data.js`，依赖资料包）：
 
 ```bash
 python3 产品审核台/gen_data.py
@@ -50,23 +73,61 @@ cd O2_AI商品审核官_资料包/04_最小对接样例
 python3 -B smoke.py        # 期望 passed: true
 ```
 
-**台账相关脚本**：
+**台账相关脚本（一次性，会重写 xlsx；只有改台账结构时才跑，脚本会先自动备份 `.bak.xlsx`）**：
 
 ```bash
-python3 output/build_sop_skeleton.py     # 生成 62 版 × 6 步 SOP 骨架
-python3 output/write_review_23_42.py     # 写初审记录工作表
+python3 output/build_sop_skeleton.py     # 补 62 版 × 6 步 SOP 骨架 + 09 审核流程表
+python3 output/write_review_23_42.py     # 写 10_初审_R021-R040 工作表
 ```
+
+> 这两个脚本读的是根目录的 `规则台账_62行判定口径补全.xlsx`，路径写死在脚本里；换机器跑请先改 `SRC`。
+> 日常验证不需要跑它们，用 `policy/test_policies.py` 即可。
 
 ---
 
 ## 三、五类命令（交付接口，不可改签名）
 
+签名（不可改）：
+
 ```bash
 build    --rules RULES_JSONL --config CONFIG_JSON --out BUILD_DIR
-infer    --input INPUT_JSONL --artifacts BUILD_DIR --out PREDICTIONS_JSONL
+infer    --input INPUT_JSONL --artifacts BUILD_DIR --out PREDICTIONS_JSONL [--facts FACTS_JSONL]
 annotate --input INPUT_JSONL --targets TARGETS_JSONL --artifacts BUILD_DIR --out ANNOTATIONS_JSONL
 iterate  --base BUILD_DIR --feedback FEEDBACK_JSON --input REPAIR_JSONL --out CANDIDATE_DIR
 evaluate --plugin PLUGIN_ID --inputs INPUT_JSONL --outputs PREDICTIONS_JSONL --references REFERENCES_JSONL --out REPORT_JSON
+```
+
+可直接复制的入口（仓库根开始，路径按资料包位置）：
+
+```bash
+# 1. 构建（换成自己的 rules/config 即可）
+cd policy
+python3 -B app.py build \
+  --rules ../O2_AI商品审核官_资料包/04_最小对接样例/rules.jsonl \
+  --config ../O2_AI商品审核官_资料包/04_最小对接样例/config.json \
+  --out ../artifacts
+
+# 2. 识图 + 审核（仓库里 artifacts/ 已带缓存，无密钥也能跑）
+python3 -B app.py infer \
+  --input ../O2_AI商品审核官_资料包/03_公开开发集/inputs/audit_inputs.jsonl \
+  --artifacts ../artifacts --out /tmp/pred.jsonl
+
+# 3. 算分
+cd ../O2_AI商品审核官_资料包/03_公开开发集
+python3 metric_reference.py --inputs inputs/audit_inputs.jsonl \
+  --references reference_predictions.jsonl --predictions /tmp/pred.jsonl
+
+# 4. 插件评测
+cd ../../policy
+python3 -B app.py evaluate --plugin quality \
+  --inputs ../O2_AI商品审核官_资料包/03_公开开发集/inputs/audit_inputs.jsonl \
+  --outputs /tmp/pred.jsonl \
+  --references ../O2_AI商品审核官_资料包/03_公开开发集/reference_predictions.jsonl \
+  --out /tmp/report.json
+```
+
+`infer` 不给 `--facts` 时走真实识图；给 `--facts` 时用给定事实做离线回归（B001 自测即此用法）。
+产物已入库，评委可直接跳过第 1 步用 `artifacts/` 跑 infer。
 ```
 
 `build / infer / annotate / iterate` 都**不读参考答案**；只有 `evaluate` 在隔离进程里拿真值。
@@ -96,7 +157,7 @@ evaluate --plugin PLUGIN_ID --inputs INPUT_JSONL --outputs PREDICTIONS_JSONL --r
 
 ---
 
-## 六、当前进度（2026-12-02）
+## 六、当前进度（2026-12-07）
 
 | 模块 | 状态 |
 | --- | --- |
@@ -106,6 +167,10 @@ evaluate --plugin PLUGIN_ID --inputs INPUT_JSONL --outputs PREDICTIONS_JSONL --r
 | SOP 骨架 62 版 × 6 步 | 已生成，判断内容指针引用台账 |
 | 台账审核流程 11 阶段 | 已定义（`09_台账审核流程`） |
 | 初审 R021–R040 | 已完成（`10_初审_R021-R040`）：必改 3、建议改 8、通过 9 |
-| 产品原型（商家工作台 + 6 视图） | 可点通：上传→构建→审核工作台；SOP 样板 + 5 个辅助视图（数据用公开集，B001 判定链在浏览器内真跑） |
+| 真实识图端到端 | 已跑通：DeepSeek `deepseek-flash`，公开集 64 单元**单轮 0 error，Q = 0.9556**（见 `output/O2_端到端识图实测_DeepSeek.md`） |
+| 观察缓存 | 64 条真实识图结果入库，`build` 会复制进产物；清空密钥后 64/64 条结论与在线轮完全一致 |
+| 产品原型（商家工作台 + 6 视图） | 已接真实链路：`server.py` 出事实与结论，页面再复算比对，不一致标红 |
 | 插件化 | 已完成：两个插件 + 隔离运行器 + 81 项测试全绿（`plugins/`） |
-| 提交包 / 演示录屏 | 未开始 |
+| 提交包 | `tools/package.py` 生成 `dist/O2_提交包.zip`（353 文件 / 4.9 MB），已实测解压后可起服务、可 build、可审核 |
+| 演示录屏 | 未录：已备一键演示入口 + 3 分钟分镜（`output/演示脚本.md`）与 3 张截图 |
+| 标注输出（annotate） | 命令已实现并通过契约自测，缺组织方 42 个标注目标文件，**未产出正式结果** |

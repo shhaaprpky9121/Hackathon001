@@ -1,11 +1,26 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """从官方公开集生成前端用的数据文件 data.js（单文件、离线可用）。"""
-import json, os
+import argparse, glob, json, os
+import pathlib
 
-BASE = "/Users/s/Desktop/黑客松/shein/O2_AI商品审核官_资料包"
+HERE = pathlib.Path(__file__).resolve().parent          # 产品审核台/
+ROOT = HERE.parent                                      # 仓库根
+
+ap = argparse.ArgumentParser(description="从公开开发集生成 产品审核台/data.js")
+ap.add_argument("--pkg", default="", help="资料包目录；默认在仓库根下自动查找 O2_*资料包")
+ap.add_argument("--out", default=str(HERE / "data.js"), help="输出 data.js 路径")
+args = ap.parse_args()
+
+if args.pkg:
+    BASE = args.pkg
+else:
+    cands = [str(ROOT / "O2_AI商品审核官_资料包")] + sorted(glob.glob(str(ROOT / "O2_*资料包")))
+    BASE = next((c for c in cands if os.path.isdir(c)), "")
+if not BASE:
+    raise SystemExit("找不到 O2 资料包目录，用 --pkg 指定")
 PUB = os.path.join(BASE, "03_公开开发集")
-OUT = "/Users/s/Desktop/黑客松/shein/产品审核台/data.js"
+OUT = args.out
 REL = "assets/"
 
 
@@ -86,13 +101,16 @@ for uid in inputs:
                       "label": gold[uid]["label"], "reason": gold[uid]["reason"]})
 
 # ---- SOP/policy 可执行样板摘要（给「SOP 样板」与「审核工作台」用）----
-import glob
-POLICY_DIR = os.path.join(os.path.dirname(BASE), "sop")
+# 主目录是 policy/；老快照 sop/ 只作回退。只收人工逐条核对过的样板。
+POLICY_DIR = next((d for d in (ROOT / "policy", ROOT / "sop") if d.is_dir()), ROOT / "policy")
+KEEP = {"B001@3.0", "B001@3.1", "R001@3.0", "R022@3.0", "R055@3.0"}
 policies = []
-for f in sorted(glob.glob(os.path.join(POLICY_DIR, "*.json"))):
+for f in sorted(glob.glob(os.path.join(str(POLICY_DIR), "*.json"))):
     d = json.load(open(f, encoding="utf-8"))
     if d.get("template_only") is not False:
         continue  # 跳过空模板
+    if (d.get("rule_id", "") + "@" + str(d.get("rule_version", ""))) not in KEEP:
+        continue  # 只展示逐条核对过的样板，其余 57 条走通用判定器
     policies.append({
         "rule": d["rule_id"], "version": d["rule_version"], "title": d.get("title", ""),
         "artifact": d.get("artifact", {}).get("version"),
