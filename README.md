@@ -19,7 +19,7 @@ SHEIN AI 创新挑战赛 · 运营赛道 · **O2「AI 商品审核官」** 参�
 | `产品审核台/` | 早期内部调试台（`index.html` + `server.py`，8765）：保留作对照，**不再演进** | 归档 |
 | `policy/` | **审核引擎主目录**：62 条 policy + 识图（`engine/observe.py`）+ 五命令入口 `app.py` + `test_policies.py` | 唯一维护 |
 | `artifacts/` | **可执行产物**（入库）：`engine/policy.json` 62 版、`artifact_manifest.json` 哈希清单、`.observe_cache/` 64 条真实识图结果 | 由 `build` 生成 |
-| `plugins/` | 评估插件：`quality` 质量分、`evidence` 证据质量，入口 `evaluate_cli.py` | 唯一维护 |
+| `plugins/` | 两个独立插件包：`o2.quality`（结论质量）、`o2.evidence`（证据依据），放目录即生效、移走即退出；详见 `plugins/README.md` | 唯一维护 |
 | `tools/package.py` | 打提交包（`dist/O2_提交包.zip`，`dist/` 不入库） | — |
 | `dist/` | 本地生成的提交包，解压即跑；不提交到仓库 | 本地 |
 | `submissions/` | 按日期归档的历史提交快照（`2026-12-03` 已停止维护） | 只读 |
@@ -173,7 +173,7 @@ python3 -B app.py evaluate --plugin quality \
 | 真实识图端到端 | 已跑通：DeepSeek `deepseek-flash`，公开集 64 单元**单轮 0 error，Q = 0.9556**（见 `output/O2_端到端识图实测_DeepSeek.md`） |
 | 观察缓存 | 64 条真实识图结果入库，`build` 会复制进产物；清空密钥后 64/64 条结论与在线轮完全一致 |
 | 正式前端（`index11.html` + `index11_server.py`） | 已接真实引擎：七视图可用，审核页端到端跑通（缓存命中，pass/reject 与参考一致），评估页展示本引擎真实 A/U/Q；旧 `产品审核台/index.html` 转归档 |
-| 插件化 | 已完成：两个插件 + 隔离运行器 + 81 项测试全绿（`plugins/`） |
+| 插件化 | 已完成：`o2.quality` + `o2.evidence` 两个独立包 + 自动注册 + 版本比较，113 项测试全绿；真实报告见 `output/plugin_report.json`（Q=0.9556） |
 | 提交包 | `tools/package.py` 生成 `dist/O2_提交包.zip`（353 文件 / 4.9 MB），已实测解压后可起服务、可 build、可审核 |
 | 演示录屏 | 未录：已备一键演示入口 + 3 分钟分镜（`output/演示脚本.md`）与 3 张截图 |
 | 标注输出（annotate） | 真实网关跑通公开标注样例 3/3（status+value+label 一致，bbox 平均 IoU 0.745）；组织方 42 个隐藏目标未拿到，无法自评正式成绩 |

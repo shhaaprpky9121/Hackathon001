@@ -5,6 +5,29 @@
 
 对应 20 个检查点：L-FUNC-01~16（功能与故障）、L-STRUCT-01~04（结构隔离）。
 
+## 两个插件（名字对照）
+
+| 中文名 | plugin_id | 目录 | 一句话职责 |
+|---|---|---|---|
+| **结论质量插件** | `o2.quality` | `plugins/o2.quality/` | 判对了多少：A / U / Q + 九种边界情形 |
+| **证据依据插件** | `o2.evidence` | `plugins/o2.evidence/` | 证据站不站得住：引用结构 + 内容是否支持 |
+
+调用时三种写法都认：`o2.quality`、`quality`、`all`。
+短名映射在 `evaluate_cli.py` 里做，五命令入口 `policy/app.py` 传的是短名，不用改它。
+
+## 改哪里（同伴最常问的）
+
+| 想改什么 | 改哪个文件 | 改完必须跑 |
+|---|---|---|
+| 指标算法、加新指标 | `o2.quality/metric_core.py` | `test_boundaries.py` + `check_parity.py` |
+| 边界情形怎么判（全缺失、重复、错版本…） | `o2.quality/quality_plugin.py` | `test_boundaries.py` |
+| 证据要查哪些项 | `o2.evidence/evidence_plugin.py` | `test_isolation.py` |
+| 插件名、版本、超时 | 对应目录的 `manifest.json` | `evaluate_cli.py --list` |
+| 加第三个插件 | 新建 `plugins/<id>/` + `manifest.json` | `test_registry.py` |
+
+改指标口径时注意：`check_parity.py` 是拿官方 `quality.py` 对拍的，
+改了 `metric_core.py` 还能 300 组零差异，才说明口径没跑偏。
+
 ## 目录
 
 ```
@@ -68,8 +91,23 @@ python3 plugins/evaluate_cli.py --plugin all \
   --out report.json
 ```
 
-用官方参考输出跑，`quality` 应为 **1.0**（64 单元，机审率 0.8125），
-版本比较应为「未变化 64」。
+上面这条用的是官方参考输出，`quality` 会得 **1.0**——它只用来验证算分口径，不是成绩。
+
+要看真实成绩，把 `--outputs` 换成引擎自己跑出来的预测：
+
+```bash
+python3 plugins/evaluate_cli.py --plugin all \
+  --inputs     O2_AI商品审核官_资料包/03_公开开发集/inputs/audit_inputs.jsonl \
+  --outputs    output/runs/公开集64单元_deepseek-flash_预测.jsonl \
+  --references O2_AI商品审核官_资料包/03_公开开发集/references/audit_gold.jsonl \
+  --assets-root O2_AI商品审核官_资料包/03_公开开发集/inputs \
+  --compare    output/runs/公开集64单元_无密钥回放_预测.jsonl \
+  --out output/plugin_report.json
+```
+
+期望：`quality` **0.9556**（A 0.9531 / U 0.9615、64 单元判对 61）、
+证据 223 条、`readonly_ok: true`、版本比较「未变化 64」。
+真实报告已归档在 `output/plugin_report.json`，可直接交。
 
 ## 版本比较（L-FUNC-16）
 
