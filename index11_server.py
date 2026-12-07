@@ -43,6 +43,7 @@ def find_artifacts():
 
 
 ARTIFACTS = find_artifacts()
+MANIFEST = {}          # main() 里填充；handle_audit 用它回报识图来源
 POLICIES = json.loads((ARTIFACTS / "engine" / "policy.json").read_text(encoding="utf-8"))
 CACHE_DIR = ARTIFACTS / ".observe_cache"
 MODEL_CONFIG = {}
@@ -147,6 +148,7 @@ def handle_audit(body):
     if not materials_in:
         return 400, {"ok": False, "error": "没有材料"}
 
+    started = time.time()
     with tempfile.TemporaryDirectory(prefix="o2-audit-") as tmp:
         workdir = Path(tmp)
         materials = write_materials(materials_in, workdir)
@@ -168,6 +170,9 @@ def handle_audit(body):
                 facts["_evidence"] = ev
         row = run_infer(task, facts, workdir)
         row.pop("_elapsed_ms", None)
+        # 页面要能说清"这条结论是缓存回放还是在线识图、花了多久"
+        row["observe_mode"] = MANIFEST["observe_mode"]
+        row["server_ms"] = round((time.time() - started) * 1000, 1)
         return 200, row
 
 
@@ -228,11 +233,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    global MANIFEST
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8770)
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
-    m = build_manifest()
+    MANIFEST = build_manifest()
+    m = MANIFEST
     print("O2 审核台（index11）")
     print(f"  http://{a.host}:{a.port}/")
     print(f"  产物 {m['counts']['policies']} 条 · 观察缓存 {m['counts']['cache_files']} 条 · 识图模式 {m['observe_mode']}")

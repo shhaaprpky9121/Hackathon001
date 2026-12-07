@@ -6,13 +6,13 @@
 
 ```bash
 cd O2_提交包
-python3 产品审核台/server.py            # 默认 http://127.0.0.1:8765/
+python3 index11_server.py               # 默认 http://127.0.0.1:8770/
 ```
 
-浏览器打开 `http://127.0.0.1:8765/`，点右侧「填入示例」→「构建并核对产物」→「让服务端识图」→「开始审核」。
-**不需要任何模型密钥**：示例来自公开开发集，识图走随包分发的观察缓存，结论与在线识图一致。
+浏览器打开 `http://127.0.0.1:8770/`，审核页四步：选规则版本 → 加载产物 → 传图并填申报信息 → 开始审核。
+**不需要任何模型密钥**：公开集样本命中随包分发的观察缓存，结论与在线识图一致；结论下方会标出「识图来源 / 引擎判定耗时」。
 
-只想看界面、不起服务：直接双击 `产品审核台/index.html`，手动填字段也能跑判定（识图按钮会提示未连接服务）。
+`审核详情` 里可点「只看不一致」，直接看本引擎与参考不一致的 3 个单元（R005 / R021 / R041）。
 
 ## 目录
 
@@ -21,7 +21,8 @@ python3 产品审核台/server.py            # 默认 http://127.0.0.1:8765/
 | `policy/` | 规则源（B001 两版 + R001–R060）、SOP 编译、五命令入口 `app.py`、识图 `engine/observe.py`、判定 `engine/decide.py` / `engine/generic.py`、62 条台账 JSON |
 | `artifacts/` | 可执行产物：`engine/policy.json`（62 版）、`artifact_manifest.json`（哈希清单）、`.observe_cache/`（64 条真实识图结果） |
 | `plugins/` | 评估插件：`quality`（质量分）、`evidence`（证据质量），入口 `offline evaluate_cli.py` |
-| `产品审核台/` | 可操作产品：商家工作台（6 视图）+ 本地服务 `server.py`（识图 / 审核接口） |
+| `index11.html` / `index11_server.py` | 正式前端与本地服务（`/api/health`、`/api/policy/builds`、`/api/policy/audit`） |
+| `产品审核台/` | 数据生成脚本 `gen_data.py`、`gen_report_data.py` 与材料图 `assets/`（无界面） |
 | `output/` | 实测报告、预测产物、B001 自测脚本与核对表、演示脚本 |
 | `规则台账_62行判定口径补全.xlsx` | 62 条规则的建设台账（判定口径、事实字段、边界处理） |
 

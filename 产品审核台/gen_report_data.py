@@ -98,7 +98,7 @@ def main():
                        "references": REFERENCES.name}
 
     text = "window.EVAL_REPORTS = " + json.dumps(data, ensure_ascii=False) + ";\n"
-    for target in (ROOT / "report_data.js", ROOT / "产品审核台" / "report_data.js"):
+    for target in (ROOT / "report_data.js",):
         target.write_text(text, encoding="utf-8")
 
     q = (data["full"]["summary"].get("o2.quality") or {}).get("metrics") or {}

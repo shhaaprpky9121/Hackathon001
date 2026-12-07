@@ -17,6 +17,7 @@ NAME = "O2_提交包"
 
 INCLUDE_DIRS = ["policy", "artifacts", "plugins", "产品审核台", "output"]
 INCLUDE_FILES = [
+    "index11.html", "index11_server.py", "index11-data.js", "report_data.js",
     "output/README_提交.md",
     "output/requirements.txt",
     "规则台账_62行判定口径补全.xlsx",
@@ -35,6 +36,9 @@ SKIP_SUFFIX = {".pyc", ".pyo"}
 
 def want(rel: Path) -> bool:
     parts = rel.parts
+    # policy/ 下这份是本地跑测时写出的工作缓存，和 artifacts/ 里那份逐字节相同，不进包
+    if len(parts) >= 2 and parts[0] == "policy" and parts[1] == ".observe_cache":
+        return False
     if any(p in SKIP_NAMES for p in parts):
         return False
     if rel.suffix in SKIP_SUFFIX:
@@ -71,7 +75,7 @@ def check(files):
     required = [
         "policy/app.py", "policy/engine/observe.py", "policy/engine/decide.py",
         "artifacts/engine/policy.json", "artifacts/artifact_manifest.json",
-        "产品审核台/index.html", "产品审核台/server.py", "产品审核台/data.js",
+        "index11.html", "index11_server.py", "index11-data.js", "report_data.js",
         "output/README_提交.md",
     ]
     paths = {f.as_posix() for f in files}

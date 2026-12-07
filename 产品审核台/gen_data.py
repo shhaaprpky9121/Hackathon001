@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""从官方公开集生成前端用的数据文件 data.js（单文件、离线可用）。"""
+"""从官方公开集生成正式前端 index11.html 的数据文件 index11-data.js（单文件、离线可用）。"""
 import argparse, glob, json, os
 import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent          # 产品审核台/
 ROOT = HERE.parent                                      # 仓库根
 
-ap = argparse.ArgumentParser(description="从公开开发集生成 产品审核台/data.js")
+ap = argparse.ArgumentParser(description="从公开开发集生成 根目录 index11-data.js")
 ap.add_argument("--pkg", default="", help="资料包目录；默认在仓库根下自动查找 O2_*资料包")
-ap.add_argument("--out", default=str(HERE / "data.js"), help="输出 data.js 路径")
 args = ap.parse_args()
 
 if args.pkg:
@@ -20,7 +19,6 @@ else:
 if not BASE:
     raise SystemExit("找不到 O2 资料包目录，用 --pkg 指定")
 PUB = os.path.join(BASE, "03_公开开发集")
-OUT = args.out
 REL = "assets/"
 
 
@@ -167,13 +165,7 @@ data = {"rules": rules, "units": units, "pairs": pairs, "policies": policies, "r
         "meta": {"units": len(units), "rules": len(rules), "policies": len(policies),
                  "ours": sum(1 for u in units if u["ours"])}}
 
-with open(OUT, "w", encoding="utf-8") as f:
-    f.write("window.DATA = ")
-    json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    f.write(";\n")
-
 print("rules", len(rules), "units", len(units), "pairs", len(pairs))
-print("size %.1f KB" % (os.path.getsize(OUT) / 1024))
 
 
 # ---------- index11.html 的数据（正式前端，放仓库根；材料路径相对仓库根） ----------

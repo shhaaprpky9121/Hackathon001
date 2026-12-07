@@ -72,6 +72,7 @@ tr:hover td{background:#fcfcfc}
 .chip{display:inline-block;font-size:10.5px;line-height:1.7;padding:0 6px;border:1px solid currentColor;white-space:nowrap;letter-spacing:.02em}
 .c-pass{color:var(--pass);border-color:#d0d0d0}
 .c-reject{color:var(--reject);border-color:#b0b0b0}
+.c-bad{color:#b3261e;border-color:#b3261e;font-weight:600}
 .c-amb{color:var(--amb);border-color:#d9d9d9}
 .c-wait{color:var(--muted);border-color:var(--line)}
 .c-run{color:#4a4a4a;border-color:#d0d0d0}
@@ -436,7 +437,15 @@ tr:hover td{background:#fcfcfc}
     <section id="view-detail" class="hide">
       <div class="page-hd">
         <h1>审核详情</h1>
-        <div class="sub">公开开发集示例。点击证据可查看图中位置。</div>
+        <div class="sub">公开开发集 64 单元。逐单元并排本引擎与参考答案，点击证据可查看图中位置。</div>
+      </div>
+      <div class="row dctl" style="border-top:none;padding-top:0">
+        <div class="seg" id="unit-filter">
+          <button data-only="0" class="on">全部 64</button>
+          <button data-only="1" id="btn-only-wrong">只看不一致</button>
+        </div>
+        <span class="grow"></span>
+        <span class="note" id="unit-agree"></span>
       </div>
       <div class="split">
         <div class="list" id="unit-list"></div>
@@ -818,12 +827,27 @@ $("#btn-build-all").onclick = $("#btn-resume").onclick = runBatch;
 
 /* ---------- 审核详情 ---------- */
 const unitBy = id => D.units.find(u => u.uid === id);
+const disagrees = u => Boolean(u.ours) && (u.ours.label !== u.gold.label || u.ours.app !== u.gold.app);
+let onlyWrong = false;
 function renderUnitList(){
-  $("#unit-list").innerHTML = D.units.map(u => `
+  const wrong = D.units.filter(disagrees);
+  const rows = onlyWrong ? wrong : D.units;
+  const agree = D.units.filter(u => u.ours && !disagrees(u)).length;
+  $("#unit-agree").innerHTML = `本引擎与参考一致 <b>${agree}</b> / ${D.units.length}　不一致 <b>${wrong.length}</b>${wrong.length ? "（" + wrong.map(u => u.rule).join("、") + "）" : ""}`;
+  const onlyBtn = $("#btn-only-wrong");
+  if (onlyBtn) onlyBtn.textContent = `只看不一致 ${wrong.length}`;
+  $("#unit-list").innerHTML = rows.map(u => `
     <div class="it ${u.uid === cur ? "on" : ""}" onclick="pickUnit('${u.uid}')">
-      <div class="t">${u.rule} · ${u.version}　${labelChip(u.gold.label)}</div>
+      <div class="t">${u.rule} · ${u.version}　${labelChip(u.gold.label)}${disagrees(u) ? '　<span class="chip c-bad">不一致</span>' : ""}</div>
       <div class="m">${esc(u.case || "")}　边长 ${u.meta.edge ?? "—"} mm</div>
-    </div>`).join("");
+    </div>`).join("") || '<div class="note" style="padding:16px">没有不一致的单元。</div>';
+  [...document.querySelectorAll("#unit-filter button")].forEach(b => b.classList.toggle("on", (b.dataset.only === "1") === onlyWrong));
+}
+function setOnlyWrong(flag){
+  onlyWrong = flag;
+  if (onlyWrong) { const first = D.units.find(disagrees); if (first) cur = first.uid; }
+  renderUnitList();
+  if (cur) renderDetail();
 }
 let cur = null, curMat = null;
 function pickUnit(uid){
@@ -859,7 +883,9 @@ function renderDetail(){
         <span class="chip c-wait">基准日 ${u.date}</span>
         <span class="grow"></span>
         <button class="sm" onclick="exportPredictions()">${hasEngineRun() ? "导出本引擎 predictions.jsonl" : "导出公开示例"}</button>
-        ${o ? '<span class="chip c-wait">参考 ' + esc(g.label) + '</span> ' + labelChip(o.label) : labelChip(g.label)}
+        ${o ? '<span class="chip c-wait">参考 ' + esc(g.label) + '</span> ' + labelChip(o.label)
+             + (disagrees(u) ? ' <span class="chip c-bad">与参考不一致</span>' : ' <span class="chip c-pass">与参考一致</span>')
+             : labelChip(g.label)}
       </div>
       <div class="note" style="margin-bottom:6px">本引擎：${esc(o ? o.reason : g.reason)}</div>
       <div class="note" style="margin-bottom:12px;color:#8a8a8a">参考答案：${esc(g.reason)}</div>
@@ -1219,6 +1245,11 @@ function initDesk(){
   $("#d-fill").onclick = fillDemo;
   $("#d-run").onclick = runDesk;
   $("#d-mode").onchange = syncMode;
+  const unitFilter = $("#unit-filter");
+  if (unitFilter) unitFilter.onclick = ev => {
+    const b = ev.target.closest("button[data-only]");
+    if (b) setOnlyWrong(b.dataset.only === "1");
+  };
   const drop = $("#d-drop"), file = $("#d-file");
   drop.onclick = () => file.click();
   drop.tabIndex = 0;
@@ -1364,6 +1395,7 @@ function renderDeskResult(result,artifact,photos,manual){
       <div class="vv">${esc(result.label || "error")}　<span style="font-size:15px">${title}</span></div>
       <div class="vs">${esc(result.reason)}</div>
     </div>
+    <div class="note" style="margin:8px 0 0">识图来源：${esc({gateway:"在线识图",cache:"观察缓存回放",none:"未接识图（手工事实）"}[result.observe_mode] || result.observe_mode || "—")}　｜　引擎判定 ${result.latency_ms != null ? Number(result.latency_ms).toFixed(1) : "—"} ms　｜　服务往返 ${result.server_ms != null ? (Number(result.server_ms)/1000).toFixed(2) : "—"} s</div>
     <div class="kmeta">
       <div class="m"><div class="l">适用性</div><div class="v mono">${esc(result.applicability || "—")}</div></div>
       <div class="m"><div class="l">原因代码</div><div class="v mono">${esc(result.error_code || result.reason_code)}</div></div>
