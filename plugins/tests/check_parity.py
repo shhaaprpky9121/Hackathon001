@@ -19,7 +19,8 @@ PLUGINS = os.path.dirname(HERE)
 ROOT = os.path.dirname(PLUGINS)
 SAMPLE = os.path.join(ROOT, "O2_AI商品审核官_资料包", "04_最小对接样例")
 
-sys.path.insert(0, PLUGINS)
+sys.path.insert(0, os.path.join(PLUGINS, "o2.quality"))
+sys.path.insert(0, os.path.join(PLUGINS, "o2.evidence"))
 
 import metric_core  # noqa: E402
 

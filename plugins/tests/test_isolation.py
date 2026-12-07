@@ -87,13 +87,18 @@ def case_readonly():
 
 def case_manifest():
     print("\n[L-STRUCT-02] 版本进入报告：plugin_id / version / schema_version 与 manifest 一致")
-    for pid, fname in (("quality", "manifest.quality.json"),
-                       ("evidence", "manifest.evidence.json")):
-        man = json.load(open(os.path.join(PLUGINS, fname), encoding="utf-8"))
-        mod, fn = man["entrypoint"].rsplit(":", 1)
-        sys.path.insert(0, PLUGINS)
-        import importlib
-        report = getattr(importlib.import_module(mod), fn)([], [], [], {"schema_version": "1.3.1"})
+    import importlib
+    import loader
+    reg = loader.registry()["plugins"]
+    for pid in ("o2.quality", "o2.evidence"):
+        item = reg.get(pid)
+        check(f"{pid}: 已注册", item is not None, str(list(reg)))
+        if not item:
+            continue
+        man = item["manifest"]
+        sys.path.insert(0, item["dir"])
+        report = getattr(importlib.import_module(man["module"]), man["function"])(
+            [], [], [], {"schema_version": "1.3.1"})
         check(f"{pid}: plugin_id 一致", report.get("plugin_id") == man["plugin_id"],
               report.get("plugin_id"))
         check(f"{pid}: version 一致", report.get("plugin_version") == man["plugin_version"],
@@ -138,7 +143,7 @@ def case_readonly_files():
     if os.path.exists(out):
         rep = json.load(open(out, encoding="utf-8"))
         check("报告声明 readonly_ok", rep["inputs"]["readonly_ok"] is True, rep["inputs"])
-        check("两份插件都产出了报告", set(rep["plugins"]) == {"quality", "evidence"},
+        check("两份插件都产出了报告", set(rep["plugins"]) == {"o2.quality", "o2.evidence"},
               list(rep["plugins"]))
 
 
@@ -156,15 +161,15 @@ def case_disable():
     subprocess.run(
         [sys.executable, os.path.join(PLUGINS, "evaluate_cli.py"), "--plugin", "all",
          "--inputs", inp, "--outputs", rp, "--references", gold,
-         "--out", out, "--disable", "evidence", "--timeout", "60"],
+         "--out", out, "--disable", "o2.evidence", "--timeout", "60"],
         capture_output=True, text=True)
     rep = json.load(open(out, encoding="utf-8"))
-    check("被禁用插件不在结果里", "evidence" not in rep["plugins"], list(rep["plugins"]))
+    check("被禁用插件不在结果里", "o2.evidence" not in rep["plugins"], list(rep["plugins"]))
     check("禁用记录 invocations=0",
-          rep["disabled"].get("evidence", {}).get("invocations") == 0, rep["disabled"])
+          rep["disabled"].get("o2.evidence", {}).get("invocations") == 0, rep["disabled"])
     check("另一个插件照常出报告",
-          rep["plugins"].get("quality", {}).get("report", {}).get("metrics", {}).get("quality") == 1.0,
-          rep["plugins"].get("quality", {}).get("report", {}).get("metrics"))
+          rep["plugins"].get("o2.quality", {}).get("report", {}).get("metrics", {}).get("quality") == 1.0,
+          rep["plugins"].get("o2.quality", {}).get("report", {}).get("metrics"))
 
 
 def main():
