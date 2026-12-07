@@ -109,7 +109,10 @@ def build(out_dir, rules_path=None, config_path=None):
     (eng / "model_config.json").write_text(json.dumps(model_config), encoding="utf-8")
     for f in ("decide.py", "normalize.py", "generic.py", "checks.py", "observe.py"):
         shutil.copy2(SRC / "engine" / f, eng / f)
-    shutil.copy2(PACKAGE / "02_协议与评分" / "校验工具" / "contracts.py", eng / "contracts.py")
+    # 提交包里没有官方资料包，回退到 policy/contracts.py（与官方同源副本）
+    official = PACKAGE / "02_协议与评分" / "校验工具" / "contracts.py"
+    contracts_src = official if official.is_file() else SRC / "contracts.py"
+    shutil.copy2(contracts_src, eng / "contracts.py")
 
     engine_sha, inv, canon = path_digest(eng)
     manifest = {

@@ -227,9 +227,11 @@
             <div class="row" style="margin-bottom:6px">
               <b style="font-size:13px">第四步 · 材料字段</b>
               <span class="grow"></span>
-              <span class="note">真实场景由 OCR/多模态提取；此处可手动填写</span>
+              <button class="primary sm" id="d-observe">让服务端识图</button>
+              <span class="note">真实场景由多模态模型提取；也可手动填写</span>
             </div>
-            <div class="banner warn" style="margin:8px 0 12px">记录的事实：引擎只消费这些事实，不自己看图。手填等于代替 OCR，结论仍由 policy 参数算出。</div>
+            <div class="banner warn" style="margin:8px 0 12px">事实层与判定层分离：识图只产出事实，结论仍由 policy 参数算出。点「让服务端识图」会调用 policy/engine/observe.py，命中观察缓存时不需要任何密钥。</div>
+            <div class="note" id="d-observe-status" style="margin-bottom:10px;display:none"></div>
             <div class="note" style="margin-bottom:6px;font-weight:500;color:#51606f">包装上读到的字段</div>
             <div class="two">
               <div class="fld"><label>包装上的型号</label><input type="text" id="f-p-model"></div>
@@ -1072,19 +1074,43 @@ const DEMO = {
   "f-edge":"90","f-date":"2024-06-01","f-p-model":"QL-DL2024A","f-p-id":"QLAB-123456",
   "f-c-id":"QLAB-123456","f-c-cover":"QL-DL2024A, QL-DL2024B","f-c-from":"2024-01-01","f-c-to":"2024-12-31"
 };
+/* 示例 = 公开集里一条真实样本（优先 pass），申报信息和图片都按该样本填 */
+function demoUnit(){
+  const ver = ($("#d-rule") && $("#d-rule").value) || "3.0";
+  const pool = D.units.filter(u => u.rule === "B001" && u.version === ver && u.meta);
+  return pool.find(u => u.gold.label === "pass" && u.meta) || pool[0];
+}
+function fillUnit(u){
+  if(!u || !u.meta) return false;
+    $("#f-market").value = u.meta.market || "";
+    $("#f-category").value = u.meta.category || "";
+    $("#f-power").value = u.meta.power || "";
+    $("#f-model").value = u.meta.model || "";
+    $("#f-edge").value = u.meta.edge === null || u.meta.edge === undefined ? "" : u.meta.edge;
+    $("#f-date").value = u.date || "";
+    $("#f-same-label").value = ""; $("#f-carrier").value = "";
+    $("#f-tag-conn").value = ""; $("#f-p-absent").value = "false";
+    $("#f-c-fields").value = "";
+    ["f-p-model","f-p-id","f-c-id","f-c-cover","f-c-from","f-c-to"].forEach(id => { const e=$("#"+id); if(e) e.value=""; });
+    DS.photos = u.mats.map((m, i) => ({
+      name: `${m.role === "certificate_pages" ? "cert" : "pack"}_${i+1}.png`,
+      role: m.role, size: 0, url: m.path, demo: true
+    }));
+    renderThumbs();
+    toast("已载入公开集样本 " + u.sample.slice(0, 8) + "（" + (u.gold.label) + "）");
+    return true;
+}
 function fillDemo(){
+  if(fillUnit(demoUnit())) return;
   Object.entries(DEMO).forEach(([k,v]) => { const e=$("#"+k); if(e) e.value=v; });
   $("#f-same-label").value="true"; $("#f-carrier").value="tag"; $("#f-tag-conn").value="true";
   $("#f-p-absent").value="false"; $("#f-c-fields").value="true";
-  if(!DS.photos.length && D.units[0]){
-    D.units[0].mats.slice(0,2).forEach(m => DS.photos.push({ name:"示例材料（公开集）", size:0, url:m.path, demo:true }));
-    renderThumbs();
-    toast("已填入 90mm 附签示例，并放了一张示例材料（可删除后换成你自己的图）");
-  } else if(!DS.photos.length){
-    toast("已填入一份 90mm 附签示例（可再传图片）");
-  } else {
-    toast("已填入示例申报字段");
-  }
+  toast("已填入示例申报字段");
+}
+function fillSample(id){
+  const u = D.units.find(x => x.sample === id);
+  if(u) fillUnit(u);
+  else toast("没有这个样本：" + id);
 }
 function initDesk(){
   const sel = $("#d-rule"), b001 = D.policies.filter(p => p.rule === "B001");
@@ -1093,6 +1119,7 @@ function initDesk(){
   sel.onchange = () => { DS.artifact = null; $("#d-artifact").textContent = "版本已切换，请重新构建"; };
   $("#d-build").onclick = buildDesk;
   $("#d-fill").onclick = fillDemo;
+  $("#d-observe").onclick = autoObserve;
   $("#d-run").onclick = runDesk;
   const drop = $("#d-drop"), file = $("#d-file");
   drop.onclick = () => file.click();
@@ -1103,7 +1130,7 @@ function initDesk(){
 }
 function addPhotos(list){
   [...list].filter(f => f.type.startsWith("image/")).slice(0, 6 - DS.photos.length).forEach(f => {
-    DS.photos.push({ name: f.name, size: f.size, url: URL.createObjectURL(f) });
+    DS.photos.push({ name: f.name, size: f.size, url: URL.createObjectURL(f), file: f });
   });
   renderThumbs();
 }
@@ -1130,6 +1157,112 @@ function buildDesk(){
   toast("已构建 B001 v"+v+"，产物哈希已核对");
 }
 
+/* ---------- 服务端识图与复算（可选，需要 server.py 在跑） ---------- */
+async function serverHealth(){
+  try{
+    const r = await fetch("/api/health", { cache:"no-store" });
+    return r.ok ? await r.json() : null;
+  }catch(e){ return null; }
+}
+function fileToDataUrl(file){
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(fr.result);
+    fr.onerror = () => reject(fr.error);
+    fr.readAsDataURL(file);
+  });
+}
+async function photoToDataUrl(photo){
+  if(photo.file) return await fileToDataUrl(photo.file);
+  const r = await fetch(photo.url);
+  const blob = await r.blob();
+  return await fileToDataUrl(new File([blob], photo.name || "material.jpg", { type: blob.type || "image/jpeg" }));
+}
+async function collectMaterials(){
+  const out = [];
+  for(const p of DS.photos){
+    out.push({
+      name: p.name,
+      role: p.role || (/cert/i.test(p.name) ? "certificate_pages" : "package_photos"),
+      source_type: p.source_type || "photo",
+      data_url: await photoToDataUrl(p)
+    });
+  }
+  return out;
+}
+function setVal(id, v){ const e = $("#"+id); if(e) e.value = (v === null || v === undefined) ? "" : v; }
+function setTri(id, v){ const e = $("#"+id); if(e) e.value = (v === true) ? "true" : (v === false ? "false" : ""); }
+function applyFacts(f){
+  const pk = f.package || {}, ct = f.cert || {};
+  setVal("f-p-model", pk.model);
+  setVal("f-p-id", pk.material_id);
+  setTri("f-same-label", pk.same_label);
+  setVal("f-carrier", pk.carrier);
+  setTri("f-tag-conn", pk.tag_connected);
+  setTri("f-p-absent", pk.model_absent_confirmed === true ? "true" : "");
+  setVal("f-c-id", ct.material_id);
+  setVal("f-c-cover", (ct.covered_models || []).filter(Boolean).join(", "));
+  setVal("f-c-from", ct.valid_from);
+  setVal("f-c-to", ct.valid_to);
+  setTri("f-c-fields", ct.fields_complete);
+}
+async function autoObserve(){
+  if(!DS.photos.length){ toast("请先上传图片"); return; }
+  const h = await serverHealth();
+  if(!h){ toast("未连接本地服务：请先 python3 产品审核台/server.py，再访问 http://127.0.0.1:8765/"); return; }
+  const btn = $("#d-observe"), status = $("#d-observe-status");
+  btn.disabled = true; btn.textContent = "识图中…";
+  status.style.display = "block";
+  status.innerHTML = "正在把材料交给识图引擎…";
+  try{
+    const body = {
+      rule_id: "B001", rule_version: $("#d-rule").value,
+      review_date: val("f-date"),
+      metadata: { market: val("f-market"), category: val("f-category"), power_mode: val("f-power"),
+                  declared_model: val("f-model"), package_longest_edge_mm: numOrNull("f-edge") },
+      materials: await collectMaterials()
+    };
+    const r = await fetch("/api/observe", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    const data = await r.json();
+    if(!data.ok){
+      status.innerHTML = `<span style="color:#b3261e">识图失败：${esc(data.error)}</span>`
+        + (data.hint ? `<br><span class="note">${esc(data.hint)}</span>` : "");
+      return;
+    }
+    applyFacts(data.facts || {});
+    const src = data.source === "cache" ? "观察缓存回放" : "在线识图";
+    status.innerHTML = `<span class="chip ${data.source === "cache" ? "c-pass" : "c-run"}">${src}</span>
+      事实已回填 · ${esc(String(data.latency_ms))} ms · ${esc(data.model || "")} · ${esc(data.artifact_version || "")}
+      ${data.source === "cache" ? '<span class="note">（相同图片此前已识过，直接回放，不需要密钥）</span>' : ""}`;
+    toast("识图完成，事实已回填");
+    runDesk();
+  }catch(err){
+    status.innerHTML = `<span style="color:#b3261e">调用失败：${esc(String(err))}</span>`;
+  }finally{
+    btn.disabled = false; btn.textContent = "让服务端识图";
+  }
+}
+async function verifyWithServer(task, local, ruleVersion){
+  const box = $("#d-verify");
+  if(!box) return;
+  const h = await serverHealth();
+  if(!h){ box.innerHTML = '<span class="note">未连接服务端，本条结论由页内引擎给出。</span>'; return; }
+  box.textContent = "服务端引擎复算中…";
+  try{
+    const body = { rule_id:"B001", rule_version: ruleVersion, review_date: task.review_date,
+                   metadata: task.metadata, materials: await collectMaterials() };
+    const r = await fetch("/api/audit", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    const data = await r.json();
+    if(!data.ok){ box.innerHTML = `<span style="color:#b3261e">服务端复算失败：${esc(data.error)}</span>`; return; }
+    const p = data.prediction;
+    const same = p.label === local.label && p.applicability === local.app;
+    box.innerHTML = `服务端引擎复算：<b>${esc(p.label || "error")}</b> / ${esc(p.applicability || "—")}`
+      + ` · ${esc(p.artifact_version || "")} · ${esc(String(data.latency_ms))} ms · `
+      + (same ? '<span style="color:#1e7a3c">与页面结论一致 ✓</span>' : '<span style="color:#b3261e">与页面结论不一致，以服务端为准</span>');
+  }catch(err){
+    box.innerHTML = `<span style="color:#b3261e">服务端复算失败：${esc(String(err))}</span>`;
+  }
+}
 function runDesk(){
   if(!DS.artifact){ toast("请先点「构建并核对产物」"); return; }
   const task = {
@@ -1156,6 +1289,7 @@ function runDesk(){
   DS.lastResult = r; DS.lastTask = task;
   renderDeskResult(r, task, DS.artifact.policy, DS.photos);
   document.querySelectorAll(".step").forEach(s => s.classList.toggle("on", s.dataset.step === "4"));
+  verifyWithServer(task, r, DS.artifact.policy.version);
 }
 
 function verdictColor(l){ return l === "pass" ? "pass" : l === "reject" ? "reject" : l === "ambiguous" ? "ambiguous" : "error"; }
@@ -1182,6 +1316,7 @@ function renderDeskResult(r, task, policy, photos){
       <div class="m"><div class="l">判定依据</div><div class="v">阈值 ${policy.params.size_threshold_mm}mm · ${policy.params.threshold_op==="lt_allows_tag"?"小于门槛可用附签":""}</div></div>
       <div class="m"><div class="l">材料</div><div class="v">${photos.length} 张图片已绑定</div></div>
     </div>
+    <div class="note" id="d-verify" style="margin-top:10px"></div>
     <div class="trace">
       <div class="tr" style="background:#f7f9fc"><div class="s">步骤</div><div class="d" style="font-weight:500;color:#51606f">固定判定顺序（换版本只换参数，顺序不变）</div></div>
       ${traceHtml}
@@ -1322,7 +1457,20 @@ $("#n-rules").textContent = String(D.rules.length);
 $("#n-build").textContent = String(D.rules.filter(r => r.impl === "verified").length);
 initDesk();
 go("desk");
-setTimeout(() => startGuide(false), 600);
+
+/* 演示/自测入口：?demo=1 自动填示例并跑一条；加 &observe=1 走服务端识图 */
+(function autoDemo(){
+  const q = new URLSearchParams(location.search);
+  if(q.has("demo") || q.has("plain")) localStorage.setItem("o2-guide-seen", "1");
+  else { setTimeout(() => startGuide(false), 600); return; }
+  if(!q.has("demo")) return;   // ?plain=1 只看空态
+  setTimeout(async () => {
+    if(q.get("ver")) { $("#d-rule").value = q.get("ver"); }
+    if(q.get("sample")) { fillSample(q.get("sample")); } else { fillDemo(); }
+    buildDesk();
+    if(q.has("observe")) { await autoObserve(); } else { runDesk(); }
+  }, 500);
+})();
 </script>
 </body>
 </html>

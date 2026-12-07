@@ -49,3 +49,6 @@ sop/build_out/
 **/.observe_cache/
 !policy/.observe_cache/
 !policy/.observe_cache/**
+
+# 本地打包产物（tools/package.py 生成，不入库）
+dist/

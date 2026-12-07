@@ -1,0 +1,6 @@
+# O2 提交包依赖清单
+# 运行时只用 Python 3.9+ 标准库：http.server / json / hashlib / subprocess / urllib / base64
+# 不安装任何第三方包也能跑五命令与产品审核台。
+#
+# 可选：处理 PDF 材料时依赖系统命令 pdftoppm（poppler-utils），
+# 公开开发集与自制自测集均为 PNG，不触发该依赖。
