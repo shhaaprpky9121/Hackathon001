@@ -15,7 +15,8 @@ SHEIN AI 创新挑战赛 · 运营赛道 · **O2「AI 商品审核官」** 参�
 | --- | --- | --- |
 | `O2_AI商品审核官_资料包/` | 官方资料包（66 个文件）：规则包、协议与评分、公开开发集、最小对接样例 | 只读，勿改 |
 | `规则台账_62行判定口径补全.xlsx` | **核心工作簿**：62 条规则版本的判定口径、SOP、版本差异、陷阱用例、复核签收、初审记录 | A 主笔，全员用 |
-| `产品审核台/` | 产品化原型：商家工作台 + 6 个视图 + 本地服务 `server.py`（`/api/observe` 识图、`/api/audit` 审核） | C |
+| `index11.html` + `index11_server.py` | **正式前端**：审核 / 审核详情 / 版本对比 / 插件配置 / 规则管理 / 构建任务 / SOP 七视图；服务提供 `/api/health`、`/api/policy/builds`、`/api/policy/audit` | 唯一维护 |
+| `产品审核台/` | 早期内部调试台（`index.html` + `server.py`，8765）：保留作对照，**不再演进** | 归档 |
 | `policy/` | **审核引擎主目录**：62 条 policy + 识图（`engine/observe.py`）+ 五命令入口 `app.py` + `test_policies.py` | 唯一维护 |
 | `artifacts/` | **可执行产物**（入库）：`engine/policy.json` 62 版、`artifact_manifest.json` 哈希清单、`.observe_cache/` 64 条真实识图结果 | 由 `build` 生成 |
 | `plugins/` | 评估插件：`quality` 质量分、`evidence` 证据质量，入口 `evaluate_cli.py` | 唯一维护 |
@@ -35,35 +36,37 @@ SHEIN AI 创新挑战赛 · 运营赛道 · **O2「AI 商品审核官」** 参�
 
 ## 二、怎么看、怎么跑
 
-**看产品原型（推荐：起本地服务，识图与审核走真实引擎）**：
+**看产品原型（正式前端 `index11.html`，审核走真实引擎）**：
 
 ```bash
-python3 产品审核台/server.py            # http://127.0.0.1:8765/
+python3 index11_server.py               # http://127.0.0.1:8770/
 ```
 
-打开页面后：选版本 → 构建 → 点「填入示例」（载入公开集真实样本）→「让服务端识图」→「开始审核」。
-不需要任何模型密钥，命中 `artifacts/.observe_cache/` 直接回放，结论与在线识图一致。
+页面顶部应显示「本地审核服务已连接 · 观察缓存回放 · 产物 62 条」。审核页四步：选规则版本 → 加载产物 → 传图并填申报信息 → 开始审核。
+不需要任何模型密钥：命中 `artifacts/.observe_cache/` 直接回放，结论与在线识图一致；公开集样本可完整跑通。
 
-想看真实在线识图：
+想看真实在线识图（任意新图）：
 
 ```bash
 export OPENAI_BASE_URL=https://api.deepseek.com
 export OPENAI_API_KEY=<key>
 export O2_MODEL=deepseek-flash
 export O2_OBSERVE_CACHE=off
-python3 产品审核台/server.py
+python3 index11_server.py
 ```
 
-**只看界面、不起服务**（降级模式，识图按钮不可用，字段手动填）：
+**重算前端数据**（从公开开发集重新生成 `index11-data.js`，依赖资料包）：
 
 ```bash
-open 产品审核台/index.html
+python3 产品审核台/gen_data.py          # 同时产出 产品审核台/data.js 与 根目录 index11-data.js
+python3 产品审核台/gen_report_data.py   # 产出两份 report_data.js（评测对象 = output/runs 最新一轮真实跑测）
 ```
 
-**重算原型数据**（从公开开发集重新生成 `data.js`，依赖资料包）：
+**旧内部调试台（归档，仅作对照，不再演进）**：
 
 ```bash
-python3 产品审核台/gen_data.py
+python3 产品审核台/server.py            # http://127.0.0.1:8765/
+open 产品审核台/index.html              # 只有界面，无服务时字段需手填
 ```
 
 **跑官方自检**（3 秒，不联网、不调模型，只验接口与算分算术）：
@@ -169,7 +172,7 @@ python3 -B app.py evaluate --plugin quality \
 | 初审 R021–R040 | 已完成（`10_初审_R021-R040`）：必改 3、建议改 8、通过 9 |
 | 真实识图端到端 | 已跑通：DeepSeek `deepseek-flash`，公开集 64 单元**单轮 0 error，Q = 0.9556**（见 `output/O2_端到端识图实测_DeepSeek.md`） |
 | 观察缓存 | 64 条真实识图结果入库，`build` 会复制进产物；清空密钥后 64/64 条结论与在线轮完全一致 |
-| 产品原型（商家工作台 + 6 视图） | 已接真实链路：`server.py` 出事实与结论，页面再复算比对，不一致标红 |
+| 正式前端（`index11.html` + `index11_server.py`） | 已接真实引擎：七视图可用，审核页端到端跑通（缓存命中，pass/reject 与参考一致），评估页展示本引擎真实 A/U/Q；旧 `产品审核台/index.html` 转归档 |
 | 插件化 | 已完成：两个插件 + 隔离运行器 + 81 项测试全绿（`plugins/`） |
 | 提交包 | `tools/package.py` 生成 `dist/O2_提交包.zip`（353 文件 / 4.9 MB），已实测解压后可起服务、可 build、可审核 |
 | 演示录屏 | 未录：已备一键演示入口 + 3 分钟分镜（`output/演示脚本.md`）与 3 张截图 |

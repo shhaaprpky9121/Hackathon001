@@ -174,3 +174,46 @@ with open(OUT, "w", encoding="utf-8") as f:
 
 print("rules", len(rules), "units", len(units), "pairs", len(pairs))
 print("size %.1f KB" % (os.path.getsize(OUT) / 1024))
+
+
+# ---------- index11.html 的数据（正式前端，放仓库根；材料路径相对仓库根） ----------
+idx_units = []
+for u in units:
+    v = dict(u)
+    v["mats"] = [dict(m, path="产品审核台/assets/" + os.path.basename(m["path"])) for m in u["mats"]]
+    idx_units.append(v)
+
+# 构建产物里不存规则原文，原文统一从规则包取（按 rule@version 对齐）
+RULE_TEXT = {f"{r['id']}@{r['version']}": r for r in rules}
+
+idx_policies = []
+for f in sorted(glob.glob(os.path.join(str(POLICY_DIR), "*.json"))):
+    d = json.load(open(f, encoding="utf-8"))
+    if d.get("template_only") is not False:
+        continue
+    src = RULE_TEXT.get(f"{d['rule_id']}@{d['rule_version']}", {})
+    idx_policies.append({
+        "rule": d["rule_id"], "version": str(d["rule_version"]),
+        "title": d.get("title") or src.get("title", ""),
+        "family": d.get("rule_family") or src.get("family") or "",
+        "text": d.get("rule_text") or src.get("text", ""),
+        "sop": d.get("sop", {}), "params": d.get("policy_params", {}),
+        "file": os.path.basename(f),
+    })
+
+idx_rules = [{"id": r["id"], "version": r["version"], "title": r["title"],
+              "family": r["family"], "text": r["text"]} for r in rules]
+
+idx = {"rules": idx_rules, "policies": idx_policies, "units": idx_units,
+       "pairs": pairs, "run": run_meta,
+       "meta": {"units": len(idx_units), "rules": len(idx_rules),
+                "policies": len(idx_policies),
+                "ours": sum(1 for u in idx_units if u["ours"])}}
+IDX_OUT = str(ROOT / "index11-data.js")
+with open(IDX_OUT, "w", encoding="utf-8") as f:
+    f.write("window.DATA = ")
+    json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
+    f.write(";\n")
+print("index11:", len(idx_policies), "policies /", len(idx_units), "units ->",
+      os.path.relpath(IDX_OUT, str(ROOT)),
+      "%.0f KB" % (os.path.getsize(IDX_OUT) / 1024))

@@ -208,6 +208,51 @@ tr:hover td{background:#fcfcfc}
 .material-row select,.material-row input{margin-top:4px}
 .evidence-item{padding:8px 0;border-bottom:1px solid var(--line)}
 #d-service a{color:var(--ink)}
+/* 版本对比 */
+.dctl{margin-bottom:14px;gap:8px}
+.seg{display:inline-flex;border:1px solid var(--line2)}
+.seg button{border:0;border-right:1px solid var(--line);background:var(--paper);color:var(--muted2);
+            padding:7px 15px;font-size:12.5px;height:auto}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--mist);color:var(--ink)}
+.seg button.on{background:var(--ink);color:#fff}
+
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.fig{margin:0;border:1px solid var(--line);background:#fbfbfb}
+.fig-hd{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;
+        border-bottom:1px solid var(--line);background:var(--paper);font-size:11.5px;color:var(--muted2)}
+.fig .stage{border:0;background:#fff;display:flex;align-items:center;justify-content:center;
+            max-width:420px;margin:0 auto;padding:10px}
+.fig .stage img{display:block;width:100%}
+.fig .box{border:1px solid rgba(11,11,11,.42);background:rgba(11,11,11,.03)}
+
+.rq{border:1px solid var(--line);border-left:3px solid var(--ink);padding:14px 16px;margin-bottom:14px;background:var(--paper)}
+.rq-hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+       font-size:10.5px;color:var(--muted);letter-spacing:.06em;margin-bottom:7px}
+.rq-th{letter-spacing:0;color:var(--muted2)}
+.rq-tx{font-size:13px;line-height:1.95}
+.rq-tx .thr{background:#ececec;font-weight:600;padding:0 2px}
+
+.vd{border:1px solid var(--line);border-left:4px solid var(--ink);padding:18px 20px;margin-bottom:14px;background:var(--paper)}
+.vd.pass{border-left-color:var(--pass)}
+.vd.reject{border-left-color:var(--ink)}
+.vd.ambiguous{border-left-color:var(--muted)}
+.vd.wait{border-left-color:var(--line2);background:#fcfcfc}
+.vd .vl{font-size:10.5px;color:var(--muted);letter-spacing:.06em}
+.vd .vv{font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.2;margin-top:3px}
+.vd .vz{font-size:13px;font-weight:400;color:var(--muted);margin-left:12px;letter-spacing:0}
+.vd .vs{font-size:13px;color:var(--muted2);margin-top:8px;line-height:1.8}
+.vd .vs.dim{color:var(--muted)}
+.vd .pq{font-size:15px;margin:9px 0 14px}
+
+.impact{border:1px solid var(--line);padding:14px 16px;background:var(--paper)}
+.impact .ar{color:var(--muted)}
+.impact .chip.cur{box-shadow:0 0 0 1px var(--ink)}
+
+@media(max-width:1080px){
+  .duo{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body>
@@ -402,12 +447,22 @@ tr:hover td{background:#fcfcfc}
     <section id="view-diff" class="hide">
       <div class="page-hd">
         <h1>版本对比</h1>
-        <div class="sub">同一份材料，两个版本，结论可能相反。</div>
+        <div class="sub">同一份材料，换一个版本再判一次。结论变不变，只看规则里的那个数字。</div>
       </div>
-      <div class="row" style="margin-bottom:18px">
-        <button class="primary" data-pair="90">90 mm 附签</button>
-        <button data-pair="79">79 mm 附签 · 对照组</button>
+
+      <div class="row dctl">
+        <div class="seg" id="diff-vers">
+          <button data-ver="3.0">B001 · 版本 3.0</button>
+          <button data-ver="3.1">B001 · 版本 3.1</button>
+        </div>
+        <span class="grow"></span>
+        <div class="seg" id="diff-cases">
+          <button data-edge="90">90 mm 附签</button>
+          <button data-edge="79">79 mm 附签</button>
+        </div>
+        <button class="primary" id="diff-reveal">揭晓判断</button>
       </div>
+
       <div id="diff-body"></div>
     </section>
 
@@ -435,6 +490,13 @@ tr:hover td{background:#fcfcfc}
 <script src="index11-data.js"></script>
 <script>
 const D = window.DATA;
+if (!D || !Array.isArray(D.policies)) {
+  document.body.innerHTML = '<div style="padding:48px;font:14px/2 -apple-system,\'PingFang SC\',sans-serif;max-width:720px">'
+    + '<b style="font-size:18px">数据文件没有载入</b><br>'
+    + 'index11-data.js 没有和本页放在一起，或页面不是通过 index11_server.py 打开的。<br>'
+    + '<span style="color:#8a8a8a">正确入口：python3 index11_server.py，然后打开 http://127.0.0.1:8770/</span></div>';
+  throw new Error("index11-data.js 未载入");
+}
 D.rules = D.policies.map(p => ({id:p.rule, version:p.version, title:p.title, family:p.family, text:p.text}));
 const POLICIES = new Map(D.policies.map(p => [p.rule + "@" + p.version, p]));
 
@@ -520,12 +582,19 @@ async function loadManifest(){
       const keys = Object.keys(data.builds);
       if (keys.length !== POLICIES.size || keys.some(k => !POLICIES.has(k)))
         throw new Error("产物的规则版本与前端目录不一致");
-      const hash = sha256Hex(canonJson(data.inventory));
-      if (Object.values(data.builds).some(entry => entry.sha256 !== hash))
-        throw new Error("构建产物摘要校验失败");
+      // 逐条 sha256 是服务端按该规则 policy 对象算的；清单本身再算一次，防止被改
+      const recomputed = sha256Hex(canonJson(Object.fromEntries(
+        Object.keys(data.builds).sort().map(k => [k, data.builds[k].sha256]))));
+      if (recomputed !== data.manifest_sha256)
+        throw new Error("产物清单摘要校验失败");
       runtime.manifest = data;
       runtime.automatic = data.automatic;
-      $("#d-service").textContent = runtime.automatic ? "本地审核服务已连接，可从图片提取事实。" : "本地审核服务已连接，可录入结构化事实审核。";
+      const mode = {gateway: "在线识图", cache: "观察缓存回放（无密钥也能跑公开样本）", none: "未接识图，只能手工录入事实"}[data.observe_mode] || "未接识图";
+      $("#d-service").textContent = `本地审核服务已连接 · ${mode} · 产物 ${keys.length} 条`;
+      // 服务端能自动提取时，默认就选"从图片提取"，别让人以为还得手填
+      if (data.automatic && $("#d-mode") && $("#d-mode").value === "manual") {
+        $("#d-mode").value = "auto"; syncMode();
+      }
       return data;
     })
     .finally(() => { runtime.pending = null; });
@@ -537,11 +606,11 @@ function toggleHash(id, ver){
   renderBuild();
 }
 function hashRow(r){
-  const {sha256, path} = S.built[key(r.id, r.version)].artifact;
+  const art = S.built[key(r.id, r.version)].artifact;
   return `<tr><td colspan="7" style="background:var(--mist);padding:12px 14px">
-    <div>共享引擎目录 · <span class="mono">${esc(path)}</span></div>
-    <div class="mono" style="overflow-wrap:anywhere">SHA-256 · ${esc(sha256)}</div>
-    ${runtime.manifest ? `<details><summary>查看产物文件摘要</summary><pre class="policy-json">${esc(JSON.stringify(runtime.manifest.inventory,null,2))}</pre></details>` : ""}
+    <div>产物文件 · <span class="mono">${esc(art.path || "artifacts/engine/policy.json")}</span> · 版本 <span class="mono">${esc(art.artifact_version || "—")}</span></div>
+    <div class="mono" style="overflow-wrap:anywhere">该条 policy 的 SHA-256 · ${esc(art.sha256)}</div>
+    ${runtime.manifest ? `<div class="mono" style="overflow-wrap:anywhere;color:#5f5f5f">清单摘要 · ${esc(runtime.manifest.manifest_sha256)}（页面已重算比对）</div>` : ""}
   </td></tr>`;
 }
 
@@ -587,7 +656,22 @@ function renderPrecheck(inject){
 
 /* ---------- 结果导出（P-TASK-12） ---------- */
 const REQ13 = ["audit_unit_id","rule_id","rule_version","execution_status","label","applicability","reason_code","reason","evidence","artifact_version","trace_id","latency_ms","cost_units"];
+function hasEngineRun(){ return D.units.every(u => u.ours); }
 function buildPredictions(){
+  if (hasEngineRun()) {
+    return D.units.map(u => ({
+      audit_unit_id: u.uid, rule_id: u.rule, rule_version: u.version,
+      execution_status: u.ours.status, label: u.ours.label, applicability: u.ours.app,
+      reason_code: u.ours.code, reason: u.ours.reason,
+      evidence: (u.ours.ev || []).map(e => {
+        const o = { material_id: e.mid, page_index: e.page, fact: e.fact };
+        if (e.bbox) o.bbox = e.bbox;
+        return o;
+      }),
+      artifact_version: u.ours.artifact, trace_id: u.ours.trace,
+      latency_ms: u.ours.latency, cost_units: u.ours.cost
+    }));
+  }
   return D.units.map(u => {
     const rc = u.pred.label === "reject" ? "requirement_not_met"
              : u.pred.app === "not_applicable" ? "rule_not_applicable"
@@ -631,7 +715,7 @@ function exportPredictions(){
   ov.id = "ov-export";
   ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:200;padding:24px";
   ov.innerHTML = `<div style="background:#fff;border-radius:0;max-width:780px;width:100%;max-height:82vh;overflow:auto;padding:20px 22px">
-    <div class="row" style="margin-bottom:12px"><b>导出公开示例 JSONL</b><span class="grow"></span>
+    <div class="row" style="margin-bottom:8px"><b>${hasEngineRun() ? "导出本引擎审核结果 JSONL" : "导出公开示例 JSONL（参考预测，非本引擎输出）"}</b><span class="grow"></span>
       <button class="sm" onclick="document.getElementById('ov-export').remove()">关闭</button></div>
     <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">
       <div class="kpi"><div class="l">行数</div><div class="v">${rows.length}</div></div>
@@ -639,7 +723,7 @@ function exportPredictions(){
       <div class="kpi"><div class="l">非法值</div><div class="v">${chk.illegal}</div></div>
       <div class="kpi"><div class="l">文件摘要</div><div class="v" style="font-size:13px">${digest.slice(0, 12)}…</div></div>
     </div>
-    <div class="note" style="margin-bottom:8px">前两行预览（一行一条独立 JSON，字段顺序与协议一致）：</div>
+    <div class="note" style="margin-bottom:8px">来源：${esc((D.run && D.run.file) || "reference_predictions.jsonl")}　前两行预览（一行一条独立 JSON，字段顺序与协议一致）：</div>
     <pre style="background:#f7f7f7;border:1px solid #e8e8e8;border-radius:0;padding:10px;font-size:11px;overflow:auto;max-height:230px;white-space:pre-wrap;word-break:break-all">${esc(rows.slice(0,2).map(r => JSON.stringify(r)).join("\n"))}</pre>
     <div class="row" style="margin-top:10px"><button class="primary" onclick="downloadPreds()">下载文件</button>
       <span class="note">UTF-8，一行一条；文件名 predictions.jsonl</span></div>
@@ -662,7 +746,7 @@ function go(v){
   VIEWS.forEach(k => $("#view-" + k).classList.toggle("hide", k !== v));
   if (v === "build") renderBuild();
   if (v === "detail" && !$("#detail-body").dataset.done) pickUnit(D.units[0].uid);
-  if (v === "diff" && !$("#diff-body").dataset.done) renderDiff(90);
+  if (v === "diff") renderDiff();
   if (v === "plugin") renderPlugin();
   if (v === "sop") renderSop();
 }
@@ -754,6 +838,8 @@ function renderDetail(){
   const mat = u.mats.find(m => m.mid === curMat) || u.mats[0];
   const evs = u.evidence.filter(e => e.mid === mat.mid);
   const g = u.gold;
+  const o = u.ours || null;          // 本引擎本轮真实结论；没有时退回参考
+  const shown = o || g;
   const boxes = evs.map((e, i) => {
     if (!e.bbox) return "";
     const [x0, y0, x1, y1] = e.bbox;
@@ -772,15 +858,16 @@ function renderDetail(){
         <span class="chip c-wait">${u.rule} · v${u.version}</span>
         <span class="chip c-wait">基准日 ${u.date}</span>
         <span class="grow"></span>
-        <button class="sm" onclick="exportPredictions()">导出公开示例</button>
-        ${labelChip(g.label)}
+        <button class="sm" onclick="exportPredictions()">${hasEngineRun() ? "导出本引擎 predictions.jsonl" : "导出公开示例"}</button>
+        ${o ? '<span class="chip c-wait">参考 ' + esc(g.label) + '</span> ' + labelChip(o.label) : labelChip(g.label)}
       </div>
-      <div class="note" style="margin-bottom:12px">${esc(g.reason)}</div>
+      <div class="note" style="margin-bottom:6px">本引擎：${esc(o ? o.reason : g.reason)}</div>
+      <div class="note" style="margin-bottom:12px;color:#8a8a8a">参考答案：${esc(g.reason)}</div>
       <div class="row" style="gap:14px;align-items:flex-start">
         <div style="flex:1 1 320px;min-width:300px">
           <div class="row" style="margin-bottom:8px;gap:6px">${tabs}</div>
           <div class="stage" id="stage"><img src="${mat.path}" alt="材料">${boxes}</div>
-          <div class="note" style="margin-top:6px">${mat.role === "certificate_pages" ? "证明材料" : "包装照片"} · 第 ${mat.page} 页 · 框内为公开样例标注位置</div>
+          <div class="note" style="margin-top:6px">${mat.role === "certificate_pages" ? "证明材料" : "包装照片"} · 第 ${mat.page} 页 · 框为公开样例标注位置；本引擎本轮 ${o ? (o.ev || []).filter(e => e.mid === mat.mid).length : 0} 条证据${o && (o.ev || []).some(e => e.mid === mat.mid && e.bbox) ? "（带框）" : ""}</div>
         </div>
         <div style="flex:1 1 300px;min-width:280px">
           <div class="card" style="margin:0 0 10px;padding:10px 12px">
@@ -800,11 +887,11 @@ function renderDetail(){
         </div>
       </div>
       <div class="chain">
-        <div class="c"><div class="l">① 适用性</div><div class="v">${esc(g.app || "—")}</div></div>
+        <div class="c"><div class="l">① 适用性</div><div class="v">${esc(shown.app || "—")}</div></div>
         <div class="c"><div class="l">② 冲突 / 例外</div><div class="v">无</div></div>
-        <div class="c"><div class="l">③ 已证实不满足</div><div class="v">${g.label === "reject" ? "1 项" : "0 项"}</div></div>
-        <div class="c"><div class="l">④ 影响结论的未知</div><div class="v">${g.label === "ambiguous" ? "有" : "0 项"}</div></div>
-        <div class="c ok"><div class="l">⑤ 结论</div><div class="v">${esc(g.label)}</div></div>
+        <div class="c"><div class="l">③ 已证实不满足</div><div class="v">${shown.label === "reject" ? "1 项" : "0 项"}</div></div>
+        <div class="c"><div class="l">④ 影响结论的未知</div><div class="v">${shown.label === "ambiguous" ? "有" : "0 项"}</div></div>
+        <div class="c ok"><div class="l">⑤ 结论</div><div class="v">${esc(shown.label)}</div></div>
       </div>
     </div>`;
   bindBoxes();
@@ -822,54 +909,136 @@ function bindBoxes(){
 function switchMat(mid){ curMat = mid; renderDetail(); }
 
 /* ---------- 版本对比 ---------- */
-function axisSvg(edge){
-  const min = 60, max = 110, W = 320, x = v => 24 + (v - min) / (max - min) * (W - 48);
-  const t80 = x(80), t100 = x(100), e = x(edge);
-  return `<svg viewBox="0 0 ${W} 80" style="width:100%;max-width:360px">
-    <rect x="${t80}" y="34" width="${t100 - t80}" height="12" fill="#f0f0f0"/>
-    <line x1="16" y1="40" x2="${W - 16}" y2="40" stroke="#d9d9d9"/>
-    <line x1="${t80}" y1="34" x2="${t80}" y2="46" stroke="#0b0b0b"/>
-    <line x1="${t100}" y1="34" x2="${t100}" y2="46" stroke="#0b0b0b"/>
-    <line x1="${e}" y1="27" x2="${e}" y2="53" stroke="#0b0b0b" stroke-width="1.5"/>
-    <text x="${t80}" y="64" font-size="9.5" fill="#8a8a8a" text-anchor="middle">3.1 · 80</text>
-    <text x="${t100}" y="64" font-size="9.5" fill="#8a8a8a" text-anchor="middle">3.0 · 100</text>
-    <text x="${e}" y="18" font-size="9.5" fill="#0b0b0b" text-anchor="middle">本商品 ${edge}</text>
+/* ---------- 版本对比：切换版本，看结论怎么变 ---------- */
+const DIFF = { edge: 90, ver: "3.0", shown: false };
+const ZH = { pass: "合格", reject: "不合格", ambiguous: "看不出" };
+
+function diffPair(edge, ver){
+  const p = D.pairs.find(x => x.edge === edge && x.version === ver);
+  if (!p) return null;
+  const u = unitBy(p.uid);
+  return u ? Object.assign({}, p, { u }) : null;
+}
+
+function diffRule(ver){
+  const r = (D.rules || []).find(x => x.id === "B001" && x.version === ver);
+  const pol = (D.policies || []).find(p => p.rule === "B001" && p.version === ver);
+  const thr = pol && pol.params ? pol.params.size_threshold_mm : null;
+  let text = "";
+  if (r && r.text) {
+    const m = r.text.match(/包装最长边不小于[\s\S]*?确认符合。/);
+    if (m) text = m[0];
+  }
+  return { text, thr };
+}
+
+function diffFigure(u, role, caption, diffVer){
+  const mat = u.mats.find(m => m.role === role) || u.mats.find(m => m.role !== role);
+  if (!mat) return `<figure class="fig"><div class="fig-hd"><span>${caption}</span><span></span></div>
+    <div class="stage" style="padding:56px 0;text-align:center;color:#b4b4b4">未提交该类材料</div></figure>`;
+  const boxes = (u.evidence || [])
+    .filter(e => e.mid === mat.mid && e.bbox && e.readable !== false)
+    .map(e => {
+      const b = e.bbox;
+      return `<div class="box" style="left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%"></div>`;
+    }).join("");
+  return `<figure class="fig">
+    <div class="fig-hd"><span>${caption}</span><span class="mono">${esc((mat.mid || "").slice(0, 8))} · v${diffVer}</span></div>
+    <div class="stage"><img src="${mat.path}" alt="">${boxes}</div>
+  </figure>`;
+}
+
+function axis(v){
+  const min = 60, max = 110, W = 440, x = val => 28 + (val - min) / (max - min) * (W - 56);
+  const t80 = x(80), t100 = x(100), e = x(v);
+  return `<svg viewBox="0 0 ${W} 94" style="width:100%;max-width:520px">
+    <rect x="${t80}" y="34" width="${t100 - t80}" height="14" fill="#f0f0f0"/>
+    <line x1="18" y1="41" x2="${W - 18}" y2="41" stroke="#d9d9d9"/>
+    <line x1="${t80}" y1="30" x2="${t80}" y2="52" stroke="#0b0b0b"/>
+    <line x1="${t100}" y1="30" x2="${t100}" y2="52" stroke="#0b0b0b"/>
+    <line x1="${e}" y1="22" x2="${e}" y2="60" stroke="#0b0b0b" stroke-width="2"/>
+    <text x="${t80}" y="70" font-size="10.5" fill="#8a8a8a" text-anchor="middle">3.1 门槛 80</text>
+    <text x="${t100}" y="70" font-size="10.5" fill="#8a8a8a" text-anchor="middle">3.0 门槛 100</text>
+    <text x="${e}" y="16" font-size="10.5" fill="#0b0b0b" text-anchor="middle">${v} mm</text>
   </svg>`;
 }
-function renderDiff(edge){
-  $("#diff-body").dataset.done = "1";
-  const group = D.pairs.filter(p => p.edge === edge).sort((a, b) => a.version.localeCompare(b.version));
-  const uniq = {}; group.forEach(p => { if (!uniq[p.version]) uniq[p.version] = p; });
-  const vs = ["3.0", "3.1"].map(v => uniq[v]).filter(Boolean);
-  const flipped = vs.length === 2 && vs[0].label !== vs[1].label;
-  $("#diff-body").innerHTML = `
-    <div class="card" style="background:${flipped ? "#f7f7f7" : "#f7f7f7"};border-color:${flipped ? "#e8e8e8" : "#e0e0e0"}">
-      <b>${flipped ? "同一尺寸，两个版本结论相反" : "两个版本结论一致（对照组）"}</b>
-      <div class="note" style="margin-top:4px">${flipped
-        ? "90 mm 落在 80 与 100 之间，所以 3.0 允许附签、3.1 要求印在外包装。改动只有一个数字，结论却翻过来。"
-        : "79 mm 低于两个版本的门槛，两个版本都允许附签——说明这次改动没有波及这类商品，属于对照组该有的稳定表现。"}</div>
-    </div>
-    <div class="row" style="align-items:stretch;gap:14px">
-      ${vs.map(p => {
-        const u = unitBy(p.uid);
-        const mat = u.mats.find(m => m.role === "package_photos") || u.mats[0];
-        const evs = u.evidence.filter(e => e.mid === mat.mid);
-        return `<div class="card grow" style="flex:1 1 300px">
-          <div class="row" style="margin-bottom:8px">
-            <b>B001 · v${p.version}</b><span class="grow"></span>${labelChip(p.label)}
-          </div>
-          <div class="stage" style="margin-bottom:8px"><img src="${mat.path}" alt="">
-            ${evs.map((e,i) => e.bbox ? `<div class="box" style="left:${e.bbox[0]*100}%;top:${e.bbox[1]*100}%;width:${(e.bbox[2]-e.bbox[0])*100}%;height:${(e.bbox[3]-e.bbox[1])*100}%"><span class="n">${i+1}</span></div>` : "").join("")}
-          </div>
-          <div class="note" style="margin-bottom:6px">申报包装最长边 <b>${u.meta.edge} mm</b>　基准日 ${u.date}</div>
-          ${axisSvg(u.meta.edge)}
-          <div class="note" style="margin-top:4px">${esc(p.reason)}</div>
-        </div>`;
-      }).join("")}
+
+function renderDiff(){
+  const { edge, ver, shown } = DIFF;
+  const cur = diffPair(edge, ver);
+
+  document.querySelectorAll("#diff-vers button").forEach(b => b.classList.toggle("on", b.dataset.ver === ver));
+  document.querySelectorAll("#diff-cases button").forEach(b => b.classList.toggle("on", Number(b.dataset.edge) === edge));
+  $("#diff-reveal").textContent = shown ? "收起判断" : "揭晓判断";
+
+  if (!cur){
+    $("#diff-body").innerHTML = '<div class="card note">该案例在所选版本下没有对应单元。</div>';
+    bindDiff();
+    return;
+  }
+
+  const u = cur.u;
+  const mm = u.meta.edge;
+  const { text, thr } = diffRule(ver);
+  const ok = thr != null && mm != null && mm < thr;
+  const ruleHtml = text
+    ? text.replace(new RegExp("(" + thr + "\\s*毫米)", "g"), '<b class="thr">$1</b>')
+    : "该版本规则原文未找到。";
+
+  const vd = shown ? `
+    <div class="vd ${cur.label}">
+      <div class="vl">结论 · 版本 ${ver}</div>
+      <div class="vv">${cur.label}<span class="vz">${ZH[cur.label] || ""}</span></div>
+      <div class="vs">${mm} ${ok ? "&lt;" : "≥"} ${thr}，${cur.label === "pass"
+        ? "附签可用，符合本版本第 2 项"
+        : "附签不可用，两个字段须印在外包装上"}；适用性 ${esc(u.gold.app || "applicable")}。</div>
+      <div class="vs dim">判定说明：${esc(cur.reason)}</div>
+    </div>` : `
+    <div class="vd wait">
+      <div class="vl">先判断，再看结论</div>
+      <div class="pq">版本 ${ver} 下，最长边 ${mm} mm 的附签，可以用吗？</div>
+      <button class="primary" data-act="reveal">揭晓判断</button>
     </div>`;
-  document.querySelectorAll("#view-diff button[data-pair]").forEach(b => b.classList.toggle("primary", Number(b.dataset.pair) === edge));
+
+  const seq = ["3.0", "3.1"].map(v => diffPair(edge, v)).filter(Boolean);
+  const same = seq.length === 2 && seq[0].label === seq[1].label;
+  const impact = shown && seq.length === 2 ? `
+    <div class="impact">
+      <div class="row" style="gap:10px;margin-bottom:12px">
+        ${seq.map((q, k) => `${k ? '<span class="ar">→</span>' : ""}
+          <span class="chip c-${q.label}${q.version === ver ? " cur" : ""}">${q.version} · ${q.label}</span>`).join("")}
+        <span class="note">${same
+          ? `同一份材料、同一个 ${mm} mm，两个版本结论一致：这次改动没波及这个尺寸。`
+          : `同一份材料、同一个 ${mm} mm，结论相反：分界正好落在 80 mm 与 100 mm 之间。`}</span>
+      </div>
+      ${axis(mm)}
+    </div>` : "";
+
+  $("#diff-body").innerHTML = `
+    <div class="duo">
+      ${diffFigure(u, "package_photos", "包装与固定附签", ver)}
+      ${diffFigure(u, "certificate_pages", "关联证明文件", ver)}
+    </div>
+    <div class="rq">
+      <div class="rq-hd"><span>版本 ${ver} · 第 2 项 · 原文</span>
+        <span class="rq-th">本版门槛 ${thr} mm　另一版 ${ver === "3.0" ? "80" : "100"} mm</span></div>
+      <div class="rq-tx">${ruleHtml}</div>
+    </div>
+    ${vd}
+    ${impact}
+    <div class="note" style="margin-top:12px;color:var(--muted)">
+      公开开发集里，每份材料只落了一个规则版本。此处两个版本各用各自的那份等价材料（型号、编号、附签版式相同），
+      结论差异只来自第 2 项里的尺寸门槛：3.0 是 100 mm，3.1 是 80 mm。
+    </div>`;
+  bindDiff();
 }
-document.querySelectorAll("#view-diff button[data-pair]").forEach(b => b.onclick = () => renderDiff(Number(b.dataset.pair)));
+
+function bindDiff(){
+  document.querySelectorAll("#diff-vers button").forEach(b => b.onclick = () => { DIFF.ver = b.dataset.ver; renderDiff(); });
+  document.querySelectorAll("#diff-cases button").forEach(b => b.onclick = () => { DIFF.edge = Number(b.dataset.edge); renderDiff(); });
+  $("#diff-reveal").onclick = () => { DIFF.shown = !DIFF.shown; renderDiff(); };
+  document.querySelectorAll("[data-act=reveal]").forEach(b => b.onclick = () => { DIFF.shown = true; renderDiff(); });
+}
 
 /* ---------- 插件配置 ---------- */
 const PLUG = [
@@ -901,7 +1070,8 @@ $("#btn-eval").onclick = () => {
   if (!R) { out.innerHTML = '<div class="note">当前未载入插件评估报告。</div>'; return; }
   const combo = (S.plugins.a ? "1" : "0") + (S.plugins.b ? "1" : "0");
   const rep = R[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
-  const q = rep.summary.quality, e = rep.summary.evidence;
+  // 报告按插件 ID 建键：o2.quality / o2.evidence
+  const q = rep.summary["o2.quality"], e = rep.summary["o2.evidence"];
   const num = v => (v === null || v === undefined) ? "—" : v;
   const rate = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
   const kv = rows => `<table><tbody>${rows.map(([k,v]) =>
@@ -925,7 +1095,9 @@ $("#btn-eval").onclick = () => {
       ["内容可核验率", rate(e.metrics.grounded_rate)],
       ["无法核验", e.metrics.unverifiable_count]])
     : '<div class="note">证据依据插件已禁用：0 次调用，无报告。</div>';
+  const src = (window.EVAL_REPORTS && window.EVAL_REPORTS._source) || {};
   out.innerHTML = `
+    <div class="note" style="margin-bottom:6px">评测对象：<b>${esc(src.label || "未标注来源")}</b>　｜　参考答案 ${esc(src.references || "audit_gold.jsonl")}</div>
     <div class="note" style="margin-bottom:14px">报告由 evaluate_cli.py 在隔离进程中生成　只读校验：${rep.readonly_ok ? "通过" : "失败"}　输入 ${rep.counts && rep.counts.inputs} 单元</div>
     <div class="card-hd"><span class="ttl">结论质量 · o2.quality</span></div>${qHtml}
     <div class="card-hd" style="margin-top:20px"><span class="ttl">证据依据 · o2.evidence</span></div>${eHtml}
