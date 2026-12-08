@@ -45,6 +45,8 @@ import dashboard
 import ingest
 import plugin_registry as registry
 import model_settings
+from plugins.loader import registry as load_evaluators
+from plugins.runner import run_plugin
 POLICY = ROOT / "policy"
 sys.path.insert(0, str(POLICY / "engine"))
 MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
@@ -139,6 +141,29 @@ PLUGIN_IDS = ("o2.quality", "o2.evidence")
 PLUGIN_ALIAS = {"quality": "o2.quality", "evidence": "o2.evidence"}
 
 
+def plugin_switches(body):
+    flags = body.get("plugins", {})
+    if not isinstance(flags, dict):
+        raise ValueError("插件开关必须是对象")
+    switches = {}
+    for pid, value in flags.items():
+        name = PLUGIN_ALIAS.get(pid, pid)
+        if name not in PLUGIN_IDS or type(value) is not bool or name in switches:
+            raise ValueError(f"无效的插件开关：{pid}")
+        switches[name] = value
+    role = body.get("plugin_role", "platform")
+    if role not in ("platform", "merchant"):
+        raise ValueError("插件角色无效")
+    for item in registry.snapshot(role)["platform"]:
+        pid = item["plugin_id"]
+        if pid in PLUGIN_IDS:
+            field = "local_enabled" if role == "merchant" else "enabled"
+            if not item.get(field, True):
+                switches[pid] = False
+    return switches
+
+
+
 def newest_outputs(prefix, want_units=None):
     """最新一轮跑测。只认跑满整个批次的：调试留下的局部跑测会让分数失真。"""
     runs = sorted((ROOT / "output" / "runs").glob(prefix + "*.jsonl"),
@@ -175,14 +200,10 @@ def handle_evaluate(body):
         return 400, {"ok": False, "error": "该批次还没有跑测结果（output/runs 里没有 %s*.jsonl）"
                                                % spec["outputs_prefix"]}
 
-    wanted = body.get("plugins") or {}
-    disabled = []
-    for pid, on in wanted.items():
-        norm = PLUGIN_ALIAS.get(pid, pid)
-        if norm not in PLUGIN_IDS:
-            return 400, {"ok": False, "error": "未知插件：%s" % pid}
-        if not on:
-            disabled.append(norm)
+    try:
+        disabled = [pid for pid, on in plugin_switches(body).items() if not on]
+    except ValueError as error:
+        return 400, {"ok": False, "error": str(error)}
 
     out = ROOT / "output" / "runs" / ("插件评测_实时_%s_%s.json"
                                       % (time.strftime("%Y%m%d_%H%M%S"), uuid.uuid4().hex[:12]))
@@ -521,14 +542,6 @@ def handle_case_audit(body):
                  "observe_mode": MANIFEST.get("observe_mode")}
 
 
-def _load_module(name, path):
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(name, str(path))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 sys.path.insert(0, str(ROOT / "policy"))
 try:
     import infer as infer_mod
@@ -536,77 +549,34 @@ except Exception as _error:  # 引擎缺了就走子进程兜底，不阻塞服�
     infer_mod = None
     sys.stderr.write("批量审核不可用：%s\n" % _error)
 
-try:
-    EVIDENCE = _load_module("o2_evidence_plugin", ROOT / "plugins" / "o2.evidence" / "evidence_plugin.py")
-    OCR_TOOL = _load_module("o2_ocr_tool", ROOT / "tools" / "build_ocr_cache.py")
-except Exception as _error:  # 插件或工具缺了，审核还能跑，只是没有核验
-    EVIDENCE = OCR_TOOL = None
-    sys.stderr.write("证据核验不可用：%s\n" % _error)
-
-
-def transcribe_uploads(materials, workdir):
-    """上传的图在临时目录里先把文字层转写出来，供证据插件核验内容。
-
-    没有网关就不转写：插件会如实报 unverifiable，不会假装看过。
-    """
-    if OCR_TOOL is None or not (os.environ.get("OPENAI_BASE_URL") and os.environ.get("OPENAI_API_KEY")):
-        return None
-    out = workdir / ".ocr"
-    out.mkdir(parents=True, exist_ok=True)
-    model = os.environ.get("O2_OCR_MODEL") or "deepseek-flash"
-    for m in materials:
-        if not str(m.get("media_type", "")).startswith("image/"):
-            continue
-        raw = (workdir / m["relative_path"]).read_bytes()
-        text = ""
-        for attempt in range(2):
-            try:
-                text = OCR_TOOL.call_ocr(raw, m["media_type"], model, timeout=90)
-            except Exception as error:  # 网关抖动就让证据核验降级，不拖垮审核本身
-                sys.stderr.write("转写失败 %s：%s\n" % (m["material_id"], error))
-                time.sleep(1 + attempt)
-                continue
-            if text:
-                break
-        if text:
-            key = OCR_TOOL.ocr_key(raw)
-            (out / (key + ".json")).write_text(
-                json.dumps({"image_sha256": key, "text": text, "model": model,
-                            "source": "vision_transcribe_inline"}, ensure_ascii=False),
-                encoding="utf-8")
-    return out
-
-
 def check_evidence(task, row, workdir):
-    """审核详情上传新图后，趁临时文件还在，跑一遍 o2.evidence（L-FUNC-10~12）。"""
-    if EVIDENCE is None:
-        return None
-    started = time.time()
+    """在独立进程中对当前规则的预测执行已注册的证据插件。"""
     try:
-        ocr_root = transcribe_uploads(task["materials"], workdir)
-        report = EVIDENCE.evaluate([task], [row], [],
-                                   {"assets_root": str(workdir),
-                                    "ocr_root": str(ocr_root) if ocr_root else None})
-    except Exception as error:  # 核验失败不影响结论，如实带回去
+        evaluator = load_evaluators()["plugins"].get("o2.evidence")
+        if not evaluator:
+            return {"ok": False, "invocations": 0, "error": "证据依据插件不可用"}
+        key = f"{task['rule_id']}@{task['rule_version']}"
+        context = {"schema_version": "1.3.1", "purpose": "single_audit",
+                   "assets_root": str(workdir),
+                   "ocr": os.environ.get("O2_EVIDENCE_OCR", "auto"),
+                   "ocr_lang": os.environ.get("O2_EVIDENCE_OCR_LANG", "eng"),
+                   "rule_policies": {key: POLICIES[key]}}
+        report, meta = run_plugin(evaluator["entry"], [task], [row], [], context,
+                                  timeout=evaluator["timeout"], plugin_dir=evaluator["dir"],
+                                  manifest=evaluator["manifest"])
+    except Exception as error:  # 核验失败不影响审核结论
         return {"ok": False, "error": str(error)}
-    metrics = report.get("metrics") or {}
-    issues = []
-    for item in report.get("diagnostics") or []:
-        issues.extend(item.get("issues") or [])
-    return {
-        "ok": True,
-        "evidence_total": metrics.get("evidence_total"),
-        "reference_validity_rate": metrics.get("reference_validity_rate"),
-        "verification_coverage": metrics.get("verification_coverage"),
-        "grounded_rate": metrics.get("grounded_rate"),
-        "bbox_coverage": metrics.get("bbox_coverage"),
-        "content_verified_count": metrics.get("content_verified_count"),
-        "content_unsupported_count": metrics.get("content_unsupported_count"),
-        "unverifiable_count": metrics.get("unverifiable_count"),
-        "text_layer_used": metrics.get("text_layer_used"),
-        "issues": issues[:8],
-        "ms": round((time.time() - started) * 1000, 1),
-    }
+    if meta.get("error_code"):
+        detail = (report.get("errors") or [{}])[0]
+        return {"ok": False, "invocations": meta["invocations"],
+                "error": detail.get("detail") or meta["error_code"]}
+    metrics = report["metrics"]
+    unit = next(iter(report["diagnostics"]), {})
+    return {"ok": True, "invocations": meta["invocations"], "ms": meta["duration_ms"],
+            **metrics, "verified_facts": unit.get("verified_facts", []),
+            "rule_checks": unit.get("rule_checks", []),
+            "issues": unit.get("issues", [])[:8],
+            "warnings": [error["code"] for error in report["errors"]]}
 
 
 PUSH_FILE = ROOT / "push.local.json"
@@ -783,6 +753,10 @@ def handle_audit(body):
     materials_in = body.get("materials") or []
     if not materials_in and not body.get("case_id"):
         return 400, {"ok": False, "error": "没有材料"}
+    try:
+        evidence_on = plugin_switches(body).get("o2.evidence", True)
+    except ValueError as error:
+        return 400, {"ok": False, "error": str(error)}
     # 压缩包 / PDF 在这里展开成图片：后面建件、重跑、证据核验都只认图片
     materials_in, ingest_notes = ingest.expand_materials(materials_in)
 
@@ -842,8 +816,10 @@ def handle_audit(body):
         if g.get("audit_unit_id") == task["audit_unit_id"]:
             row["gap"] = g.get("gap")
     row.pop("_elapsed_ms", None)
-    # 临时目录一关，材料就没了；核验必须在这之前做
-    row["evidence_check"] = check_evidence(task, row, workdir)
+    row["evidence_check"] = (check_evidence(task, row, workdir)
+                             if evidence_on and row.get("execution_status") == "completed"
+                             else {"ok": None, "invocations": 0,
+                                   "status": "disabled" if not evidence_on else "audit_failed"})
     row["observe_mode"] = MANIFEST["observe_mode"]
     row["case_id"] = case_id
     row["run_id"] = run_id

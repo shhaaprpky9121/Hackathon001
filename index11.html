@@ -995,11 +995,11 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
             <div class="card-hd"><span class="ttl">本次启用插件</span><span class="note" id="sess-note">不勾 = 本次不参与</span></div>
             <div class="row" style="gap:18px;flex-wrap:wrap;margin:2px 0 10px">
               <div class="row" style="gap:8px">
-                <div class="sw on" id="sw-evidence" role="switch" aria-checked="true" aria-label="证据依据插件"><i></i></div>
+                <button type="button" class="sw" id="sw-evidence" style="padding:0" role="switch" aria-checked="false" aria-label="证据依据插件" disabled><i aria-hidden="true"></i></button>
                 <b style="font-size:13px">证据依据</b><span class="note">结论里给规则依据与图片证据</span>
               </div>
               <div class="row" style="gap:8px">
-                <div class="sw on" id="sw-quality" role="switch" aria-checked="true" aria-label="结论质量插件"><i></i></div>
+                <button type="button" class="sw" id="sw-quality" style="padding:0" role="switch" aria-checked="false" aria-label="结论质量插件" disabled><i aria-hidden="true"></i></button>
                 <b style="font-size:13px">结论质量</b><span class="note">公开集评估里出 A / M / U / Q</span>
               </div>
             </div>
@@ -1051,7 +1051,7 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
 
       <div class="card" style="margin-top:22px">
         <div class="card-hd"><span class="ttl">质量评估</span>
-          <span class="note">两个插件都只读产物、不参与审核；开关不同，报告不同</span></div>
+          <span class="note">由审核页或插件市场的结论质量开关控制</span></div>
         <div class="row" style="margin-bottom:12px;gap:10px">
           <button class="primary" id="btn-eval">运行评估（实时）</button>
           <button class="sm" id="btn-eval-offline">查看离线报告</button>
@@ -1059,8 +1059,7 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
           <span class="note" id="eval-batch">批次：公开开发集 64 单元</span>
         </div>
         <div class="note" style="margin-bottom:14px;color:#8a8a8a">
-          实时评估会把当前开关传给本地服务，在隔离进程里跑一遍 evaluate_cli.py，报告落 output/runs/；
-          离线报告是事先跑好的同一口径结果，用来对比「开关不同会差多少」。
+          <span id="eval-plugin-state" role="status"></span>
         </div>
         <div id="eval-out"></div>
       </div>
@@ -1486,8 +1485,6 @@ const KEY = "o2-audit-desk-v2";
 const S = Object.assign({
   imported: true,
   built: {},          // "R001@3.0" -> {st:'ok'|'fail'|'wait'|'run', ms, note}
-  plugins: { a: true, b: true },
-  showEvidence: true,
   running: {}
 }, JSON.parse(localStorage.getItem(KEY) || "{}"));
 function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
@@ -2280,36 +2277,19 @@ function bindDiff(){
 }
 
 /* ---------- 插件配置 ---------- */
-const PLUG = [
-  { k:"a", id:"o2.quality", ver:"1.0.0", name:"结论质量插件", desc:"计算 A / U / Q 与九种边界情形。" },
-  { k:"b", id:"o2.evidence", ver:"1.0.0", name:"证据依据插件", desc:"核验引用的材料、页码与坐标，并判断内容是否支持。" }
-];
-function renderPlugin(){
-  if (!$("#plug-a")) return;
-  $("#plug-a").innerHTML = plugHtml(PLUG[0]);
-  $("#plug-b").innerHTML = plugHtml(PLUG[1]);
-  document.querySelectorAll(".sw").forEach(el => el.onclick = () => {
-    const k = el.dataset.k; S.plugins[k] = !S.plugins[k]; save(); renderPlugin();
-    toast(S.plugins[k] ? "插件已启用" : "插件已禁用，调用次数归 0");
-  });
-  setBadge("n-plug", Object.values(S.plugins).filter(Boolean).length);
+const AUDIT_PLUGINS = {"#sw-evidence":"o2.evidence", "#sw-quality":"o2.quality"};
+let pluginChangePending = false, qualityRunning = false;
+
+function renderQualityControls(){
+  const on = marketOn("o2.quality");
+  $("#btn-eval").disabled = !on || qualityRunning || location.protocol === "file:";
+  $("#btn-eval-offline").disabled = !on || qualityRunning;
+  $("#eval-plugin-state").textContent = on
+    ? "使用已跑完的公开开发集预测计算质量指标。"
+    : "结论质量插件已关闭。请在审核页或插件市场开启。";
+  if (!on) $("#eval-out").textContent = "";
 }
-function plugHtml(p){
-  const on = S.plugins[p.k];
-  return `<div class="plug">
-    <div class="sw ${on ? "on" : ""}" data-k="${p.k}"><i></i></div>
-    <div class="grow">
-      <div class="row"><b>${p.name}</b><span class="chip ${on ? "c-pass" : "c-wait"}">${on ? "已启用" : "已禁用"}</span></div>
-      <div class="mono" style="margin:4px 0 8px">${p.id} · v${p.ver} · schema 1.3.1</div>
-      <div class="note">${p.desc}</div>
-    </div></div>`;
-}
-/* 运行评估：两条路——实时跑、看离线报告；指标口径统一在这儿解释一次 */
-const METRIC_NAME = {
-  reference_validity_rate:"引用有效率", verification_coverage:"核验覆盖率",
-  grounded_rate:"已核验证据支持率", bbox_coverage:"证据带框率"
-};
-const EVAL_SOURCE = {gateway:"在线识图",gateway_mock:"模拟识图",cache:"观察缓存回放",none:"未接识图"};
+
 const rate3 = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
 const plain = v => (v === null || v === undefined) ? "—" : v;
 const kvRows = rows => `<table><tbody>${rows.map(([k,v,note]) =>
@@ -2334,12 +2314,12 @@ function qualityBreakdown(q){
       ${errors ? `<table><thead><tr><th>审核单元</th><th>引擎预测</th><th>公开参考</th><th>诊断</th></tr></thead><tbody>${errors}</tbody></table>` : '<p class="note">本次所有参考单元均正确。</p>'}</details>`;
 }
 function evalBody(rep, meta){
-  const q = (rep.summary || {})["o2.quality"], e = (rep.summary || {})["o2.evidence"];
+  const q = (rep.summary || {})["o2.quality"];
   const run = ((rep.plugins || {})["o2.quality"] || null);
   const qReport = (run && run.report) || null;
   const qKeys = (q && q.metrics) || {};
-  const eKeys = (e && e.metrics) || {};
-  const qHtml = q ? `
+  const error = run?.meta?.error_code;
+  const qHtml = error ? `<div class="note" role="alert">结论质量插件执行失败：${esc(error)}</div>` : q ? `
     <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${rate3(qKeys.accuracy)}</div></div>
       <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${rate3(qKeys.correct_decisive_coverage)}</div></div>
@@ -2356,28 +2336,6 @@ function evalBody(rep, meta){
     ${qualityBreakdown(qReport)}`
     : '<div class="note">结论质量插件未启用：本轮 0 次调用，没有报告。</div>';
 
-  const eHtml = e ? `
-    ${kvRows([
-      ["证据条目", plain(eKeys.evidence_total)],
-      [METRIC_NAME.reference_validity_rate, rate3(eKeys.reference_validity_rate), "材料存在、页码在范围、坐标合法"],
-      [METRIC_NAME.verification_coverage, rate3(eKeys.verification_coverage),
-        "核验过的证据 / 全部证据；图片靠事先转写的文字层比对编号、日期"],
-      [METRIC_NAME.grounded_rate, rate3(eKeys.grounded_rate), "只对核验过的那部分下结论，没核验过就留空"],
-      [METRIC_NAME.bbox_coverage, rate3(eKeys.bbox_coverage), "证据带框的比例；框是定位出来的，不是编的"],
-      ["OCR 后端", esc(eKeys.ocr_backend || "—"), "vision = 走视觉模型读图；off = 只用现成文字层"],
-      ["读过字面的单元", plain(eKeys.units_with_read_facts)],
-      ["内容核对过的证据", plain(eKeys.content_verified_count)],
-      ["材料不存在", plain(eKeys.material_missing_count)],
-      ["页码越界", plain(eKeys.page_out_of_range_count)],
-      ["坐标非法", plain(eKeys.bbox_invalid_count)],
-    ])}
-    <div class="note" style="margin-top:8px;color:#8a8a8a">
-      核验覆盖率和已核验证据支持率是两个分母：前者看“验了多少”，后者看“验过的里面有多少站得住”。
-      能逐字核对的是编号、型号、日期这类硬字面；像「同一标签」「未见作废章」这种判断型结论，
-      图上没有可直接对的字，一律记 unverifiable，也不计入支持率的分母。
-    </div>`
-    : '<div class="note">证据依据插件未启用：本轮 0 次调用，没有报告。</div>';
-
   const head = meta && meta.head ? meta.head : "";
   const foot = meta && meta.foot ? meta.foot : "";
   return `${head}
@@ -2385,11 +2343,10 @@ function evalBody(rep, meta){
       只读校验：${(rep.readonly_ok ?? (rep.inputs && rep.inputs.readonly_ok)) ? "ok" : "failed"}　输入 ${(rep.inputs && rep.inputs.counts && rep.inputs.counts.inputs)
       || (rep.counts && rep.counts.inputs) || "—"} 单元</div>
     <div class="card-hd"><span class="ttl">结论质量 · o2.quality</span></div>${qHtml}
-    <div class="card-hd" style="margin-top:20px"><span class="ttl">证据依据 · o2.evidence</span></div>${eHtml}
     ${foot}`;
 }
 
-/* 插件开没开，以插件市场那排开关为准（平台侧改启用，商家侧改本地副本） */
+/* 审核页和插件市场读取同一份角色配置。 */
 function marketOn(pid){
   if (!MARKET) return true;
   const p = (MARKET.platform || []).find(x => x.plugin_id === pid);
@@ -2401,38 +2358,47 @@ function marketOn(pid){
 /* 实时：把开关传给本地服务，跑一次真的 */
 $("#btn-eval").onclick = async () => {
   const out = $("#eval-out"), btn = $("#btn-eval");
-  btn.disabled = true; const label = btn.textContent; btn.textContent = "评估中…";
+  if (qualityRunning || !marketOn("o2.quality")) return;
+  qualityRunning = true;
+  const label = btn.textContent; btn.textContent = "评估中…";
+  renderQualityControls();
   out.innerHTML = '<div class="note">正在隔离进程里跑 evaluate_cli.py（公开集 64 单元）…</div>';
   try {
     if (!MARKET) await fetchRegistry();
-    const data = await policyPost("evaluate", {batch: "public",
-      plugins: {"o2.quality": marketOn("o2.quality"), "o2.evidence": marketOn("o2.evidence")}});
+    if (!marketOn("o2.quality")) return;
+    const data = await policyPost("evaluate", {batch: "public", plugin_role: ROLE,
+      plugins: {"o2.quality": true, "o2.evidence": false}});
+    if (!marketOn("o2.quality")) return;
     const inv = data.invocations || {};
     const warns = (data.warnings || []).filter(Boolean);
     const head = `<div class="note" style="margin-bottom:6px">批次：<b>${esc(data.batch.label)}</b>　
         输出：${esc(data.batch.outputs)}　｜　耗时 ${(data.duration_ms / 1000).toFixed(2)} s　｜　
         报告：<span class="mono">${esc(data.report_file)}</span></div>`;
-    const foot = `<div class="note" style="margin-top:14px">本轮调用次数：o2.quality ${inv["o2.quality"] ?? 0}　
-        o2.evidence ${inv["o2.evidence"] ?? 0}　${warns.length ? "｜　警告：" + esc(warns.join("、")) : ""}
-        ${Object.keys(data.disabled || {}).length ? "｜　禁用：" + esc(Object.keys(data.disabled).join("、")) : ""}</div>`;
+    const foot = `<div class="note" style="margin-top:14px">结论质量插件调用 ${inv["o2.quality"] ?? 0} 次
+        ${warns.length ? " · " + esc(warns.join("、")) : ""}</div>`;
     out.innerHTML = evalBody(data.report, {head, foot});
     if ($("#eval-batch")) $("#eval-batch").textContent = `批次：${data.batch.label} · ${data.batch.outputs}`;
   } catch (error) {
     out.innerHTML = `<div class="note">实时评估没跑起来：${esc(error.message)}<br>
       需要服务端能找到公开开发集与跑测结果。可先用「查看离线报告」。</div>`;
-  } finally { btn.disabled = false; btn.textContent = label; }
+  } finally {
+    qualityRunning = false;
+    btn.textContent = label;
+    renderQualityControls();
+  }
 };
 
 /* 离线：读事前跑好的那份，看点开关会差多少 */
 $("#btn-eval-offline").onclick = () => {
   const R = window.EVAL_REPORTS, out = $("#eval-out");
   if (!R) { out.innerHTML = '<div class="note">当前未载入离线报告（report_data.js）。</div>'; return; }
-  const combo = (marketOn("o2.quality") ? "1" : "0") + (marketOn("o2.evidence") ? "1" : "0");
-  const rep = R[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
+  if (!marketOn("o2.quality")) return;
+  const rep = R.no_evidence;
+  if (!rep) { out.textContent = "没有结论质量离线报告。"; return; }
   const src = R._source || {};
   const head = `<div class="note" style="margin-bottom:6px">评测对象：<b>${esc(src.label || "未标注来源")}</b>　｜　
       参考答案 ${esc(src.references || "audit_gold.jsonl")}</div>`;
-  const foot = `<div class="note" style="margin-top:14px">离线报告固定为 1 次调用 / 插件；开关不同对应不同那份。
+  const foot = `<div class="note" style="margin-top:14px">离线报告来自历史跑测，本次未调用插件。
       ${R._note ? esc(R._note) : ""}</div>`;
   out.innerHTML = evalBody(rep, {head, foot});
 };
@@ -2868,7 +2834,8 @@ async function runDesk(){
     const prediction = await policyApi("audit",{
       method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({rule_id:policy.rule,rule_version:policy.version,
-        review_date:date,metadata,facts,evidence,materials,
+        review_date:date,metadata,facts,evidence,materials,plugin_role:ROLE,
+        plugins:{"o2.evidence":marketOn("o2.evidence")},
         case_id: (RETRY && RETRY.caseId) || DS.caseId || null})
     });
     if (DS.revision !== revision) return;
@@ -2976,6 +2943,14 @@ function nextAction(result){
 }
 function renderDeskResult(result,artifact,photos,manual){
   const word = LABEL_WORD[result.label] || LABEL_WORD.error;
+  if (!marketOn("o2.evidence")) {
+    const completed = ["pass", "reject", "ambiguous"].includes(result.label);
+    $("#d-result").innerHTML = completed
+      ? `<div class="verdict ${esc(result.label)}"><div class="vv">${esc(result.label)}</div></div>`
+      : `<div class="verdict error" role="alert"><div class="vv">审核执行失败</div>
+        <div class="vs">${esc(result.reason || result.error_code || "请重试审核。")}</div></div>`;
+    return;
+  }
   const derived = (result.materials_meta || []).filter(m => m.url);
   const evidence = result.evidence.map(item => {
     const photo = photos.find(p => p.id === item.material_id && p.url) ||
@@ -3004,7 +2979,6 @@ function renderDeskResult(result,artifact,photos,manual){
     <div class="note" style="margin:8px 0 0">识图来源：${esc({gateway:"在线识图",gateway_mock:"模拟识图（不识别图片）",cache:"观察缓存回放",none:"未接识图（手工事实）"}[result.observe_mode] || result.observe_mode || "—")}　｜　引擎判定 ${result.latency_ms != null ? Number(result.latency_ms).toFixed(1) : "—"} ms　｜　服务往返 ${result.server_ms != null ? (Number(result.server_ms)/1000).toFixed(2) : "—"} s</div>
     ${(result.ingest && result.ingest.length) ? `<div class="note" style="margin:4px 0 0">材料展开：${esc(result.ingest.join("；"))}</div>` : ""}
     ${derived.length ? `<div class="note" style="margin:4px 0 0">本次共 ${derived.length} 张图参与审核（含 PDF / 压缩包展开页）</div>` : ""}
-    ${renderEvidenceCheck(result.evidence_check)}
     <div class="kmeta">
       <div class="m"><div class="l">${ROLE === "merchant" ? "是否适用" : "适用性"}</div><div class="v mono">${esc(result.applicability || "—")}</div></div>
       <div class="m"><div class="l">原因代码</div><div class="v mono">${esc(result.error_code || result.reason_code)}</div></div>
@@ -3013,29 +2987,29 @@ function renderDeskResult(result,artifact,photos,manual){
     </div>
     ${nextAction(result)}
     ${renderGap(result.gap)}
-    ${S.showEvidence === false ? `<div class="card" style="margin-top:12px"><div class="card-hd"><span class="ttl">证据依据插件已关闭</span><span class="note">本轮只给结论，不给规则依据与图片证据</span></div>
-      <div class="note">在上方「本次启用插件」里打开证据依据插件，再审核一次即可看到逐条证据。</div></div>` : `
     <div class="card desk-evidence" style="margin-top:12px">
       <div class="card-hd"><span class="ttl">证据</span><span class="note">${manual ? "手工事实" : "图片提取"}${ROLE === "platform" ? " · 编号对应图上定位框" : ""}</span></div>
       ${evidence || '<div class="note">此结论没有附带图像证据。</div>'}
+      ${renderEvidenceCheck(result.evidence_check)}
       <div class="row" style="margin-top:12px">${ROLE === "merchant"
         ? '<span class="note">按上方「缺证追问」补拍/补件后可原样重跑；预测文件只对平台侧开放。</span>'
         : '<button class="primary" onclick="exportOne()">导出 predictions.jsonl</button>'}</div>
-    </div>`}`;
+    </div>`;
 }
 function renderEvidenceCheck(chk){
-  if (!chk) return "";
-  if (!chk.ok) return `<div class="note" style="margin:6px 0 0;color:#8a8a8a">证据核验没跑起来：${esc(chk.error || "未知原因")}（结论不受影响）</div>`;
-  const lg = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
-  const parts = [`共 ${chk.evidence_total ?? 0} 条`,
-                 `引用成立 ${lg(chk.reference_validity_rate)}`,
-                 `内容核对 ${chk.content_verified_count ?? 0} 条（文字层 ${chk.text_layer_used ?? 0}）`,
-                 `命中支持 ${lg(chk.grounded_rate)}`];
-  if (chk.content_unsupported_count) parts.push(`图上没找到 ${chk.content_unsupported_count} 条`);
-  if (chk.unverifiable_count) parts.push(`${chk.unverifiable_count} 条属于判断型结论，字面核不了`);
-  const bad = (chk.issues || []).filter(i => /unsupported|not_found|invalid/.test(i));
-  return `<div class="note" style="margin:6px 0 0">证据核验（临时材料删除前跑）：${parts.join("　｜　")}
-    ${bad.length ? `<br><span style="color:#a33">需人工复核：${esc(bad.join("、"))}</span>` : ""}</div>`;
+  if (!chk || chk.status === "audit_failed") return "";
+  if (chk.status === "disabled") return '<div class="note">这次审核未运行证据核验。开启后可重审核验。</div>';
+  if (!chk.ok) return `<div class="note" role="status">证据核验执行失败：${esc(chk.error || "未知原因")}</div>`;
+  const facts = (chk.verified_facts || []).map(f =>
+    `<li>${esc(f.text)} <span class="note">· 源页 ${esc(f.page_index)}</span></li>`).join("");
+  const checks = (chk.rule_checks || []).filter(c => c.status !== "unknown").map(c =>
+    `<li>${esc(c.name)} · ${c.kind === "priority" ? "触发优先分支" : c.status === "met" ? "成立" : "不成立"}</li>`).join("");
+  const verified = chk.content_verified_count || 0;
+  return `<div class="note" style="margin-top:8px">证据核验 · 调用 ${esc(chk.invocations)} 次 · ${esc(chk.evidence_total ?? 0)} 条引用 · ${esc(verified)} 条完整陈述已核对
+    ${chk.unverifiable_count ? ` · ${esc(chk.unverifiable_count)} 条待复核` : ""}</div>
+    ${facts ? `<div class="note">从原图读出的事实</div><ul>${facts}</ul>` : ""}
+    ${checks ? `<div class="note">可复算的规则条件</div><ul>${checks}</ul>` : ""}
+    ${chk.warnings?.length ? `<div class="note">核验提示 ${esc(chk.warnings.join("、"))}</div>` : ""}`;
 }
 function exportOne(){
   if (!DS.lastResult) return;
@@ -3544,7 +3518,10 @@ let OPEN_CASE_OBJ = null;
 function mergeCaseDetail(row, detail){
   const runs = detail.runs || [];
   const latest = runs[runs.length - 1] || null;
-  const firstVerdict = latest ? (Object.values(latest.verdicts || {})[0] || {}) : {};
+  const verdicts = Object.values(latest?.verdicts || {});
+  const firstVerdict = verdicts[0] || {};
+  const evidenceCount = verdicts.reduce((sum, verdict) => sum + (Array.isArray(verdict.evidence)
+    ? verdict.evidence.length : Number.isInteger(verdict.evidence) ? verdict.evidence : 0), 0);
   const seen = new Set();
   const gaps = (detail.gaps || []).flatMap(g => {
     const miss = (g && g.gap && g.gap.missing) || (g && g.missing) || [];
@@ -3560,7 +3537,7 @@ function mergeCaseDetail(row, detail){
     reason: firstVerdict.reason || row.reason,
     code: firstVerdict.reason_code || row.code,
     materialCount: (detail.materials || []).length,
-    evidence: Number(firstVerdict.evidence || 0) || row.evidence,
+    evidence: verdicts.length ? evidenceCount : row.evidence,
     date: String(detail.created_at || "").slice(0, 10),
     edge: (detail.declaration || {}).package_longest_edge_mm == null ? null : detail.declaration.package_longest_edge_mm,
     gaps,
@@ -3888,7 +3865,7 @@ async function postJSON(path, body){
 async function fetchRegistry(){
   try {
     const data = await fetch("/api/registry?role=" + (ROLE || "platform")).then(r => r.json());
-    if (data && data.ok) { MARKET = data; return data; }
+    if (data && data.ok) { MARKET = data; renderQualityControls(); return data; }
   } catch (e) { /* 服务没起也要能看页面 */ }
   return null;
 }
@@ -4021,6 +3998,7 @@ async function togglePlugin(pid, enabled){
     await postJSON("/api/registry/toggle", {role: ROLE, plugin_id: pid, enabled: enabled});
     toast(enabled ? "已启用" : "已停用");
     await reloadMarket();
+    refreshAuditAfterToggle(pid);
   } catch (e) { toast(e.message); }
 }
 
@@ -4478,30 +4456,39 @@ async function clearUsage(){
   } catch (e) { toast(e.message); }
 }
 
+function refreshAuditAfterToggle(pid){
+  if (pid === "o2.evidence" && DS.lastResult && DS.lastCtx) {
+    renderDeskResult(DS.lastResult, DS.lastCtx.artifact, DS.lastCtx.photos, DS.lastCtx.manual);
+    decorateCaseStrip(DS.lastResult.case_id);
+  }
+  if (pid === "o2.quality") renderQualityControls();
+}
 function renderDeskSwitches(){
-  const e = $("#sw-evidence"), q = $("#sw-quality");
-  if (e) {
-    const on = S.showEvidence !== false;
-    e.classList.toggle("on", on); e.setAttribute("aria-checked", on ? "true" : "false");
-    e.onclick = () => {
-      S.showEvidence = !on; save(); renderDeskSwitches();
-      if (DS.lastResult && DS.lastCtx) renderDeskResult(DS.lastResult, DS.lastCtx.artifact, DS.lastCtx.photos, DS.lastCtx.manual);
-      toast(S.showEvidence ? "证据依据插件已开：结论里带规则依据与图片证据" : "证据依据插件已关：本轮只给结论");
+  for (const [selector, pid] of Object.entries(AUDIT_PLUGINS)) {
+    const button = $(selector);
+    const on = !!MARKET && marketOn(pid);
+    button.classList.toggle("on", on);
+    button.setAttribute("aria-checked", String(on));
+    button.disabled = !MARKET || pluginChangePending;
+    button.onclick = async () => {
+      if (button.disabled || pluginChangePending) return;
+      pluginChangePending = true;
+      renderDeskSwitches();
+      try {
+        await togglePlugin(pid, !on);
+      } finally {
+        pluginChangePending = false;
+        renderDeskSwitches();
+        if (!button.disabled) button.focus();
+      }
     };
   }
-  if (q) {
-    const on = !!S.plugins.a;
-    q.classList.toggle("on", on); q.setAttribute("aria-checked", on ? "true" : "false");
-    q.onclick = () => {
-      S.plugins.a = !S.plugins.a; save(); renderDeskSwitches(); renderPlugin();
-      toast(S.plugins.a ? "结论质量插件已开：评估页出 A / M / U / Q" : "结论质量插件已关：评估提交会被跳过");
-    };
-  }
+  $("#sess-note").textContent = MARKET ? "" : "等待插件配置与本地服务连接";
 }
 function renderSessionChips(){
   renderDeskSwitches();
   const note = $("#sess-note");
-  if (note) note.textContent = "不勾 = 本次不参与；上传插件在插件市场统一管理";
+  if (note) note.textContent = MARKET ? "和插件市场使用同一份开关设置" : "等待插件配置与本地服务连接";
 }
 function openPluginUpload(){
   const modal = $("#plugin-up-modal");
