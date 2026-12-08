@@ -86,7 +86,7 @@ def build(out_dir, rules_path=None, config_path=None):
         key = f"{rid}@{ver}"
         if key in policies or not d.get("policy_params"):
             raise ValueError(f"重复或无执行参数：{key}")
-        d["artifact"]["version"] += "-auditfix1"
+        d["artifact"]["version"] += "-auditfix2"
         policies[key] = d
         versions.append((rid, ver, d["artifact"]["version"]))
 

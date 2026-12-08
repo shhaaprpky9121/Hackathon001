@@ -36,8 +36,8 @@ SKIP_SUFFIX = {".pyc", ".pyo"}
 
 def want(rel: Path) -> bool:
     parts = rel.parts
-    # policy/ 下这份是本地跑测时写出的工作缓存，和 artifacts/ 里那份逐字节相同，不进包
-    if len(parts) >= 2 and parts[0] == "policy" and parts[1] == ".observe_cache":
+    # 只分发仓库内的公开样例缓存。artifacts 中可能有本机上传后生成的观察。
+    if parts[:2] == ("artifacts", ".observe_cache"):
         return False
     if any(p in SKIP_NAMES for p in parts):
         return False

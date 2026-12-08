@@ -43,9 +43,10 @@ def find_artifacts():
 
 
 ARTIFACTS = find_artifacts()
-MANIFEST = {}          # main() 里填充；handle_audit 用它回报识图来源
 POLICIES = json.loads((ARTIFACTS / "engine" / "policy.json").read_text(encoding="utf-8"))
-CACHE_DIR = ARTIFACTS / ".observe_cache"
+CACHE_SETTING = os.environ.get("O2_OBSERVE_CACHE", "")
+CACHE_DIR = (None if CACHE_SETTING.strip().lower() in {"off", "0", "false", "no"}
+             else Path(CACHE_SETTING).resolve() if CACHE_SETTING else ARTIFACTS / ".observe_cache")
 MODEL_CONFIG = {}
 _cfg = ARTIFACTS / "engine" / "model_config.json"
 if _cfg.is_file():
@@ -70,16 +71,21 @@ def build_manifest():
             "artifact_version": (policy.get("artifact") or {}).get("version"),
         }
     inventory = {k: builds[k]["sha256"] for k in sorted(builds)}
-    gateway = bool(os.environ.get("OPENAI_BASE_URL") and os.environ.get("OPENAI_API_KEY"))
-    cached = CACHE_DIR.is_dir() and any(CACHE_DIR.glob("*.json"))
-    mode = "gateway" if gateway else ("cache" if cached else "none")
+    model = MODEL_CONFIG.get("model") or os.environ.get("O2_MODEL", "")
+    gateway = bool(model.strip() and os.environ.get("OPENAI_BASE_URL", "").strip().rstrip("/")
+                   and os.environ.get("OPENAI_API_KEY", "").strip())
+    cache_dirs = [] if CACHE_DIR is None else [CACHE_DIR]
+    if not CACHE_SETTING:
+        cache_dirs.append(POLICY / ".observe_cache")
+    cache_count = len({path.name for directory in cache_dirs for path in directory.glob("*.json")})
+    mode = "gateway" if gateway else ("cache" if cache_count else "none")
     return {
         "builds": builds,
         "manifest_sha256": sha256_text(canon(inventory)),
         "automatic": mode != "none",
         "observe_mode": mode,
         "counts": {"policies": len(builds),
-                   "cache_files": len(list(CACHE_DIR.glob("*.json"))) if CACHE_DIR.is_dir() else 0},
+                   "cache_files": cache_count},
     }
 
 
@@ -114,27 +120,29 @@ def attach_context(task, materials):
     return task
 
 
-def run_infer(task, facts, workdir):
+def run_infer(task, facts, evidence, workdir):
     (workdir / "inputs.jsonl").write_text(json.dumps(task, ensure_ascii=False) + "\n", encoding="utf-8")
     out = workdir / "out.jsonl"
-    cmd = [sys.executable, "-B", str(POLICY / "app.py"), "infer",
+    diagnostics = workdir / "diagnostics.jsonl"
+    cmd = [sys.executable, "-B", str(POLICY / "infer.py"),
            "--input", str(workdir / "inputs.jsonl"),
-           "--artifacts", str(ARTIFACTS), "--out", str(out)]
-    if facts:
-        facts = dict(facts)                      # 不动机器里的事实字典
-        evidence = body.get("evidence") or facts.pop("_evidence", []) or []
-        (workdir / "facts.jsonl").write_text(
-            json.dumps({"audit_unit_id": task["audit_unit_id"], "facts": facts,
-                        "evidence": evidence}, ensure_ascii=False) + "\n",
-            encoding="utf-8")
-        cmd += ["--facts", str(workdir / "facts.jsonl")]
-    started = time.time()
-    proc = subprocess.run(cmd, cwd=str(POLICY), capture_output=True, text=True, timeout=600)
-    elapsed = int((time.time() - started) * 1000)
+           "--artifacts", str(ARTIFACTS), "--out", str(out), "--diagnostics", str(diagnostics)]
+    if facts is not None:
+        facts = dict(facts)
+        inline_evidence = facts.pop("_evidence", [])
+        path = workdir / "facts.jsonl"
+        path.write_text(json.dumps({"audit_unit_id": task["audit_unit_id"], "facts": facts,
+                                    "evidence": evidence or inline_evidence or []},
+                                   ensure_ascii=False) + "\n", encoding="utf-8")
+        cmd += ["--facts", str(path)]
+    env = os.environ.copy()
+    if CACHE_SETTING and CACHE_DIR is not None:
+        env["O2_OBSERVE_CACHE"] = str(CACHE_DIR)
+    proc = subprocess.run(cmd, cwd=str(POLICY), env=env, capture_output=True, text=True, timeout=600)
     if proc.returncode != 0 or not out.is_file():
         raise RuntimeError((proc.stderr or proc.stdout or "infer 失败").strip()[-800:])
     row = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
-    row["_elapsed_ms"] = elapsed
+    row["observe_mode"] = json.loads(diagnostics.read_text(encoding="utf-8"))["observe_mode"]
     return row
 
 
@@ -148,7 +156,7 @@ def handle_audit(body):
     if not materials_in:
         return 400, {"ok": False, "error": "没有材料"}
 
-    started = time.time()
+    started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="o2-audit-") as tmp:
         workdir = Path(tmp)
         materials = write_materials(materials_in, workdir)
@@ -163,16 +171,13 @@ def handle_audit(body):
         }
         attach_context(task, materials)
         facts = body.get("facts")
-        if facts:
-            facts = dict(facts)
-            ev = body.get("evidence") or []
-            if ev:
-                facts["_evidence"] = ev
-        row = run_infer(task, facts, workdir)
-        row.pop("_elapsed_ms", None)
-        # 页面要能说清"这条结论是缓存回放还是在线识图、花了多久"
-        row["observe_mode"] = MANIFEST["observe_mode"]
-        row["server_ms"] = round((time.time() - started) * 1000, 1)
+        if facts is not None and not isinstance(facts, dict):
+            return 400, {"ok": False, "error": "材料事实须为 JSON 对象"}
+        evidence = body.get("evidence", [])
+        if not isinstance(evidence, list):
+            return 400, {"ok": False, "error": "证据须为 JSON 数组"}
+        row = run_infer(task, facts, evidence, workdir)
+        row["server_ms"] = round((time.monotonic() - started) * 1000, 1)
         return 200, row
 
 
@@ -233,13 +238,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global MANIFEST
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8770)
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
-    MANIFEST = build_manifest()
-    m = MANIFEST
+    m = build_manifest()
     print("O2 审核台（index11）")
     print(f"  http://{a.host}:{a.port}/")
     print(f"  产物 {m['counts']['policies']} 条 · 观察缓存 {m['counts']['cache_files']} 条 · 识图模式 {m['observe_mode']}")

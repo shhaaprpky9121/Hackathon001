@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """从官方公开集生成正式前端 index11.html 的数据文件 index11-data.js（单文件、离线可用）。"""
-import argparse, glob, json, os
+import argparse, glob, json, os, re
 import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent          # 产品审核台/
@@ -58,14 +58,20 @@ pred = {p["audit_unit_id"]: p for p in load_jsonl(os.path.join(PUB, "reference_p
 RUNS = ROOT / "output" / "runs"
 ours, run_meta = {}, None
 if RUNS.is_dir():
-    cand = sorted(RUNS.glob("公开集64单元_*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
-    cand = [p for p in cand if "评分" not in p.name]
+    def run_order(path):
+        date = re.search(r"_([0-9]{8})$", path.stem)
+        return (date.group(1) if date else "", path.stat().st_mtime_ns, path.name)
+
+    cand = sorted((p for p in RUNS.glob("公开集64单元_*.jsonl") if "评分" not in p.name),
+                  key=run_order, reverse=True)
     if cand:
         src = cand[0]
         ours = {r["audit_unit_id"]: r for r in load_jsonl(str(src))}
         run_meta = {"file": src.name, "units": len(ours),
                     "mtime": __import__("datetime").datetime.fromtimestamp(src.stat().st_mtime).strftime("%Y-%m-%d %H:%M")}
-        score = RUNS / "公开集64单元_评分_20261207.json"
+        score = src.with_suffix(".score.json")
+        if src.name == "公开集64单元_无密钥回放_20261207.jsonl" and not score.is_file():
+            score = RUNS / "公开集64单元_评分_20261207.json"
         if score.is_file():
             s = json.load(open(score, encoding="utf-8"))
             run_meta["metrics"] = {k: s.get(k) for k in
@@ -88,6 +94,7 @@ for uid, u in inputs.items():
     mats = [{
         "mid": m["material_id"], "role": m["role"], "page": m["page_index"],
         "path": REL + os.path.basename(m["relative_path"]),
+        "mime": m["media_type"],
     } for m in u["materials"]]
     md = u.get("metadata", {})
     units.append({
@@ -96,6 +103,7 @@ for uid, u in inputs.items():
         "rule": u["rule_id"],
         "version": u["rule_version"],
         "date": u["review_date"],
+        "metadata": md,
         "meta": {
             "market": md.get("market"), "category": md.get("category"),
             "power": md.get("power_mode"), "model": md.get("declared_model"),
@@ -107,12 +115,14 @@ for uid, u in inputs.items():
         "ours": ({"label": ours[uid].get("label"), "app": ours[uid].get("applicability"),
                   "reason": ours[uid].get("reason", ""), "code": ours[uid].get("reason_code"),
                   "status": ours[uid].get("execution_status"),
+                  "error": ours[uid].get("error_code"),
                   "artifact": ours[uid].get("artifact_version"),
                   "trace": ours[uid].get("trace_id"),
                   "latency": ours[uid].get("latency_ms"),
                   "cost": ours[uid].get("cost_units"),
                   "ev": [{"mid": e.get("material_id"), "page": e.get("page_index"),
-                          "fact": e.get("fact", ""), "bbox": e.get("bbox")}
+                          "fact": e.get("fact", ""), "bbox": e.get("bbox"),
+                          "rule_quote": e.get("rule_quote")}
                          for e in (ours[uid].get("evidence") or [])]}
                  if uid in ours else None),
         "evidence": ev,

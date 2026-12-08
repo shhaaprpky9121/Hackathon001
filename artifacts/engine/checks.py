@@ -101,6 +101,8 @@ def serials_unique(serials):
 
 
 def normalize_unit(pair, units):
+    if isinstance(pair, dict) and {"value", "unit"} <= pair.keys():
+        pair = [pair["value"], pair["unit"]]
     if not isinstance(pair, list) or len(pair) != 2:
         raise TypeError("expected [value, unit]")
     value, unit = pair
@@ -279,6 +281,11 @@ def evaluate(expression, data):
 
 def run(task, facts, params):
     """Return the stage, result and specific checks used for the decision."""
+    if task.get("rule_id") == "R005":
+        supplement = facts.get("unobscured_same_field")
+        if isinstance(supplement, dict):
+            exists = supplement.get("exists")
+            facts = {**facts, "unobscured_same_field": exists if type(exists) is bool else None}
     data = {"task": task, "facts": facts}
     gate = evaluate(params["applies_when"], data)
     if gate is False:
