@@ -6,51 +6,67 @@
 九种边界情况全部按协议处理：重复输出整单元 invalid、error 仍占分母、
 非法标签计 invalid、错版本 invalid、额外单元不进分母、空集合返回 null。
 """
+from collections import defaultdict
+
 from metric_core import metric
 
 PLUGIN_ID = "o2.quality"
-PLUGIN_VERSION = "1.1.0"
+PLUGIN_VERSION = "1.2.0"
 SCHEMA_VERSION = "1.3.1"
 
 
-def _finite_or_none(x):
-    if x is None:
-        return None
-    if isinstance(x, float) and (x != x or x in (float("inf"), float("-inf"))):
-        return None
-    return x
+def score_metrics(score):
+    keys = ("accuracy", "machine_review_rate", "machine_accuracy",
+            "applicability_accuracy", "label_only_accuracy", "quality",
+            "correct_decisive_coverage")
+    counts = ("all", "correct", "invalid", "missing", "error", "extraneous",
+              "binary_truth", "binary_correct", "unidentified_invalid_records")
+    return {**{key: score[key] for key in keys},
+            "counts": {key: score[key] for key in counts}}
 
 
 def evaluate(inputs, outputs, references, context):
     ctx = context or {}
     versions = ctx.get("artifact_versions")
-
     m = metric(references, outputs, inputs, versions)
+    tasks = {task["audit_unit_id"]: task for task in inputs}
+    predictions = defaultdict(list)
+    for row in outputs:
+        if isinstance(row, dict) and isinstance(row.get("audit_unit_id"), str):
+            predictions[row["audit_unit_id"]].append(row)
 
-    # 逐单元诊断：只给出结论与问题码，不张贴整条记录
-    diagnostics = []
+    by_rule = defaultdict(list)
     correct = set(m["correct_ids"])
-    for uid in sorted(m["outcomes"]):
-        item = {"audit_unit_id": uid, "outcome": m["outcomes"][uid], "correct": uid in correct}
-        if uid in m["issues"]:
-            item["issues"] = m["issues"][uid]
-        diagnostics.append(item)
+    diagnostics = []
+    for ref in references:
+        uid = ref["audit_unit_id"]
+        rule = (ref["rule_id"], ref["rule_version"])
+        by_rule[rule].append(ref)
+        rows = predictions[uid]
+        row = rows[0] if len(rows) == 1 else {}
+        outcome = m["outcomes"][uid]
+        issues = list(m["issues"].get(uid, []))
+        if outcome in ("pass", "reject", "ambiguous"):
+            if row.get("label") != ref["label"]:
+                issues.append("label_mismatch")
+            if row.get("applicability") != ref["applicability"]:
+                issues.append("applicability_mismatch")
+        diagnostics.append({
+            "audit_unit_id": uid, "rule_id": rule[0], "rule_version": rule[1],
+            "outcome": outcome, "correct": uid in correct, "issues": issues,
+            "expected": {key: ref[key] for key in ("label", "applicability")},
+            "actual": {key: row.get(key) for key in (
+                "label", "applicability", "reason_code", "reason", "execution_status")},
+            "prediction_count": len(rows),
+        })
 
-    metrics = {
-        "accuracy": _finite_or_none(m["accuracy"]),
-        "machine_review_rate": _finite_or_none(m["machine_review_rate"]),
-        "machine_accuracy": _finite_or_none(m["machine_accuracy"]),
-        "applicability_accuracy": _finite_or_none(m["applicability_accuracy"]),
-        "label_only_accuracy": _finite_or_none(m["label_only_accuracy"]),
-        "quality": _finite_or_none(m["quality"]),
-        "correct_decisive_coverage": _finite_or_none(m["correct_decisive_coverage"]),
-        # 计数便于核对，也便于评委一眼看出「分母是多少」
-        "counts": {
-            "all": m["all"], "correct": m["correct"], "invalid": m["invalid"],
-            "missing": m["missing"], "error": m["error"], "extraneous": m["extraneous"],
-            "binary_truth": m["binary_truth"], "binary_correct": m["binary_correct"],
-        },
-    }
+    rule_versions = []
+    for (rule_id, rule_version), group in sorted(by_rule.items()):
+        ids = [ref["audit_unit_id"] for ref in group]
+        result = metric(group, [row for uid in ids for row in predictions[uid]],
+                        [tasks[uid] for uid in ids], versions)
+        rule_versions.append({"rule_id": rule_id, "rule_version": rule_version,
+                              "metrics": score_metrics(result)})
 
     errors = []
     if m["all"] == 0:
@@ -64,7 +80,8 @@ def evaluate(inputs, outputs, references, context):
         "plugin_id": PLUGIN_ID,
         "plugin_version": PLUGIN_VERSION,
         "input_schema_version": SCHEMA_VERSION,
-        "metrics": metrics,
+        "metrics": score_metrics(m),
+        "rule_versions": rule_versions,
         "diagnostics": diagnostics,
         "errors": errors,
     }
