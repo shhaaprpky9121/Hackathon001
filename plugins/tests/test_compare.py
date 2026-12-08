@@ -26,7 +26,7 @@ def check(name, cond, detail=""):
 
 
 def task(uid, version="3.0"):
-    return {"audit_unit_id": uid, "rule_id": "B001", "rule_version": version,
+    return {"audit_unit_id": uid, "sample_id": uid, "rule_id": "B001", "rule_version": version,
             "review_date": "2026-06-15", "metadata": {},
             "materials": [{"material_id": "m1", "page_index": 1,
                            "relative_path": "assets/a.png",
@@ -87,12 +87,11 @@ def main():
     check("3.1 组未变化 1", c2["groups"]["B001@3.1"]["unchanged"] == 1, str(c2["groups"]["B001@3.1"]))
 
     print("[3] 质量插件缺席时降级")
-    real = evalcli._quality_metric
-    evalcli._quality_metric = lambda: None
-    c3 = evalcli.compare(baseline, inputs, current, refs)
+    from unittest.mock import patch
+    with patch.object(evalcli.loader, "registry", return_value={"plugins": {}}):
+        c3 = evalcli.compare(baseline, inputs, current, refs)
     check("标记不可用", c3.get("available") is False)
     check("给出原因而不是抛错", bool(c3.get("reason")))
-    evalcli._quality_metric = real
 
     print("[4] 基线全部正确 → 只应出现 unchanged")
     base_ok = [pred("u1", "pass"), pred("u2", "pass"), pred("u3", "reject"),

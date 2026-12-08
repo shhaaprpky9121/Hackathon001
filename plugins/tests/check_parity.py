@@ -34,7 +34,8 @@ import quality as official  # noqa: E402
 FIELDS = ["all", "correct", "invalid", "missing", "error", "extraneous",
           "binary_truth", "binary_correct", "accuracy", "machine_review_rate",
           "machine_accuracy", "applicability_accuracy", "quality",
-          "correct_decisive_coverage"]
+          "correct_decisive_coverage", "label_only_accuracy", "unidentified_invalid_records",
+          "outcomes", "issues", "correct_ids"]
 
 LABELS = ["pass", "reject", "ambiguous"]
 APPS = ["applicable", "not_applicable", "unknown"]
@@ -113,12 +114,18 @@ def main():
     for i in range(rounds):
         n = rng.choice([0, 1, 3, 5, 8, 13])
         tasks, refs, preds = make_case(rng, n)
+        versions = None
+        if i % 2:
+            versions = {f"{t['rule_id']}@{t['rule_version']}": rng.choice(["art-v1", "wrong"])
+                        for t in tasks if rng.random() < 0.6}
+        if i % 3 == 0:
+            preds.append(None)
         try:
-            mine = metric_core.metric(refs, preds, tasks)
+            mine = metric_core.metric(refs, preds, tasks, versions)
         except Exception as e:  # noqa: BLE001
             mine = {"__error__": repr(e)}
         try:
-            theirs = official.metric(refs, preds, tasks)
+            theirs = official.metric(refs, preds, tasks, versions)
         except Exception as e:  # noqa: BLE001
             theirs = {"__error__": repr(e)}
 
