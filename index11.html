@@ -527,6 +527,7 @@ tr:hover td{background:#f5f7ff}
 .pop{border:1px solid var(--line);border-radius:12px;padding:6px;width:214px;box-shadow:0 16px 40px rgba(14,17,22,.18)}
 .pop button{border-radius:8px;height:36px;padding:0 10px}
 .pop .now{font-size:10.5px;color:var(--accent);font-weight:600}
+.pop .pop-hint{font-size:11px;color:var(--muted2);line-height:1.65;padding:7px 9px 9px;border-bottom:1px solid var(--line);margin-bottom:4px}
 
 .toast{border-radius:999px;padding:12px 24px;font-size:13px;box-shadow:0 14px 34px rgba(0,0,0,.28);background:#0e1116}
 .guide-mask{background:rgba(14,17,22,.5);backdrop-filter:blur(4px)}
@@ -861,10 +862,10 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
 .topbar .role-chip{width:auto;margin:0;padding:7px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:12px;font-weight:500;box-shadow:0 1px 2px rgba(14,17,22,.04);gap:8px;color:var(--ink)}
 .topbar .role-chip:hover{background:#fff;border-color:var(--line2);box-shadow:0 4px 14px rgba(14,17,22,.07)}
 .topbar .role-chip i{width:7px;height:7px;flex:0 0 7px;background:var(--accent)}
-.topbar .role-chip.fixed{cursor:default;background:var(--mist);box-shadow:none}
-.topbar .role-chip.fixed i{background:var(--muted)}
-.topbar .role-chip.fixed:hover{border-color:var(--line);box-shadow:none}
-.topbar .role-chip.fixed .caret{display:none}
+.topbar .role-chip.fixed{cursor:pointer;background:#fff;box-shadow:0 1px 2px rgba(14,17,22,.04)}
+.topbar .role-chip.fixed i{background:var(--accent)}
+.topbar .role-chip.fixed:hover{border-color:var(--line2);box-shadow:0 4px 14px rgba(14,17,22,.07)}
+.topbar .role-chip.fixed .caret{display:inline-block}
 .topbar .role-chip .caret{color:var(--muted);margin-left:2px}
 @media(max-width:720px){.topbar{margin:-8px 0 10px}.topbar .role-chip{font-size:11.5px}}
 
@@ -890,6 +891,15 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
 .pchk-task .w{font-size:11.5px;color:var(--muted2);margin-top:3px;line-height:1.6}
 .pchk-task .r{font-size:10.5px;color:var(--muted);margin-top:4px;word-break:break-all}
 .pchk-empty{font-size:12px;color:var(--muted2);line-height:1.7}
+/* 两个入口两套色：商家紫、平台绿 —— 页面底色与侧栏一起分色 */
+body[data-role="merchant"]{
+  background:radial-gradient(920px 460px at 4% -12%,#e9e1ff 0%,rgba(233,225,255,0) 62%),
+             radial-gradient(760px 380px at 102% -6%,#f4efff 0%,rgba(244,239,255,0) 60%),var(--bg)}
+body[data-role="platform"]{
+  background:radial-gradient(920px 460px at 4% -12%,#d9f6e8 0%,rgba(217,246,232,0) 62%),
+             radial-gradient(760px 380px at 102% -6%,#e8fbf3 0%,rgba(232,251,243,0) 60%),var(--bg)}
+body[data-role="merchant"] aside{background:linear-gradient(180deg,#f2ebff 0%,#f8f4ff 38%,#ffffff 100%)}
+body[data-role="platform"] aside{background:linear-gradient(180deg,#e2f8ee 0%,#f2fdf8 38%,#ffffff 100%)}
 /* 两个入口两套色：商家紫、平台绿 */
 body[data-role="merchant"]{--accent:#6a4cf5;--accent-soft:#f0ecff;--accent-rgb:106,76,245}
 body[data-role="platform"]{--accent:#0e9a6a;--accent-soft:#e9f8f2;--accent-rgb:14,154,106}
@@ -3720,6 +3730,27 @@ function openRolePop(ev){
 }
 function closeRolePop(){ const p = $("#role-pop"); if (p) p.remove(); }
 
+function openFixedRolePop(ev){
+  ev && ev.stopPropagation();
+  closeRolePop();
+  const other = ROLE === "merchant"
+    ? {href: "/admin", t: "平台工作台", d: "平台侧", c: "#0e9a6a"}
+    : {href: "/merchant", t: "商家工作台", d: "商家侧", c: "#6a4cf5"};
+  const box = document.createElement("div");
+  box.className = "pop"; box.id = "role-pop";
+  box.innerHTML =
+    `<div class="pop-hint">入口已固定为「${esc(ROLES[ROLE].label)}」。要换一侧，从另一个入口进（共用同一件、同一套判定）。</div>` +
+    `<button onclick="location.href='${other.href}'"><i style="background:${other.c}"></i>切到${esc(other.t)}` +
+    `<span class="now">${esc(other.d)}</span></button>` +
+    `<button onclick="location.href='/'"><i></i>回到入口页<span class="now">选择身份</span></button>`;
+  document.body.appendChild(box);
+  const chip = $("#role-chip").getBoundingClientRect();
+  const w = box.offsetWidth || 248;
+  box.style.left = Math.max(12, chip.right + window.scrollX - w) + "px";
+  box.style.top = (chip.bottom + window.scrollY + 6) + "px";
+  setTimeout(() => document.addEventListener("click", closeRolePop, {once:true}), 0);
+}
+
 function enterRole(role, opts){
   opts = opts || {};
   if (!ROLES[role]) return;
@@ -3732,9 +3763,9 @@ function enterRole(role, opts){
   if (opts.fixed) {
     const chip = $("#role-chip");
     if (chip) {
-      chip.onclick = null;
-      chip.style.cursor = "default";
-      chip.title = "当前入口已固定：「" + ROLES[role].label + "」。要换一侧，请回到入口页";
+      chip.onclick = openFixedRolePop;
+      chip.style.cursor = "pointer";
+      chip.title = "入口已固定为「" + ROLES[role].label + "」，点这里换一侧或回入口页";
       chip.classList.add("fixed");
     }
     const sub = document.querySelector(".brand-row .brand span");
