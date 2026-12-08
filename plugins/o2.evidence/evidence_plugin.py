@@ -110,6 +110,7 @@ def evaluate(inputs, outputs, references, context):
         "material_missing": 0, "page_out_of_range": 0, "bbox_invalid": 0,
         "fact_empty": 0, "unit_unknown": 0,
         "supported": 0, "unsupported": 0, "unverifiable": 0,
+        "with_bbox": 0,
     }
     diagnostics = []
     errors = []
@@ -149,9 +150,12 @@ def evaluate(inputs, outputs, references, context):
                 cnt["page_out_of_range"] += 1
                 unit_issues.append(f"evidence[{i}]:page_out_of_range:{page!r}")
 
-            if "bbox" in e and e["bbox"] is not None and not _bbox_ok(e["bbox"]):
-                cnt["bbox_invalid"] += 1
-                unit_issues.append(f"evidence[{i}]:bbox_invalid")
+            if e.get("bbox") is not None:
+                if _bbox_ok(e["bbox"]):
+                    cnt["with_bbox"] += 1
+                else:
+                    cnt["bbox_invalid"] += 1
+                    unit_issues.append(f"evidence[{i}]:bbox_invalid")
 
             fact = e.get("fact")
             if not isinstance(fact, str) or not fact.strip():
@@ -188,8 +192,11 @@ def evaluate(inputs, outputs, references, context):
         "fact_empty_count": cnt["fact_empty"],
         # ② 内容是否被支持：分母只算「真的核验过」的
         "content_verified_count": verified,
-        "grounded_rate": rate(cnt["supported"], verified),
+        "verification_coverage": rate(verified, total),   # 核验覆盖率：核验过的占全部证据
+        "grounded_rate": rate(cnt["supported"], verified),  # 已核验证据支持率：只对核验过的下结论
         "content_unsupported_count": cnt["unsupported"],
+        # ③ 能不能定位：证据带框的比例（框合法才算）
+        "bbox_coverage": rate(cnt["with_bbox"], total),
         # ③ 诚实计数：核验不了多少条，就不该假装核验过
         "unverifiable_count": cnt["unverifiable"],
         "grounded_claim_without_verification": 0,

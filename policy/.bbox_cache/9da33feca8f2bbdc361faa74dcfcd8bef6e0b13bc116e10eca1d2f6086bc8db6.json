@@ -1,0 +1,16 @@
+{
+ "image_sha256": "a8fd8bcbf8a8e9f5266d67ab503287f51a34ebe297c6876510c2bd10eb9117a1",
+ "anchors": [
+  "EDU-753"
+ ],
+ "boxes": {
+  "EDU-753": [
+   0.08,
+   0.211,
+   0.25,
+   0.259
+  ]
+ },
+ "source": "model_locate",
+ "model": "deepseek-chat"
+}

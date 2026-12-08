@@ -83,6 +83,93 @@ def build_manifest():
     }
 
 
+def find_package():
+    """公开开发集所在目录：交付包里也要找得到，找不到就报清楚。"""
+    for candidate in (ROOT / "O2_AI商品审核官_资料包", ROOT / "O2_提交包" / "O2_AI商品审核官_资料包"):
+        if (candidate / "03_公开开发集" / "inputs" / "audit_inputs.jsonl").is_file():
+            return candidate
+    for candidate in sorted(ROOT.glob("O2_*资料包")):
+        if (candidate / "03_公开开发集" / "inputs" / "audit_inputs.jsonl").is_file():
+            return candidate
+    return None
+
+
+PACKAGE_DIR = find_package()
+BATCHES = {}
+if PACKAGE_DIR:
+    PUB = PACKAGE_DIR / "03_公开开发集"
+    BATCHES["public"] = {
+        "label": "公开开发集 64 单元",
+        "inputs": PUB / "inputs" / "audit_inputs.jsonl",
+        "references": PUB / "references" / "audit_gold.jsonl",
+        "assets_root": PUB / "inputs",
+        "outputs_prefix": "公开集64单元_",
+    }
+PLUGIN_IDS = ("o2.quality", "o2.evidence")
+PLUGIN_ALIAS = {"quality": "o2.quality", "evidence": "o2.evidence"}
+
+
+def newest_outputs(prefix):
+    runs = sorted((ROOT / "output" / "runs").glob(prefix + "*.jsonl"),
+                  key=lambda p: p.stat().st_mtime)
+    return runs[-1] if runs else None
+
+
+def handle_evaluate(body):
+    """实时跑评估：前端给批次和插件开关，这里调现成的 evaluate_cli.py。"""
+    name = body.get("batch") or "public"
+    spec = BATCHES.get(name)
+    if not spec:
+        return 400, {"ok": False, "error": "没有这个批次：%s" % name,
+                     "batches": [{"id": k, "label": v["label"]} for k, v in BATCHES.items()]}
+    outputs = newest_outputs(spec["outputs_prefix"])
+    if outputs is None:
+        return 400, {"ok": False, "error": "该批次还没有跑测结果（output/runs 里没有 %s*.jsonl）"
+                                               % spec["outputs_prefix"]}
+
+    wanted = body.get("plugins") or {}
+    disabled = []
+    for pid, on in wanted.items():
+        norm = PLUGIN_ALIAS.get(pid, pid)
+        if norm not in PLUGIN_IDS:
+            return 400, {"ok": False, "error": "未知插件：%s" % pid}
+        if not on:
+            disabled.append(norm)
+
+    out = ROOT / "output" / "runs" / ("插件评测_实时_%s.json" % time.strftime("%Y%m%d_%H%M%S"))
+    cmd = [sys.executable, "-B", str(ROOT / "plugins" / "evaluate_cli.py"),
+           "--plugin", "all",
+           "--inputs", str(spec["inputs"]), "--outputs", str(outputs),
+           "--references", str(spec["references"]), "--out", str(out),
+           "--assets-root", str(spec["assets_root"])]
+    if disabled:
+        cmd += ["--disable", ",".join(disabled)]
+    started = time.time()
+    proc = subprocess.run(cmd, cwd=str(ROOT / "plugins"), capture_output=True, text=True,
+                          timeout=600)
+    duration_ms = round((time.time() - started) * 1000, 1)
+    if proc.returncode != 0 or not out.is_file():
+        return 500, {"ok": False, "error": "评估失败", "duration_ms": duration_ms,
+                     "stderr": (proc.stderr or proc.stdout or "").strip()[-800:]}
+    report = json.loads(out.read_text(encoding="utf-8"))
+    disabled_report = report.get("disabled") or {}
+    return 200, {
+        "ok": True,
+        "batch": {"id": name, "label": spec["label"],
+                  "inputs": spec["inputs"].name, "outputs": outputs.name,
+                  "units": (report.get("inputs") or {}).get("counts", {}).get("inputs")},
+        "duration_ms": duration_ms,
+        "report_file": str(out.relative_to(ROOT)),
+        "report": report,
+        # 每个插件本轮被调了几次：禁用的记 0，不假装跑过
+        "invocations": {pid: (0 if pid in disabled_report else 1)
+                        for pid in report.get("summary", {})},
+        "disabled": {pid: v.get("reason") for pid, v in disabled_report.items()},
+        "warnings": [e.get("code") for item in (report.get("summary") or {}).values()
+                     for e in item.get("errors") or []],
+    }
+
+
 def write_materials(materials, workdir):
     """前端给的是 base64（不是 data_url），落盘后返回任务材料列表。"""
     out = []
@@ -114,7 +201,7 @@ def attach_context(task, materials):
     return task
 
 
-def run_infer(task, facts, workdir):
+def run_infer(task, facts, workdir, evidence=None):
     (workdir / "inputs.jsonl").write_text(json.dumps(task, ensure_ascii=False) + "\n", encoding="utf-8")
     out = workdir / "out.jsonl"
     cmd = [sys.executable, "-B", str(POLICY / "app.py"), "infer",
@@ -122,10 +209,9 @@ def run_infer(task, facts, workdir):
            "--artifacts", str(ARTIFACTS), "--out", str(out)]
     if facts:
         facts = dict(facts)                      # 不动机器里的事实字典
-        evidence = body.get("evidence") or facts.pop("_evidence", []) or []
         (workdir / "facts.jsonl").write_text(
             json.dumps({"audit_unit_id": task["audit_unit_id"], "facts": facts,
-                        "evidence": evidence}, ensure_ascii=False) + "\n",
+                        "evidence": evidence or []}, ensure_ascii=False) + "\n",
             encoding="utf-8")
         cmd += ["--facts", str(workdir / "facts.jsonl")]
     started = time.time()
@@ -163,12 +249,8 @@ def handle_audit(body):
         }
         attach_context(task, materials)
         facts = body.get("facts")
-        if facts:
-            facts = dict(facts)
-            ev = body.get("evidence") or []
-            if ev:
-                facts["_evidence"] = ev
-        row = run_infer(task, facts, workdir)
+        evidence = body.get("evidence") or []
+        row = run_infer(task, facts, workdir, evidence)
         row.pop("_elapsed_ms", None)
         # 页面要能说清"这条结论是缓存回放还是在线识图、花了多久"
         row["observe_mode"] = MANIFEST["observe_mode"]
@@ -214,6 +296,12 @@ class Handler(BaseHTTPRequestHandler):
                                     "observe_mode": m["observe_mode"]})
         if path == "/api/policy/builds":
             return self._send(200, build_manifest())
+        if path == "/api/policy/batches":
+            return self._send(200, {"ok": True, "batches": [
+                {"id": k, "label": v["label"],
+                 "outputs": (newest_outputs(v["outputs_prefix"]) or {}).name
+                 if newest_outputs(v["outputs_prefix"]) else None}
+                for k, v in BATCHES.items()]})
         return self._static(path)
 
     def do_POST(self):
@@ -223,6 +311,12 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length) or b"{}")
         except ValueError:
             return self._send(400, {"ok": False, "error": "请求不是合法 JSON"})
+        if path == "/api/policy/evaluate":
+            try:
+                code, payload = handle_evaluate(body)
+            except Exception as err:
+                code, payload = 500, {"ok": False, "error": str(err)[:600]}
+            return self._send(code, payload)
         if path == "/api/policy/audit":
             try:
                 code, payload = handle_audit(body)

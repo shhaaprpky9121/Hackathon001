@@ -22,6 +22,18 @@ INCLUDE_FILES = [
     "output/requirements.txt",
     "规则台账_62行判定口径补全.xlsx",
 ]
+# 实时评估要用的公开开发集：输入清单、93 张图、参考答案、最小对接样例的规则/配置
+PUBLIC = "O2_AI商品审核官_资料包"
+PUBLIC_DIRS = [
+    PUBLIC + "/03_公开开发集/inputs",
+    PUBLIC + "/04_最小对接样例",
+]
+PUBLIC_FILES = [
+    PUBLIC + "/03_公开开发集/references/audit_gold.jsonl",
+    PUBLIC + "/03_公开开发集/reference_predictions.jsonl",
+    PUBLIC + "/03_公开开发集/metric_reference.py",
+    PUBLIC + "/03_公开开发集/README.md",
+]
 # output 里只带结论性文件，备份台账与旧构建目录不进包
 OUTPUT_ALLOW = {
     "README_提交.md", "requirements.txt",
@@ -63,7 +75,16 @@ def collect():
             rel = path.relative_to(ROOT)
             if want(rel):
                 files.append(rel)
-    for f in INCLUDE_FILES:
+    for d in PUBLIC_DIRS:
+        base = ROOT / d
+        if not base.is_dir():
+            continue
+        for path in base.rglob("*"):
+            if path.is_file():
+                rel = path.relative_to(ROOT)
+                if want(rel):
+                    files.append(rel)
+    for f in INCLUDE_FILES + PUBLIC_FILES:
         p = ROOT / f
         if p.is_file():
             files.append(Path(f))
@@ -77,12 +98,17 @@ def check(files):
         "artifacts/engine/policy.json", "artifacts/artifact_manifest.json",
         "index11.html", "index11_server.py", "index11-data.js", "report_data.js",
         "output/README_提交.md",
+        PUBLIC + "/03_公开开发集/inputs/audit_inputs.jsonl",
+        PUBLIC + "/03_公开开发集/references/audit_gold.jsonl",
+        "policy/engine/locate.py",
+        PUBLIC + "/03_公开开发集/inputs/assets/s016a70c6df81721c582e6d4edd80d0a2/fb0bde5cb891e840528ef6463750aa4cf.png",
     ]
     paths = {f.as_posix() for f in files}
     missing = [r for r in required if r not in paths]
     cache = [p for p in paths if "/.observe_cache/" in p]
+    bbox = [p for p in paths if "/.bbox_cache/" in p]
     print(f"文件数：{len(files)}")
-    print(f"观察缓存：{len(cache)} 条")
+    print(f"观察缓存：{len(cache)} 条　证据框缓存：{len(bbox)} 条")
     if missing:
         print("缺少必需文件：\n  " + "\n  ".join(missing))
         return False

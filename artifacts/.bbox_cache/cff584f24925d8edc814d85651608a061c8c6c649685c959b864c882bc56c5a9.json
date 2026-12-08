@@ -1,0 +1,9 @@
+{
+ "image_sha256": "00f57cb75064853ef12373b3397288b7e5b021363ae61efc548d05d9a2db9d3f",
+ "anchors": [
+  "2029-01-01"
+ ],
+ "boxes": {},
+ "source": "model_locate",
+ "model": "deepseek-chat"
+}

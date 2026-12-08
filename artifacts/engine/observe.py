@@ -12,6 +12,7 @@ import subprocess
 import urllib.request
 from pathlib import Path
 
+import locate
 from contracts import safe_relative, strict_loads
 
 
@@ -225,7 +226,7 @@ def _to_cache(record, task):
     return {"facts": record.get("facts", {}), "evidence": evidence, "source": "model"}
 
 
-def _from_cache(cached, task):
+def _from_cache(cached, task, input_dir):
     """回放时把材料序号换回当前任务的 material_id。"""
     materials = task["materials"]
     page_to_mid = {}
@@ -250,7 +251,9 @@ def _from_cache(cached, task):
             continue
         seen.add(signature)
         evidence.append(item)
-    return {"facts": cached.get("facts", {}), "evidence": evidence}
+    record = {"facts": cached.get("facts", {}), "evidence": evidence}
+    # 事实原样不动，只把这条事实在图上的位置补上（定位缓存里有才补）
+    return locate.attach(record, task, input_dir, _read_material)
 
 
 def _cache_load(key):
@@ -289,7 +292,7 @@ def observe(task, policy, input_dir, model):
     key = fingerprint(task, policy, input_dir, shape)
     cached = _cache_load(key)
     if cached is not None:
-        return _from_cache(cached, task)
+        return _from_cache(cached, task, input_dir)
     if not model or not os.environ.get("OPENAI_BASE_URL"):
         raise ObservationError("observation_gateway_not_configured")
     context = {
@@ -335,5 +338,5 @@ def observe(task, policy, input_dir, model):
             continue
         record = _ensure_evidence(_sanitize(record, task), task)
         _cache_store(key, _to_cache(record, task))
-        return record
+        return locate.attach(record, task, input_dir, _read_material)
     raise last_error

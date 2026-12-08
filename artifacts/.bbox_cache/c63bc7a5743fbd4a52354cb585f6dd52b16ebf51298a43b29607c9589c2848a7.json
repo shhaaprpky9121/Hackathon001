@@ -1,0 +1,23 @@
+{
+ "image_sha256": "a1a5c2b37237a1eb674da271c8bd02948d033d063a4d87a8aa0e6cbc4145ab47",
+ "anchors": [
+  "EDU-753",
+  "QLAB-753826"
+ ],
+ "boxes": {
+  "EDU-753": [
+   0.137,
+   0.185,
+   0.307,
+   0.226
+  ],
+  "QLAB-753826": [
+   0.137,
+   0.259,
+   0.396,
+   0.3
+  ]
+ },
+ "source": "model_locate",
+ "model": "deepseek-chat"
+}

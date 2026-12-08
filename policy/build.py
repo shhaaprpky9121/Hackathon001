@@ -107,7 +107,8 @@ def build(out_dir, rules_path=None, config_path=None):
     # 规则总则与补充说明供标注/识图提示词复用；model 为模型名
     model_config = {k: config[k] for k in ("model", "general", "supplement") if k in config}
     (eng / "model_config.json").write_text(json.dumps(model_config), encoding="utf-8")
-    for f in ("decide.py", "normalize.py", "generic.py", "checks.py", "observe.py"):
+    for f in ("decide.py", "normalize.py", "generic.py", "checks.py", "observe.py",
+              "locate.py"):
         shutil.copy2(SRC / "engine" / f, eng / f)
     # 提交包里没有官方资料包，回退到 policy/contracts.py（与官方同源副本）
     official = PACKAGE / "02_协议与评分" / "校验工具" / "contracts.py"
@@ -135,6 +136,14 @@ def build(out_dir, rules_path=None, config_path=None):
         shutil.rmtree(cache_dst)
     if cache_src.is_dir() and any(cache_src.glob("*.json")):
         shutil.copytree(cache_src, cache_dst)
+
+    # 证据框定位缓存同理：事实不变，只多带一份"这行字在图上的位置"
+    box_src = SRC / ".bbox_cache"
+    box_dst = out / ".bbox_cache"
+    if box_dst.exists():
+        shutil.rmtree(box_dst)
+    if box_src.is_dir() and any(box_src.glob("*.json")):
+        shutil.copytree(box_src, box_dst)
     return manifest
 
 

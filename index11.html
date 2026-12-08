@@ -485,8 +485,15 @@ tr:hover td{background:#fcfcfc}
         <div class="card grow" id="plug-b"></div>
       </div>
       <div class="card">
-        <div class="row" style="margin-bottom:16px">
-          <button class="primary" id="btn-eval">运行评估</button>
+        <div class="row" style="margin-bottom:16px;gap:10px">
+          <button class="primary" id="btn-eval">运行评估（实时）</button>
+          <button class="sm" id="btn-eval-offline">查看离线报告</button>
+          <span class="grow"></span>
+          <span class="note" id="eval-batch">批次：公开开发集 64 单元</span>
+        </div>
+        <div class="note" style="margin-bottom:14px;color:var(--muted2)">
+          实时评估会把当前插件开关传给本地服务，在隔离进程里跑一遍 evaluate_cli.py，报告落到 output/runs/；
+          离线报告是事先跑好的同一口径结果，用来对比“开关不同会差多少”。
         </div>
         <div id="eval-out"></div>
       </div>
@@ -577,6 +584,15 @@ function canonJson(o){
 }
 const expanded = new Set();
 const runtime = { manifest: null, pending: null, automatic: false };
+async function policyPost(path, body){
+  if (location.protocol === "file:") throw new Error("请通过本地审核服务打开此页");
+  const response = await fetch("/api/policy/" + path, {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "审核服务请求失败");
+  return data;
+}
 async function policyApi(path, options){
   if (location.protocol === "file:") throw new Error("请通过本地审核服务打开此页");
   const response = await fetch("/api/policy/" + path, options);
@@ -860,9 +876,12 @@ function pickUnit(uid){
 function renderDetail(){
   const u = unitBy(cur);
   const mat = u.mats.find(m => m.mid === curMat) || u.mats[0];
-  const evs = u.evidence.filter(e => e.mid === mat.mid);
   const g = u.gold;
   const o = u.ours || null;          // 本引擎本轮真实结论；没有时退回参考
+  // 证据优先用本引擎这一轮的（含我们自己定位出来的框），没有才退回公开样例标注
+  const pool = (o && o.ev && o.ev.length) ? o.ev : u.evidence;
+  const mine = Boolean(o && o.ev && o.ev.length);
+  const evs = pool.filter(e => e.mid === mat.mid);
   const shown = o || g;
   const boxes = evs.map((e, i) => {
     if (!e.bbox) return "";
@@ -870,7 +889,7 @@ function renderDetail(){
     return `<div class="box" data-i="${i}" style="left:${x0*100}%;top:${y0*100}%;width:${(x1-x0)*100}%;height:${(y1-y0)*100}%"><span class="n">${i+1}</span></div>`;
   }).join("");
   const tabs = u.mats.map(m => {
-    const n = u.evidence.filter(e => e.mid === m.mid).length;
+    const n = pool.filter(e => e.mid === m.mid).length;
     return `<button class="sm ${m.mid === mat.mid ? "primary" : ""}" onclick="switchMat('${m.mid}')">${m.role === "certificate_pages" ? "证明材料" : "包装照片"} · ${n} 条证据</button>`;
   }).join(" ");
   const rule = D.rules.find(r => r.id === u.rule && r.version === u.version) || {};
@@ -893,7 +912,9 @@ function renderDetail(){
         <div style="flex:1 1 320px;min-width:300px">
           <div class="row" style="margin-bottom:8px;gap:6px">${tabs}</div>
           <div class="stage" id="stage"><img src="${mat.path}" alt="材料">${boxes}</div>
-          <div class="note" style="margin-top:6px">${mat.role === "certificate_pages" ? "证明材料" : "包装照片"} · 第 ${mat.page} 页 · 框为公开样例标注位置；本引擎本轮 ${o ? (o.ev || []).filter(e => e.mid === mat.mid).length : 0} 条证据${o && (o.ev || []).some(e => e.mid === mat.mid && e.bbox) ? "（带框）" : ""}</div>
+          <div class="note" style="margin-top:6px">${mat.role === "certificate_pages" ? "证明材料" : "包装照片"} · 第 ${mat.page} 页 ·
+            ${mine ? `框为本引擎定位（本张图 ${evs.filter(e => e.bbox).length}/${evs.length} 条带框）` : "框为公开样例标注位置"}
+            ${!mine && o ? `；本引擎本轮 ${(o.ev || []).filter(e => e.mid === mat.mid).length} 条证据` : ""}</div>
         </div>
         <div style="flex:1 1 300px;min-width:280px">
           <div class="card" style="margin:0 0 10px;padding:10px 12px">
@@ -1090,46 +1111,104 @@ function plugHtml(p){
       <div class="note">${p.desc}</div>
     </div></div>`;
 }
-/* 运行评估：读 plugins/evaluate_cli.py 生成的真实报告 */
-$("#btn-eval").onclick = () => {
-  const R = window.EVAL_REPORTS, out = $("#eval-out");
-  if (!R) { out.innerHTML = '<div class="note">当前未载入插件评估报告。</div>'; return; }
-  const combo = (S.plugins.a ? "1" : "0") + (S.plugins.b ? "1" : "0");
-  const rep = R[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
-  // 报告按插件 ID 建键：o2.quality / o2.evidence
-  const q = rep.summary["o2.quality"], e = rep.summary["o2.evidence"];
-  const num = v => (v === null || v === undefined) ? "—" : v;
-  const rate = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
-  const kv = rows => `<table><tbody>${rows.map(([k,v]) =>
-    `<tr><td style="width:240px;color:#8a8a8a">${k}</td><td class="mono">${num(v)}</td></tr>`).join("")}</tbody></table>`;
-  const off = Object.keys(rep.disabled || {});
+/* 运行评估：两条路——实时跑、看离线报告；指标口径统一在这儿解释一次 */
+const METRIC_NAME = {
+  reference_validity_rate:"引用有效率", verification_coverage:"核验覆盖率",
+  grounded_rate:"已核验证据支持率", bbox_coverage:"证据带框率"
+};
+const EVAL_SOURCE = {gateway:"在线识图",cache:"观察缓存回放",none:"未接识图"};
+const rate3 = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
+const plain = v => (v === null || v === undefined) ? "—" : v;
+const kvRows = rows => `<table><tbody>${rows.map(([k,v,note]) =>
+  `<tr><td style="width:200px;color:#8a8a8a">${k}</td><td class="mono" style="width:110px">${v}</td>
+   <td class="note" style="color:#8a8a8a">${note || ""}</td></tr>`).join("")}</tbody></table>`;
+
+function evalBody(rep, meta){
+  const q = (rep.summary || {})["o2.quality"], e = (rep.summary || {})["o2.evidence"];
+  const qKeys = (q && q.metrics) || {};
+  const eKeys = (e && e.metrics) || {};
   const qHtml = q ? `
     <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${rate(q.metrics.accuracy)}</div></div>
-      <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${rate(q.metrics.correct_decisive_coverage)}</div></div>
-      <div class="kpi"><div class="l">Q = 0.7A + 0.3U</div><div class="v">${rate(q.metrics.quality)}</div></div>
+      <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${rate3(qKeys.accuracy)}</div></div>
+      <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${rate3(qKeys.correct_decisive_coverage)}</div></div>
+      <div class="kpi"><div class="l">Q = 0.7A + 0.3U</div><div class="v">${rate3(qKeys.quality)}</div></div>
     </div>
-    ${kv([["单元总数", q.metrics.counts.all], ["合法且正确", q.metrics.counts.correct],
-          ["非法 invalid", q.metrics.counts.invalid], ["缺失 missing", q.metrics.counts.missing],
-          ["执行错误 error", q.metrics.counts.error], ["额外单元", q.metrics.counts.extraneous]])}`
-    : '<div class="note">结论质量插件已禁用：0 次调用，无报告。</div>';
-  const eHtml = e ? kv([["证据条目", e.metrics.evidence_total],
-      ["引用有效率", rate(e.metrics.reference_validity_rate)],
-      ["材料不存在", e.metrics.material_missing_count],
-      ["页码越界", e.metrics.page_out_of_range_count],
-      ["坐标非法", e.metrics.bbox_invalid_count],
-      ["内容可核验率", rate(e.metrics.grounded_rate)],
-      ["无法核验", e.metrics.unverifiable_count]])
-    : '<div class="note">证据依据插件已禁用：0 次调用，无报告。</div>';
-  const src = (window.EVAL_REPORTS && window.EVAL_REPORTS._source) || {};
-  out.innerHTML = `
-    <div class="note" style="margin-bottom:6px">评测对象：<b>${esc(src.label || "未标注来源")}</b>　｜　参考答案 ${esc(src.references || "audit_gold.jsonl")}</div>
-    <div class="note" style="margin-bottom:14px">报告由 evaluate_cli.py 在隔离进程中生成　只读校验：${rep.readonly_ok ? "通过" : "失败"}　输入 ${rep.counts && rep.counts.inputs} 单元</div>
+    ${kvRows([["单元总数", plain(qKeys.counts && qKeys.counts.all)],
+              ["合法且正确", plain(qKeys.counts && qKeys.counts.correct)],
+              ["非法 invalid", plain(qKeys.counts && qKeys.counts.invalid)],
+              ["缺失 missing", plain(qKeys.counts && qKeys.counts.missing)],
+              ["执行错误 error", plain(qKeys.counts && qKeys.counts.error)],
+              ["额外单元", plain(qKeys.counts && qKeys.counts.extraneous)]])}`
+    : '<div class="note">结论质量插件未启用：本轮 0 次调用，没有报告。</div>';
+
+  const eHtml = e ? `
+    ${kvRows([
+      ["证据条目", plain(eKeys.evidence_total)],
+      [METRIC_NAME.reference_validity_rate, rate3(eKeys.reference_validity_rate), "材料存在、页码在范围、坐标合法"],
+      [METRIC_NAME.verification_coverage, rate3(eKeys.verification_coverage),
+        "核验过的证据 / 全部证据；位图没有文本层，要 OCR 或视觉模型才能核验"],
+      [METRIC_NAME.grounded_rate, rate3(eKeys.grounded_rate), "只对核验过的那部分下结论，没核验过就留空"],
+      [METRIC_NAME.bbox_coverage, rate3(eKeys.bbox_coverage), "证据带框的比例；框是定位出来的，不是编的"],
+      ["无法核验 unverifiable", plain(eKeys.unverifiable_count)],
+      ["材料不存在", plain(eKeys.material_missing_count)],
+      ["页码越界", plain(eKeys.page_out_of_range_count)],
+      ["坐标非法", plain(eKeys.bbox_invalid_count)],
+    ])}
+    <div class="note" style="margin-top:8px;color:#8a8a8a">
+      核验覆盖率和已核验证据支持率是两个分母：前者看“验了多少”，后者看“验过的里面有多少站得住”。
+      本轮纯图片材料没有文本层，核验覆盖率 ${rate3(eKeys.verification_coverage)}，所以支持率显示 “—”，
+      不是 0 分——接上 OCR/视觉模型后这两个数才有意义。
+    </div>`
+    : '<div class="note">证据依据插件未启用：本轮 0 次调用，没有报告。</div>';
+
+  const head = meta && meta.head ? meta.head : "";
+  const foot = meta && meta.foot ? meta.foot : "";
+  return `${head}
+    <div class="note" style="margin-bottom:14px">报告由 evaluate_cli.py 在隔离进程里生成　
+      只读校验：${(rep.readonly_ok ?? (rep.inputs && rep.inputs.readonly_ok)) ? "通过" : "失败"}　输入 ${(rep.inputs && rep.inputs.counts && rep.inputs.counts.inputs)
+      || (rep.counts && rep.counts.inputs) || "—"} 单元</div>
     <div class="card-hd"><span class="ttl">结论质量 · o2.quality</span></div>${qHtml}
     <div class="card-hd" style="margin-top:20px"><span class="ttl">证据依据 · o2.evidence</span></div>${eHtml}
-    <div class="note" style="margin-top:14px">调用次数：o2.quality ${S.plugins.a ? 1 : 0}　o2.evidence ${S.plugins.b ? 1 : 0}</div>`;
+    ${foot}`;
+}
+
+/* 实时：把开关传给本地服务，跑一次真的 */
+$("#btn-eval").onclick = async () => {
+  const out = $("#eval-out"), btn = $("#btn-eval");
+  btn.disabled = true; const label = btn.textContent; btn.textContent = "评估中…";
+  out.innerHTML = '<div class="note">正在隔离进程里跑 evaluate_cli.py（公开集 64 单元）…</div>';
+  try {
+    const data = await policyPost("evaluate", {batch: "public",
+      plugins: {"o2.quality": Boolean(S.plugins.a), "o2.evidence": Boolean(S.plugins.b)}});
+    const inv = data.invocations || {};
+    const warns = (data.warnings || []).filter(Boolean);
+    const head = `<div class="note" style="margin-bottom:6px">批次：<b>${esc(data.batch.label)}</b>　
+        输出：${esc(data.batch.outputs)}　｜　耗时 ${(data.duration_ms / 1000).toFixed(2)} s　｜　
+        报告：<span class="mono">${esc(data.report_file)}</span></div>`;
+    const foot = `<div class="note" style="margin-top:14px">本轮调用次数：o2.quality ${inv["o2.quality"] ?? 0}　
+        o2.evidence ${inv["o2.evidence"] ?? 0}　${warns.length ? "｜　警告：" + esc(warns.join("、")) : ""}
+        ${Object.keys(data.disabled || {}).length ? "｜　禁用：" + esc(Object.keys(data.disabled).join("、")) : ""}</div>`;
+    out.innerHTML = evalBody(data.report, {head, foot});
+    if ($("#eval-batch")) $("#eval-batch").textContent = `批次：${data.batch.label} · ${data.batch.outputs}`;
+  } catch (error) {
+    out.innerHTML = `<div class="note">实时评估没跑起来：${esc(error.message)}<br>
+      需要服务端能找到公开开发集与跑测结果。可先用「查看离线报告」。</div>`;
+  } finally { btn.disabled = false; btn.textContent = label; }
 };
 
+/* 离线：读事前跑好的那份，看点开关会差多少 */
+$("#btn-eval-offline").onclick = () => {
+  const R = window.EVAL_REPORTS, out = $("#eval-out");
+  if (!R) { out.innerHTML = '<div class="note">当前未载入离线报告（report_data.js）。</div>'; return; }
+  const combo = (S.plugins.a ? "1" : "0") + (S.plugins.b ? "1" : "0");
+  const rep = R[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
+  const src = R._source || {};
+  const head = `<div class="note" style="margin-bottom:6px">评测对象：<b>${esc(src.label || "未标注来源")}</b>　｜　
+      参考答案 ${esc(src.references || "audit_gold.jsonl")}</div>`;
+  const foot = `<div class="note" style="margin-top:14px">离线报告固定为 1 次调用 / 插件；开关不同对应不同那份。
+      ${R._note ? esc(R._note) : ""}</div>`;
+  out.innerHTML = evalBody(rep, {head, foot});
+};
 
 /* ---------- 审核工作台 ---------- */
 const DS = {photos: [], nextMaterial: 1, lastResult: null, revision: 0};
