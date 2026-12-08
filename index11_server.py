@@ -19,7 +19,6 @@ import base64
 import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -109,19 +108,22 @@ if PACKAGE_DIR:
         "inputs": PUB / "inputs" / "audit_inputs.jsonl",
         "references": PUB / "references" / "audit_gold.jsonl",
         "assets_root": PUB / "inputs",
-        "outputs_prefix": "公开集64单元_",
+        "outputs": ROOT / "output" / "runs" / "公开集64单元_含框回放_20261208.jsonl",
+        "source": "组织方公开教学集 · 本引擎缓存回放预测",
+        "artifact_manifest": ROOT / "artifacts" / "artifact_manifest.json",
+        "policy_bundle": ROOT / "artifacts" / "engine" / "policy.json",
     }
 PLUGIN_IDS = ("o2.quality", "o2.evidence")
 PLUGIN_ALIAS = {"quality": "o2.quality", "evidence": "o2.evidence"}
 
 
-def newest_outputs(prefix):
-    def order(path):
-        date = re.search(r"_([0-9]{8})$", path.stem)
-        return (date.group(1) if date else "", path.stat().st_mtime_ns, path.name)
-
-    runs = (p for p in (ROOT / "output" / "runs").glob(prefix + "*.jsonl") if p.is_file())
-    return max(runs, key=order, default=None)
+def describe_batch(name, spec):
+    return {
+        "id": name, "label": spec["label"], "source": spec["source"],
+        "inputs": spec["inputs"].name, "references": spec["references"].name,
+        "outputs": spec["outputs"].name if spec["outputs"].is_file() else None,
+        "assets_base": "/" + spec["assets_root"].relative_to(ROOT).as_posix(),
+    }
 
 
 def panel_plugins():
@@ -141,9 +143,9 @@ def handle_evaluate(body):
     spec = BATCHES.get(name) if isinstance(name, str) else None
     if not spec:
         return 400, {"ok": False, "error": "没有这个评估批次"}
-    outputs = newest_outputs(spec["outputs_prefix"])
-    if outputs is None or not all(spec[key].is_file() for key in ("inputs", "references")):
-        return 400, {"ok": False, "error": "该批次缺少任务、预测或参考答案"}
+    outputs = spec["outputs"]
+    if not all(spec[key].is_file() for key in ("inputs", "references", "outputs", "artifact_manifest", "policy_bundle")):
+        return 400, {"ok": False, "error": "该批次缺少任务、预测、参考答案或冻结的构建产物"}
 
     wanted = body.get("plugins", {})
     if not isinstance(wanted, dict):
@@ -167,7 +169,9 @@ def handle_evaluate(body):
            "--plugin", ",".join(installed),
            "--inputs", str(spec["inputs"]), "--outputs", str(outputs),
            "--references", str(spec["references"]), "--out", str(out),
-           "--assets-root", str(spec["assets_root"])]
+           "--assets-root", str(spec["assets_root"]),
+           "--artifact-manifest", str(spec["artifact_manifest"]),
+           "--policy-bundle", str(spec["policy_bundle"])]
     if disabled:
         cmd += ["--disable", ",".join(disabled)]
     started = time.monotonic()
@@ -185,9 +189,7 @@ def handle_evaluate(body):
     invocations.update({pid: skip["invocations"] for pid, skip in report["disabled"].items()})
     return 200, {
         "ok": True,
-        "batch": {"id": name, "label": spec["label"],
-                  "inputs": spec["inputs"].name, "outputs": outputs.name,
-                  "units": report["inputs"]["counts"]["inputs"]},
+        "batch": {**describe_batch(name, spec), "units": report["inputs"]["counts"]["inputs"]},
         "duration_ms": duration_ms,
         "report_file": str(out.relative_to(ROOT)),
         "report": report,
@@ -308,8 +310,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _static(self, path):
         rel = "index11.html" if path in ("/", "/index11.html") else path.lstrip("/")
-        target = (ROOT / unquote(rel)).resolve()
-        if not str(target).startswith(str(ROOT)) or not target.is_file():
+        target = (ROOT / rel).resolve()
+        if not target.is_relative_to(ROOT) or not target.is_file():
             return self._send(404, {"ok": False, "error": "not found"})
         ext = target.suffix.lower()
         ctype = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
@@ -328,9 +330,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/policy/batches":
             batches = []
             for name, spec in BATCHES.items():
-                outputs = newest_outputs(spec["outputs_prefix"])
-                batches.append({"id": name, "label": spec["label"],
-                                "outputs": outputs.name if outputs else None})
+                batches.append(describe_batch(name, spec))
             return self._send(200, {"ok": True, "batches": batches, "plugins": panel_plugins()})
         return self._static(path)
 

@@ -1092,8 +1092,8 @@ function bindDiff(){
 
 /* ---------- 插件配置 ---------- */
 const PLUG = [
-  { k:"a", id:"o2.quality", name:"结论质量插件", desc:"计算 A / U / Q，并诊断缺失、非法预测和版本不符。" },
-  { k:"b", id:"o2.evidence", name:"证据依据插件", desc:"检查材料、源页和坐标，核验材料中的事实。" }
+  { k:"a", id:"o2.quality", name:"结论质量插件", desc:"按比赛口径计算 A、M、U、Q，逐规则版本定位错误。" },
+  { k:"b", id:"o2.evidence", name:"证据依据插件", desc:"从原材料核实可读事实，复算有可靠输入的规则条件，并展示证据出处。" }
 ];
 const evaluation = {busy:false, plugins:null, batch:null, loading:null, status:""};
 function pluginSwitches(){
@@ -1164,6 +1164,123 @@ const kvRows = rows => `<table><tbody>${rows.map(([k,v,note]) =>
   `<tr><td style="width:200px;color:#8a8a8a">${esc(k)}</td><td class="mono" style="width:110px">${esc(v)}</td>
    <td class="note" style="color:#8a8a8a">${esc(note)}</td></tr>`).join("")}</tbody></table>`;
 
+const evidenceStatus = {
+  supported:"原材料文字已核实", unsupported:"原材料文字未支持",
+  unverifiable:"内容待复核", not_evaluated:"引用有误，未核验"
+};
+const evidenceReason = {
+  fact_not_confirmed_by_ocr:"OCR 未在引用范围确认完整陈述", ocr_failed:"识字失败",
+  ocr_disabled:"未启用 OCR", ocr_backend_unavailable:"本环境缺少 OCR",
+  pdf_text_has_no_coordinates:"PDF 文本没有区域坐标", pdf_text_unavailable:"未读到 PDF 页文本",
+  material_file_missing:"原材料文件缺失", invalid_material_path:"材料路径无效",
+  fact_not_found_in_pdf:"PDF 页文本未找到完整陈述"
+};
+const evidenceIssue = {
+  missing_output:"缺少预测", duplicate_output:"重复预测", rule_version_mismatch:"规则版本不符",
+  invalid_evidence_array:"证据格式不符", no_material_evidence:"未提交材料证据",
+  invalid_evidence_fields:"证据字段格式不符", material_not_found:"材料不存在",
+  page_out_of_range:"源页错误", bbox_invalid:"坐标错误", fact_empty:"事实空白",
+  duplicate_evidence:"重复引用", fact_mismatch:"事实不符"
+};
+const factNames = {
+  primary_model:"主型号", declared_model:"申报型号", batch:"批次号",
+  package_model:"包装型号", package_number:"包装材料编号", certificate_number:"证明材料编号",
+  coverage_model:"覆盖型号", issued_date:"签发日", valid_from:"有效起始日", valid_to:"有效截止日",
+  front_weight:"正面标称重量", back_weight:"背面标称重量", withdrawal_date:"撤回日",
+  review_date:"审核基准日期", market:"申报市场", category:"申报类别", product_category:"申报类别",
+  power_mode:"申报供电方式", package_longest_edge_mm:"申报最长边（mm）", threshold_mm:"规则阈值（mm）", power_type:"申报供电方式", power_supply:"申报供电方式",
+  is_single_pack:"是否单件", is_practice_box:"是否练习盒", is_multi_pack:"是否套装"
+};
+function resultPair(result){
+  return [result?.label, result?.applicability].filter(Boolean).join(" / ") || "—";
+}
+function formatFact(value){
+  return value == null ? "待核实" : typeof value === "string" ? value : Array.isArray(value)
+    && value.every(x => typeof x === "string") ? value.join(" ") : JSON.stringify(value);
+}
+function assetEvidenceSource(row, base, box){
+  const parts = typeof row.relative_path === "string" ? row.relative_path.split("/") : [];
+  if (!base || parts[0] !== "assets" || parts.some(part => !part || part === "." || part === ".." || /[\\:\x00]/.test(part))) return "";
+  const url = base.split("/").concat(parts).map(encodeURIComponent).join("/");
+  const pdf = row.media_type === "application/pdf";
+  const hasBox = Array.isArray(box) && box.length === 4 && box.every(n => typeof n === "number" && n >= 0 && n <= 1)
+    && box[0] < box[2] && box[1] < box[3];
+  const mark = hasBox ? `<div class="box" aria-hidden="true" style="left:${box[0]*100}%;top:${box[1]*100}%;width:${(box[2]-box[0])*100}%;height:${(box[3]-box[1])*100}%"></div>` : "";
+  return `<a href="${url}${pdf ? "#page=" + Number(row.page_index) : ""}" target="_blank" rel="noopener">打开原材料</a>
+    ${!pdf && ["image/png","image/jpeg"].includes(row.media_type)
+      ? `<div class="stage" style="width:min(420px,100%);margin-top:6px"><img src="${url}" loading="lazy" alt="源材料第 ${esc(row.page_index)} 页">${mark}</div>` : ""}`;
+}
+function evidenceDetail(unit, batch){
+  if (!unit.prediction) {
+    return `<div class="note">${esc((unit.issues || []).map(code => evidenceIssue[code] || code).join("、") || "该单元没有可回查报告。")}</div>`;
+  }
+  const p = unit.prediction;
+  const checks = (unit.rule_checks || []).filter(c => c.status !== "unknown" || Object.keys(c.inputs).length);
+  const verified = unit.verified_facts || [];
+  const assetBase = batch?.assets_base;
+  const names = key => factNames[key.split(".").at(-1)] || key.replace(/^(task\.|facts\.|metadata\.)+/g, "");
+  const checkRows = checks.map(c => {
+    const status = c.kind === "priority" ? "触发优先分支"
+      : ({met:"成立", not_met:"不成立", unknown:"待核实"})[c.status];
+    const values = Object.entries(c.inputs).map(([key,value]) => `${names(key)} = ${formatFact(value)}`);
+    return [c.name, status, values.join("；")];
+  });
+  const checked = verified.map(f => `<div class="evidence-item">
+    <b>${esc(factNames[f.field] || f.field)} · ${esc(formatFact(f.value))}</b>
+    <div class="note">${esc(f.method === "pdf_text" ? "PDF 文本" : "OCR 原文")} ${esc(f.text)}${f.conflicting ? " · 同名字段存在冲突，待复核" : ""}</div>
+    <div class="note">源页 ${esc(f.page_index)} · <span class="mono">${esc(f.material_id)}</span>${f.bbox ? " · OCR 定位" : ""}</div>
+    ${assetEvidenceSource(f, assetBase, f.bbox)}
+    </div>`).join("");
+  const citations = (unit.evidence || []).map(e => {
+    const codes = (e.issues || []).map(code => evidenceIssue[code] || code);
+    const reason = evidenceReason[e.content_reason];
+    return `<div class="evidence-item"><b>${esc(e.fact || "无有效事实")}</b>
+      <div class="note">${esc(evidenceStatus[e.content_status] || "待复核")}${reason ? " · " + esc(reason) : ""}${codes.length ? " · " + esc(codes.join("、")) : ""}</div>
+      <div class="note">${esc(roleNames[e.role] || "材料")} · 源页 ${esc(plain(e.page_index))} · <span class="mono">${esc(e.material_id)}</span>${e.bbox && !e.issues?.length ? " · 引擎定位" : ""}</div>
+      ${assetEvidenceSource(e, assetBase, e.bbox)}
+      ${e.verified_fragments?.length ? `<ul>${e.verified_fragments.map(fragment => `<li>原材料文字片段 ${esc(fragment.text)}</li>`).join("")}</ul>` : ""}
+    </div>`;
+  }).join("");
+  const manual = "布局、遮挡、材料关系或完整性等判断，需要结合原材料和规则原文复核。";
+  return `<div style="margin:10px 0"><b>${esc(unit.rule_id)} v${esc(unit.rule_version)} · ${esc(resultPair(p))}</b>
+    <div>${esc(p.reason || "无审核理由")}</div>
+    <div class="note">原因码 ${esc(plain(p.reason_code))} · 产物 ${esc(plain(p.artifact_version))} · 轨迹 <span class="mono">${esc(plain(p.trace_id))}</span></div></div>
+    ${unit.rule_quotes?.length ? `<details><summary>规则原文</summary>${unit.rule_quotes.map(quote => `<p style="white-space:pre-wrap">${esc(quote)}</p>`).join("")}</details>` : ""}
+    <div class="card-hd" style="margin-top:10px"><span class="ttl">事实与规则条件</span></div>
+    ${checkRows.length ? kvRows(checkRows) : `<div class="note">${unit.policy_version_matches ? "本单元尚无可复算的规则条件。" : "本轮缺少与预测产物同版本的规则配置。"}</div>`}
+    <div class="note" style="margin-top:5px">${manual}</div>
+    ${checked ? `<details open style="margin-top:10px"><summary>从原材料独立读出的事实（${verified.length}）</summary>${checked}</details>` : ""}
+    <details open style="margin-top:10px"><summary>审核结果引用的材料和事实（${unit.evidence_total || 0}）</summary>
+      ${citations || '<p class="note">这条预测未引用材料。可查看适用性条件和审核理由。</p>'}</details>`;
+}
+function wireEvidenceDetail(report, batch){
+  const select = $("#eval-evidence-unit");
+  if (!select) return;
+  const units = report.plugins["o2.evidence"].report.diagnostics;
+  const hasMaterial = c => Object.entries(c.inputs).some(([key, value]) => key.startsWith("facts.") && value != null);
+  const disputed = units.findIndex(unit => unit.rule_checks?.some(c => c.kind === "requirement" && c.status === "not_met" && hasMaterial(c)));
+  const withFacts = units.findIndex(unit => unit.verified_facts?.length);
+  select.value = String(disputed >= 0 ? disputed : Math.max(0, withFacts));
+  const render = () => { $("#eval-evidence-detail").innerHTML = evidenceDetail(units[Number(select.value)], batch); };
+  select.addEventListener("change", render);
+  render();
+}
+
+function qualityBreakdown(q){
+  if (!q?.rule_versions?.length) return "";
+  const groups = q.rule_versions.map(g => `<tr><td>${esc(g.rule_id)} v${esc(g.rule_version)}</td>
+    <td>${esc(g.metrics.counts.correct)} / ${esc(g.metrics.counts.all)}</td>
+    <td>${rate3(g.metrics.accuracy)}</td><td>${rate3(g.metrics.correct_decisive_coverage)}</td><td>${rate3(g.metrics.quality)}</td></tr>`).join("");
+  const errors = q.diagnostics.filter(row => !row.correct).map(row => `<tr>
+    <td>${esc(row.rule_id)} v${esc(row.rule_version)}<div class="mono">${esc(row.audit_unit_id)}</div></td>
+    <td>${esc(resultPair(row.actual))}</td><td>${esc(resultPair(row.expected))}</td>
+    <td>${esc(row.issues.join("、") || row.outcome)}</td></tr>`).join("");
+  return `<details open style="margin-top:10px"><summary>按规则版本查看</summary>
+    <table><thead><tr><th>规则版本</th><th>正确 / 总数</th><th>A</th><th>U</th><th>Q</th></tr></thead><tbody>${groups}</tbody></table></details>
+    <details ${errors ? "open" : ""} style="margin-top:10px"><summary>错例与无效结果（${q.diagnostics.filter(r => !r.correct).length}）</summary>
+      ${errors ? `<table><thead><tr><th>审核单元</th><th>引擎预测</th><th>公开参考</th><th>诊断</th></tr></thead><tbody>${errors}</tbody></table>` : '<p class="note">本次所有参考单元均正确。</p>'}</details>`;
+}
+
 function evalBody(rep, meta){
   const q = (rep.summary || {})["o2.quality"], e = (rep.summary || {})["o2.evidence"];
   const problem = pid => {
@@ -1172,36 +1289,50 @@ function evalBody(rep, meta){
     if (meta.unavailable?.includes(pid)) return '<div class="note">服务端未安装此插件，本轮调用 0 次。</div>';
     return '<div class="note">本次配置未启用此插件。</div>';
   };
+  const qReport = rep.plugins?.["o2.quality"]?.report;
+  const evidenceUnits = rep.plugins?.["o2.evidence"]?.report?.diagnostics || [];
   const qKeys = (q && q.metrics) || {};
   const eKeys = (e && e.metrics) || {};
   const qHtml = q && !rep.plugins?.["o2.quality"]?.meta?.error_code ? `
     <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${rate3(qKeys.accuracy)}</div></div>
-      <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${rate3(qKeys.correct_decisive_coverage)}</div></div>
+      <div class="kpi"><div class="l">U 真值为确定结论时的正确率</div><div class="v">${rate3(qKeys.correct_decisive_coverage)}</div></div>
       <div class="kpi"><div class="l">Q = 0.7A + 0.3U</div><div class="v">${rate3(qKeys.quality)}</div></div>
     </div>
     ${kvRows([["单元总数", plain(qKeys.counts && qKeys.counts.all)],
               ["合法且正确", plain(qKeys.counts && qKeys.counts.correct)],
+              ["M 机审率", rate3(qKeys.machine_review_rate), "合法 pass / reject 单元占冻结分母的比例"],
+              ["U 的分母", plain(qKeys.counts?.binary_truth), "公开参考为 pass / reject 的单元数"],
               ["非法 invalid", plain(qKeys.counts && qKeys.counts.invalid)],
               ["缺失 missing", plain(qKeys.counts && qKeys.counts.missing)],
               ["执行错误 error", plain(qKeys.counts && qKeys.counts.error)],
-              ["额外单元", plain(qKeys.counts && qKeys.counts.extraneous)]])}`
+              ["额外单元", plain(qKeys.counts && qKeys.counts.extraneous)]])}
+    ${qualityBreakdown(qReport)}`
     : problem("o2.quality");
 
   const eHtml = e && !rep.plugins?.["o2.evidence"]?.meta?.error_code ? `
     ${kvRows([
       ["证据条目", plain(eKeys.evidence_total)],
+      ["核实了材料事实的单元", plain(eKeys.units_with_read_facts)],
+      ["复算了材料规则条件的单元", plain(eKeys.units_with_material_checks)],
+      ["图像核验方式", eKeys.ocr_backend ?? "未启用或不可用"],
       [METRIC_NAME.reference_validity_rate, rate3(eKeys.reference_validity_rate), "材料存在、页码在范围、坐标合法"],
       [METRIC_NAME.verification_coverage, rate3(eKeys.verification_coverage),
         "核验过的证据 / 全部证据；位图没有文本层，要 OCR 或视觉模型才能核验"],
-      [METRIC_NAME.grounded_rate, rate3(eKeys.grounded_rate), "只对核验过的那部分下结论，没核验过就留空"],
+      [METRIC_NAME.grounded_rate, rate3(eKeys.grounded_rate), "已核验引用中，原材料文字支持该陈述的比例"],
       [METRIC_NAME.bbox_coverage, rate3(eKeys.bbox_coverage), "有效定位框 / 全部证据"],
       ["无法核验 unverifiable", plain(eKeys.unverifiable_count)],
       ["材料不存在", plain(eKeys.material_missing_count)],
       ["页码越界", plain(eKeys.page_out_of_range_count)],
       ["坐标非法", plain(eKeys.bbox_invalid_count)],
     ])}
-    ${eKeys.grounded_rate == null ? '<div class="note" style="margin-top:8px">本轮没有已核验内容，支持率留空。</div>' : ""}`
+    ${evidenceUnits.length && ("units_with_read_facts" in eKeys) ? `<div style="margin-top:14px">
+      <label for="eval-evidence-unit"><b>查看单元证据</b></label>
+      <select id="eval-evidence-unit" style="max-width:100%;margin:0 0 8px 8px">
+        ${evidenceUnits.map((u, i) => `<option value="${i}">${esc(u.rule_id || "未识别")} ${esc(u.rule_version || "")} · ${esc(u.prediction?.label || "待复核")} · ${esc(u.audit_unit_id || "无 ID")}</option>`).join("")}
+      </select>
+      <div id="eval-evidence-detail"></div></div>`
+      : '<div class="note" style="margin-top:8px">运行实时评估可查看逐单元事实和原材料。</div>'}`
     : problem("o2.evidence");
 
   const head = meta && meta.head ? meta.head : "";
@@ -1229,13 +1360,15 @@ $("#btn-eval").onclick = async () => {
     evaluation.plugins = data.report.registry?.discovered ?? evaluation.plugins;
     const path = data.report_file.split("/").map(encodeURIComponent).join("/");
     const head = `<div class="note" style="margin-bottom:6px">实时评估 · <b>${esc(data.batch.label)}</b> ·
-      ${esc(data.batch.outputs)} · 耗时 ${(data.duration_ms / 1000).toFixed(2)} s ·
-      <a href="${path}" download>下载本轮报告</a></div>`;
+      ${esc(data.batch.source)} · 用于自评调试 · 耗时 ${(data.duration_ms / 1000).toFixed(2)} s ·
+      <a href="${path}" download>下载本轮报告</a></div>
+      <div class="note" style="margin-bottom:8px">任务 ${esc(data.batch.inputs)} · 参考 ${esc(data.batch.references)} · 预测 ${esc(data.batch.outputs)}。公开开发集不参与排名。</div>`;
     const counts = PLUG.map(p => `${p.name} <span data-invocations="${p.id}">${esc(data.invocations?.[p.id] ?? 0)}</span> 次`);
     const warns = [...new Set((data.warnings || []).filter(Boolean))];
     const foot = `<div class="note" style="margin-top:14px">本轮实际调用 · ${counts.join(" · ")}
       ${warns.length ? " · 评估诊断 " + esc(warns.join("、")) : ""}</div>`;
     out.innerHTML = evalBody(data.report, {head, foot, unavailable:data.unavailable});
+    wireEvidenceDetail(data.report, data.batch);
     evaluation.status = Object.values(plugins).some(Boolean)
       ? "评估结束。修改开关后可重新运行。"
       : "两个插件均已关闭，本轮调用 0 次。";
