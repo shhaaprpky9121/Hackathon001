@@ -264,7 +264,7 @@ def evaluate(inputs, outputs, references, context):
             "bbox_localized_count": counts["bbox_localized"],
             "bbox_coverage": rate(counts["bbox_localized"], total),
             "content_verified_count": verified,
-            "content_verification_rate": rate(verified, total),
+            "verification_coverage": rate(verified, total),
             "grounded_rate": rate(counts["supported"], verified),
             "content_unsupported_count": counts["unsupported"],
             "unverifiable_count": counts["unverifiable"],

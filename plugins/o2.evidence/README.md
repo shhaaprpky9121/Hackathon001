@@ -8,7 +8,7 @@
 |---|---|
 | `reference_validity_rate` | 结构合法条目 / 证据总数。一条证据有多处问题时，非法条目只计一次，每种问题仍分别计数。 |
 | `bbox_coverage` | 带有效坐标且通过结构检查的证据 / 证据总数。省略坐标合法，显式 `null` 非法。 |
-| `content_verification_rate` | 已判断文本支持或不支持的条目 / 证据总数。 |
+| `verification_coverage` | 已判断文本支持或不支持的条目 / 证据总数。 |
 | `grounded_rate` | 文本支持的条目 / 已核验条目。分母为零时返回 `null`。 |
 | `unverifiable_count` | 结构有效但缺少可核验证据的条数。 |
 | `content_not_evaluated_count` | 引用结构非法而跳过内容核验的条数。 |
