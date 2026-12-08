@@ -160,10 +160,12 @@ tr:hover td{background:#fcfcfc}
 
 /* 插件 */
 .plug{display:flex;gap:16px;align-items:flex-start}
-.sw{width:38px;height:20px;border:1px solid var(--line2);background:var(--paper);position:relative;cursor:pointer;flex:0 0 38px;transition:.15s}
+.sw{width:38px;height:20px;padding:0;border:1px solid var(--line2);background:var(--paper);position:relative;cursor:pointer;flex:0 0 38px;transition:.15s}
 .sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;background:var(--muted);transition:left .15s,background .15s}
 .sw.on{background:var(--ink);border-color:var(--ink)}
 .sw.on i{left:20px;background:#fff}
+.sw:not(.on):hover{background:var(--mist)}
+.sw:disabled{opacity:.55;cursor:default}
 .th{display:inline-block;padding:0 6px;border:1px solid var(--line);font-size:10.5px;color:var(--muted2)}
 
 /* 通用 */
@@ -491,10 +493,7 @@ tr:hover td{background:#fcfcfc}
           <span class="grow"></span>
           <span class="note" id="eval-batch">批次：公开开发集 64 单元</span>
         </div>
-        <div class="note" style="margin-bottom:14px;color:var(--muted2)">
-          实时评估会把当前插件开关传给本地服务，在隔离进程里跑一遍 evaluate_cli.py，报告落到 output/runs/；
-          离线报告是事先跑好的同一口径结果，用来对比“开关不同会差多少”。
-        </div>
+        <div id="eval-status" class="note" style="margin-bottom:14px" role="status"></div>
         <div id="eval-out"></div>
       </div>
     </section>
@@ -524,6 +523,7 @@ const S = Object.assign({
   plugins: { a: true, b: true },
   running: {}
 }, JSON.parse(localStorage.getItem(KEY) || "{}"));
+S.plugins = {a: S.plugins?.a !== false, b: S.plugins?.b !== false};
 function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
 
 const $ = s => document.querySelector(s);
@@ -772,7 +772,10 @@ function go(v){
   if (v === "build") renderBuild();
   if (v === "detail" && !$("#detail-body").dataset.done) pickUnit(D.units[0].uid);
   if (v === "diff") renderDiff();
-  if (v === "plugin") renderPlugin();
+  if (v === "plugin") {
+    renderPlugin();
+    refreshEvaluationOptions();
+  }
   if (v === "sop") renderSop();
 }
 document.querySelectorAll(".nav").forEach(n => n.onclick = () => go(n.dataset.v));
@@ -1089,25 +1092,64 @@ function bindDiff(){
 
 /* ---------- 插件配置 ---------- */
 const PLUG = [
-  { k:"a", id:"o2.quality", ver:"1.0.0", name:"结论质量插件", desc:"计算 A / U / Q 与九种边界情形。" },
-  { k:"b", id:"o2.evidence", ver:"1.0.0", name:"证据依据插件", desc:"核验引用的材料、页码与坐标，并判断内容是否支持。" }
+  { k:"a", id:"o2.quality", name:"结论质量插件", desc:"计算 A / U / Q，并诊断缺失、非法预测和版本不符。" },
+  { k:"b", id:"o2.evidence", name:"证据依据插件", desc:"检查材料、源页和坐标，核验材料中的事实。" }
 ];
-function renderPlugin(){
-  $("#plug-a").innerHTML = plugHtml(PLUG[0]);
-  $("#plug-b").innerHTML = plugHtml(PLUG[1]);
-  document.querySelectorAll(".sw").forEach(el => el.onclick = () => {
-    const k = el.dataset.k; S.plugins[k] = !S.plugins[k]; save(); renderPlugin();
-    toast(S.plugins[k] ? "插件已启用" : "插件已禁用，调用次数归 0");
+const evaluation = {busy:false, plugins:null, batch:null, loading:null, status:""};
+function pluginSwitches(){
+  return Object.fromEntries(PLUG.map(p => [p.id, S.plugins[p.k]]));
+}
+function refreshEvaluationOptions(){
+  if (evaluation.loading || location.protocol === "file:") return evaluation.loading;
+  evaluation.loading = policyApi("batches").then(data => {
+    evaluation.plugins = data.plugins;
+    evaluation.batch = data.batches.find(batch => batch.id === "public");
+    if (!evaluation.status) evaluation.status = evaluation.batch?.outputs
+      ? "开关在下次实时评估时生效。"
+      : "公开开发集缺少跑测结果，可查看离线报告。";
+  }).catch(() => {
+    if (!evaluation.status) evaluation.status = "无法读取本地评估服务，仍可查看离线报告。";
+  }).finally(() => {
+    evaluation.loading = null;
+    renderPlugin();
   });
-  $("#n-plug").textContent = String(Object.values(S.plugins).filter(Boolean).length);
+  return evaluation.loading;
+}
+function renderPlugin(){
+  for (const p of PLUG) {
+    const card = $("#plug-" + p.k);
+    card.innerHTML = plugHtml(p);
+    const toggle = card.querySelector("button[role=switch]");
+    toggle.onclick = () => {
+      if (evaluation.busy) return;
+      S.plugins[p.k] = !S.plugins[p.k];
+      save();
+      $("#eval-out").textContent = "";
+      evaluation.status = "设置已更新。点击「运行评估」应用当前开关。";
+      renderPlugin();
+      card.querySelector("button[role=switch]").focus();
+    };
+  }
+  $("#n-plug").textContent = String(PLUG.filter(p => S.plugins[p.k]).length);
+  $("#btn-eval").disabled = evaluation.busy || location.protocol === "file:";
+  $("#btn-eval").textContent = evaluation.busy ? "评估中…" : "运行评估（实时）";
+  $("#btn-eval-offline").disabled = evaluation.busy;
+  $("#eval-out").setAttribute("aria-busy", evaluation.busy);
+  if (evaluation.batch?.outputs)
+    $("#eval-batch").textContent = `批次：${evaluation.batch.label} · ${evaluation.batch.outputs}`;
+  $("#eval-status").textContent = location.protocol === "file:"
+    ? "当前为离线页面。通过本地审核服务打开后可实时评估。"
+    : evaluation.status;
 }
 function plugHtml(p){
-  const on = S.plugins[p.k];
+  const on = S.plugins[p.k], installed = evaluation.plugins?.[p.id];
   return `<div class="plug">
-    <div class="sw ${on ? "on" : ""}" data-k="${p.k}"><i></i></div>
+    <button type="button" role="switch" aria-label="${p.name}" aria-checked="${on}"
+      class="sw ${on ? "on" : ""}" ${evaluation.busy ? "disabled" : ""}><i aria-hidden="true"></i></button>
     <div class="grow">
       <div class="row"><b>${p.name}</b><span class="chip ${on ? "c-pass" : "c-wait"}">${on ? "已启用" : "已禁用"}</span></div>
-      <div class="mono" style="margin:4px 0 8px">${p.id} · v${p.ver} · schema 1.3.1</div>
+      <div class="mono" style="margin:4px 0 8px">${p.id}${installed ? ` · v${esc(installed.plugin_version)} · schema ${esc(installed.input_schema_version)}`
+        : evaluation.plugins ? " · 服务端未安装" : ""}</div>
       <div class="note">${p.desc}</div>
     </div></div>`;
 }
@@ -1116,18 +1158,23 @@ const METRIC_NAME = {
   reference_validity_rate:"引用有效率", verification_coverage:"核验覆盖率",
   grounded_rate:"已核验证据支持率", bbox_coverage:"证据带框率"
 };
-const EVAL_SOURCE = {gateway:"在线识图",cache:"观察缓存回放",none:"未接识图"};
 const rate3 = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
 const plain = v => (v === null || v === undefined) ? "—" : v;
 const kvRows = rows => `<table><tbody>${rows.map(([k,v,note]) =>
-  `<tr><td style="width:200px;color:#8a8a8a">${k}</td><td class="mono" style="width:110px">${v}</td>
-   <td class="note" style="color:#8a8a8a">${note || ""}</td></tr>`).join("")}</tbody></table>`;
+  `<tr><td style="width:200px;color:#8a8a8a">${esc(k)}</td><td class="mono" style="width:110px">${esc(v)}</td>
+   <td class="note" style="color:#8a8a8a">${esc(note)}</td></tr>`).join("")}</tbody></table>`;
 
 function evalBody(rep, meta){
   const q = (rep.summary || {})["o2.quality"], e = (rep.summary || {})["o2.evidence"];
+  const problem = pid => {
+    const code = rep.plugins?.[pid]?.meta?.error_code;
+    if (code) return `<div class="note" role="status">插件执行失败：${esc(code)}。可重新运行评估。</div>`;
+    if (meta.unavailable?.includes(pid)) return '<div class="note">服务端未安装此插件，本轮调用 0 次。</div>';
+    return '<div class="note">本次配置未启用此插件。</div>';
+  };
   const qKeys = (q && q.metrics) || {};
   const eKeys = (e && e.metrics) || {};
-  const qHtml = q ? `
+  const qHtml = q && !rep.plugins?.["o2.quality"]?.meta?.error_code ? `
     <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${rate3(qKeys.accuracy)}</div></div>
       <div class="kpi"><div class="l">U 确定结论准确率</div><div class="v">${rate3(qKeys.correct_decisive_coverage)}</div></div>
@@ -1139,27 +1186,23 @@ function evalBody(rep, meta){
               ["缺失 missing", plain(qKeys.counts && qKeys.counts.missing)],
               ["执行错误 error", plain(qKeys.counts && qKeys.counts.error)],
               ["额外单元", plain(qKeys.counts && qKeys.counts.extraneous)]])}`
-    : '<div class="note">结论质量插件未启用：本轮 0 次调用，没有报告。</div>';
+    : problem("o2.quality");
 
-  const eHtml = e ? `
+  const eHtml = e && !rep.plugins?.["o2.evidence"]?.meta?.error_code ? `
     ${kvRows([
       ["证据条目", plain(eKeys.evidence_total)],
       [METRIC_NAME.reference_validity_rate, rate3(eKeys.reference_validity_rate), "材料存在、页码在范围、坐标合法"],
       [METRIC_NAME.verification_coverage, rate3(eKeys.verification_coverage),
         "核验过的证据 / 全部证据；位图没有文本层，要 OCR 或视觉模型才能核验"],
       [METRIC_NAME.grounded_rate, rate3(eKeys.grounded_rate), "只对核验过的那部分下结论，没核验过就留空"],
-      [METRIC_NAME.bbox_coverage, rate3(eKeys.bbox_coverage), "证据带框的比例；框是定位出来的，不是编的"],
+      [METRIC_NAME.bbox_coverage, rate3(eKeys.bbox_coverage), "有效定位框 / 全部证据"],
       ["无法核验 unverifiable", plain(eKeys.unverifiable_count)],
       ["材料不存在", plain(eKeys.material_missing_count)],
       ["页码越界", plain(eKeys.page_out_of_range_count)],
       ["坐标非法", plain(eKeys.bbox_invalid_count)],
     ])}
-    <div class="note" style="margin-top:8px;color:#8a8a8a">
-      核验覆盖率和已核验证据支持率是两个分母：前者看“验了多少”，后者看“验过的里面有多少站得住”。
-      本轮纯图片材料没有文本层，核验覆盖率 ${rate3(eKeys.verification_coverage)}，所以支持率显示 “—”，
-      不是 0 分——接上 OCR/视觉模型后这两个数才有意义。
-    </div>`
-    : '<div class="note">证据依据插件未启用：本轮 0 次调用，没有报告。</div>';
+    ${eKeys.grounded_rate == null ? '<div class="note" style="margin-top:8px">本轮没有已核验内容，支持率留空。</div>' : ""}`
+    : problem("o2.evidence");
 
   const head = meta && meta.head ? meta.head : "";
   const foot = meta && meta.foot ? meta.foot : "";
@@ -1172,42 +1215,53 @@ function evalBody(rep, meta){
     ${foot}`;
 }
 
-/* 实时：把开关传给本地服务，跑一次真的 */
 $("#btn-eval").onclick = async () => {
-  const out = $("#eval-out"), btn = $("#btn-eval");
-  btn.disabled = true; const label = btn.textContent; btn.textContent = "评估中…";
-  out.innerHTML = '<div class="note">正在隔离进程里跑 evaluate_cli.py（公开集 64 单元）…</div>';
+  if (evaluation.busy) return;
+  const out = $("#eval-out");
+  const plugins = pluginSwitches();
+  evaluation.busy = true;
+  evaluation.status = "正在按当前开关运行公开集评估…";
+  out.textContent = "";
+  renderPlugin();
   try {
-    const data = await policyPost("evaluate", {batch: "public",
-      plugins: {"o2.quality": Boolean(S.plugins.a), "o2.evidence": Boolean(S.plugins.b)}});
-    const inv = data.invocations || {};
-    const warns = (data.warnings || []).filter(Boolean);
-    const head = `<div class="note" style="margin-bottom:6px">批次：<b>${esc(data.batch.label)}</b>　
-        输出：${esc(data.batch.outputs)}　｜　耗时 ${(data.duration_ms / 1000).toFixed(2)} s　｜　
-        报告：<span class="mono">${esc(data.report_file)}</span></div>`;
-    const foot = `<div class="note" style="margin-top:14px">本轮调用次数：o2.quality ${inv["o2.quality"] ?? 0}　
-        o2.evidence ${inv["o2.evidence"] ?? 0}　${warns.length ? "｜　警告：" + esc(warns.join("、")) : ""}
-        ${Object.keys(data.disabled || {}).length ? "｜　禁用：" + esc(Object.keys(data.disabled).join("、")) : ""}</div>`;
-    out.innerHTML = evalBody(data.report, {head, foot});
-    if ($("#eval-batch")) $("#eval-batch").textContent = `批次：${data.batch.label} · ${data.batch.outputs}`;
+    const data = await policyPost("evaluate", {batch: "public", plugins});
+    evaluation.batch = data.batch;
+    evaluation.plugins = data.report.registry?.discovered ?? evaluation.plugins;
+    const path = data.report_file.split("/").map(encodeURIComponent).join("/");
+    const head = `<div class="note" style="margin-bottom:6px">实时评估 · <b>${esc(data.batch.label)}</b> ·
+      ${esc(data.batch.outputs)} · 耗时 ${(data.duration_ms / 1000).toFixed(2)} s ·
+      <a href="${path}" download>下载本轮报告</a></div>`;
+    const counts = PLUG.map(p => `${p.name} <span data-invocations="${p.id}">${esc(data.invocations?.[p.id] ?? 0)}</span> 次`);
+    const warns = [...new Set((data.warnings || []).filter(Boolean))];
+    const foot = `<div class="note" style="margin-top:14px">本轮实际调用 · ${counts.join(" · ")}
+      ${warns.length ? " · 评估诊断 " + esc(warns.join("、")) : ""}</div>`;
+    out.innerHTML = evalBody(data.report, {head, foot, unavailable:data.unavailable});
+    evaluation.status = Object.values(plugins).some(Boolean)
+      ? "评估结束。修改开关后可重新运行。"
+      : "两个插件均已关闭，本轮调用 0 次。";
   } catch (error) {
-    out.innerHTML = `<div class="note">实时评估没跑起来：${esc(error.message)}<br>
-      需要服务端能找到公开开发集与跑测结果。可先用「查看离线报告」。</div>`;
-  } finally { btn.disabled = false; btn.textContent = label; }
+    evaluation.status = "实时评估失败。";
+    out.innerHTML = `<div class="note" role="alert">${esc(error.message)}<br>可重新运行或查看离线报告。</div>`;
+  } finally {
+    evaluation.busy = false;
+    renderPlugin();
+  }
 };
 
-/* 离线：读事前跑好的那份，看点开关会差多少 */
 $("#btn-eval-offline").onclick = () => {
   const R = window.EVAL_REPORTS, out = $("#eval-out");
-  if (!R) { out.innerHTML = '<div class="note">当前未载入离线报告（report_data.js）。</div>'; return; }
-  const combo = (S.plugins.a ? "1" : "0") + (S.plugins.b ? "1" : "0");
-  const rep = R[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
+  const combo = PLUG.map(p => S.plugins[p.k] ? "1" : "0").join("");
+  const rep = R?.[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
+  if (!rep) {
+    out.innerHTML = '<div class="note">当前开关组合没有离线报告。</div>';
+    return;
+  }
   const src = R._source || {};
-  const head = `<div class="note" style="margin-bottom:6px">评测对象：<b>${esc(src.label || "未标注来源")}</b>　｜　
+  const head = `<div class="note" style="margin-bottom:6px">离线报告 · <b>${esc(src.label || "未标注来源")}</b> ·
       参考答案 ${esc(src.references || "audit_gold.jsonl")}</div>`;
-  const foot = `<div class="note" style="margin-top:14px">离线报告固定为 1 次调用 / 插件；开关不同对应不同那份。
-      ${R._note ? esc(R._note) : ""}</div>`;
-  out.innerHTML = evalBody(rep, {head, foot});
+  out.innerHTML = evalBody(rep, {head, foot:""});
+  evaluation.status = "正在查看离线快照，本次操作未调用插件。";
+  renderPlugin();
 };
 
 /* ---------- 审核工作台 ---------- */
@@ -1572,7 +1626,7 @@ $("#n-rules").textContent = $("#n-policies").textContent = String(POLICIES.size)
 initDesk();
 go("desk");
 if (location.protocol === "file:") {
-  $("#d-service").innerHTML = '当前可浏览规则与公开示例。审核请打开 <a href="http://127.0.0.1:8765/index11.html">本地审核台</a>。';
+  $("#d-service").innerHTML = '当前可浏览规则与公开示例。审核请打开 <a href="http://127.0.0.1:8770/index11.html">本地审核台</a>。';
 } else {
   loadManifest().catch(() => { $("#d-service").textContent = "审核服务暂不可用。规则目录仍可浏览。"; });
 }

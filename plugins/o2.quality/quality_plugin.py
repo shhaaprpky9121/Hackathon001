@@ -9,7 +9,7 @@
 from metric_core import metric
 
 PLUGIN_ID = "o2.quality"
-PLUGIN_VERSION = "1.0.0"
+PLUGIN_VERSION = "1.1.0"
 SCHEMA_VERSION = "1.3.1"
 
 
@@ -29,8 +29,9 @@ def evaluate(inputs, outputs, references, context):
 
     # 逐单元诊断：只给出结论与问题码，不张贴整条记录
     diagnostics = []
+    correct = set(m["correct_ids"])
     for uid in sorted(m["outcomes"]):
-        item = {"audit_unit_id": uid, "outcome": m["outcomes"][uid]}
+        item = {"audit_unit_id": uid, "outcome": m["outcomes"][uid], "correct": uid in correct}
         if uid in m["issues"]:
             item["issues"] = m["issues"][uid]
         diagnostics.append(item)
@@ -59,7 +60,7 @@ def evaluate(inputs, outputs, references, context):
             "detail": "参考集为空，accuracy 与 quality 记为 null，不填 0 或 1",
         })
 
-    return {
+    report = {
         "plugin_id": PLUGIN_ID,
         "plugin_version": PLUGIN_VERSION,
         "input_schema_version": SCHEMA_VERSION,
@@ -67,3 +68,40 @@ def evaluate(inputs, outputs, references, context):
         "diagnostics": diagnostics,
         "errors": errors,
     }
+
+    if "baseline_outputs" in ctx:
+        baseline = metric(references, ctx["baseline_outputs"], inputs,
+                          ctx.get("baseline_artifact_versions"))
+        report["comparison"] = _compare(baseline, m, references)
+    return report
+
+
+def _compare(baseline, current, references):
+    names = ("fixed", "new_error", "unchanged", "changed_still_wrong", "missing_in_baseline")
+    counts, groups, details = dict.fromkeys(names, 0), {}, []
+    baseline_correct = set(baseline["correct_ids"])
+    current_correct = set(current["correct_ids"])
+    for ref in references:
+        uid = ref["audit_unit_id"]
+        before = "correct" if uid in baseline_correct else baseline["outcomes"][uid]
+        after = "correct" if uid in current_correct else current["outcomes"][uid]
+        if before == after:
+            change = "unchanged"
+        elif before == "missing":
+            change = "missing_in_baseline"
+        elif after == "correct":
+            change = "fixed"
+        elif before == "correct":
+            change = "new_error"
+        else:
+            change = "changed_still_wrong"
+        counts[change] += 1
+        key = f"{ref['rule_id']}@{ref['rule_version']}"
+        groups.setdefault(key, dict.fromkeys(names, 0))[change] += 1
+        if change != "unchanged":
+            details.append({"audit_unit_id": uid, "rule_id": ref["rule_id"],
+                            "rule_version": ref["rule_version"], "before": before,
+                            "after": after, "change": change})
+    return {"available": True, "counts": counts, "groups": groups, "details": details,
+            "baseline_counts": {k: baseline[k] for k in
+                                ("all", "correct", "invalid", "missing", "error", "extraneous")}}

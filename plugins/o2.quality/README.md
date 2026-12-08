@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | plugin_id | `o2.quality` |
-| plugin_version | 1.0.0 |
+| plugin_version | 1.1.0 |
 | input_schema_version | 1.3.1 |
 | 入口 | `quality_plugin:evaluate` |
 | 目录 | `plugins/o2.quality/` |
@@ -23,7 +23,7 @@ evaluate(inputs, outputs, references, context) -> dict
 - `inputs`：审核任务（`audit_inputs.jsonl` 的行）
 - `outputs`：待评估的结论（`infer` 产出）
 - `references`：标准答案（**只在评测进程里出现**）
-- `context`：至少含 `schema_version`
+- `context`：至少含 `schema_version` 和 `purpose`，可传入 `artifact_versions` 校验执行版本
 
 返回六个必填字段：`plugin_id`、`plugin_version`、`input_schema_version`、
 `metrics`、`diagnostics`、`errors`。函数**不修改任何入参**。
@@ -39,7 +39,7 @@ evaluate(inputs, outputs, references, context) -> dict
 | `machine_accuracy` | 机审范围内的准确率 |
 | `applicability_accuracy` | 适用性判断准确率 |
 | `label_only_accuracy` | 只看标签的准确率 |
-| `counts` | all / correct / invalid / missing / error / extraneous |
+| `counts` | 包含正确、非法、缺失、执行错误、额外单元以及无法识别单元 ID 的记录数 |
 
 ## 九种边界（都有测试）
 
@@ -54,6 +54,8 @@ python3 plugins/evaluate_cli.py --plugin o2.quality \
   --inputs  <任务.jsonl> --outputs <结论.jsonl> --references <真值.jsonl> \
   --out report.json
 ```
+
+需要核对运行产物时，添加 `--artifact-manifest` 并指向该批预测实际使用的清单。清单缺失的规则版本和预测版本不匹配的单元均判为非法。版本对比可用 `--baseline-artifact-manifest` 独立校验基线。
 
 ## 自己测
 

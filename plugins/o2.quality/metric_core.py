@@ -43,7 +43,10 @@ def integer(x, minimum=1):
 
 
 def number(x):
-    return type(x) in (int, float) and math.isfinite(x) and x >= 0
+    try:
+        return type(x) in (int, float) and math.isfinite(x) and x >= 0
+    except OverflowError:
+        return False
 
 
 def bbox_ok(b):
@@ -169,9 +172,41 @@ def prediction_errors(row, task, expected_artifact_version=None):
     return []
 
 
+def index_inputs(tasks):
+    """Validate the organizer input before joining predictions to references."""
+    fields = {"audit_unit_id", "sample_id", "rule_id", "rule_version", "review_date",
+              "metadata", "materials"}
+    material_fields = {"material_id", "role", "page_index", "relative_path", "media_type"}
+    indexed = {}
+    for task in tasks:
+        if not isinstance(task, dict) or task.keys() != fields:
+            raise ValueError("审核任务字段无效")
+        if not all(nonempty(task[k], 256) for k in fields - {"metadata", "materials"}):
+            raise ValueError("审核任务标识无效")
+        uid = task["audit_unit_id"]
+        if uid in indexed:
+            raise ValueError(f"重复的审核任务：{uid}")
+        if not isinstance(task["metadata"], dict) or not isinstance(task["materials"], list):
+            raise ValueError(f"审核任务结构无效：{uid}")
+        mids = set()
+        for material in task["materials"]:
+            if not isinstance(material, dict) or material.keys() != material_fields:
+                raise ValueError(f"材料字段无效：{uid}")
+            mid, path = material["material_id"], material["relative_path"]
+            if (not nonempty(mid, 128) or mid in mids or not nonempty(material["role"], 128)
+                    or not nonempty(path, 4096) or any(c in path for c in ("\\", "\x00", ":"))
+                    or any(part in ("", ".", "..") for part in path.split("/"))
+                    or not integer(material["page_index"])
+                    or material["media_type"] not in ("image/png", "image/jpeg", "application/pdf")):
+                raise ValueError(f"材料信息无效：{uid}")
+            mids.add(mid)
+        indexed[uid] = task
+    return indexed
+
+
 def metric(references, outputs, tasks, artifact_versions=None):
     """计算 A / U / Q 与全部计数。references 为冻结的参考集。"""
-    ins = {t["audit_unit_id"]: t for t in tasks}
+    ins = index_inputs(tasks)
 
     ref_by_id = {}
     for r in references:
@@ -221,11 +256,12 @@ def metric(references, outputs, tasks, artifact_versions=None):
             out, errs = "invalid", ["duplicate_output"]
         else:
             expected = None
+            errs = []
             if artifact_versions is not None:
                 expected = artifact_versions.get(r["rule_id"] + "@" + r["rule_version"])
-            errs = prediction_errors(rows[0], ins[uid], expected)
-            if errs == ["artifact_version_not_executed"] and expected is None:
-                errs = ["rule_artifact_not_built"]
+                if expected is None:
+                    errs.append("rule_artifact_not_built")
+            errs.extend(prediction_errors(rows[0], ins[uid], expected))
             if errs:
                 out = "invalid"
             elif rows[0]["execution_status"] == "error":
