@@ -42,6 +42,7 @@ sys.path.insert(0, str(ROOT))
 import case_store
 import gap_ledger
 import dashboard
+import ingest
 import plugin_registry as registry
 import model_settings
 POLICY = ROOT / "policy"
@@ -782,6 +783,8 @@ def handle_audit(body):
     materials_in = body.get("materials") or []
     if not materials_in and not body.get("case_id"):
         return 400, {"ok": False, "error": "没有材料"}
+    # 压缩包 / PDF 在这里展开成图片：后面建件、重跑、证据核验都只认图片
+    materials_in, ingest_notes = ingest.expand_materials(materials_in)
 
     started = time.time()
     case_id = body.get("case_id")
@@ -810,7 +813,9 @@ def handle_audit(body):
             case_store.save(case, home)
     else:
         case = case_store.new_case(body.get("metadata"), body.get("review_date"),
-                                   materials_in, source=body.get("source") or "merchant")
+                                   materials_in, source=body.get("source") or "merchant",
+                                   owner=body.get("owner") or "",
+                                   channel=body.get("channel"))
         case_id = case["case_id"]
 
     run_id = "R-" + time.strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:4]
@@ -843,6 +848,13 @@ def handle_audit(body):
     row["case_id"] = case_id
     row["run_id"] = run_id
     row["server_ms"] = round((time.time() - started) * 1000, 1)
+    row["materials_meta"] = [
+        {"material_id": m["material_id"], "page_index": m.get("page_index") or 1,
+         "file": m.get("file"), "role": m.get("role"),
+         "url": "/cases/%s/%s" % (case_id, m.get("file"))}
+        for m in case.get("materials") or []]
+    if ingest_notes:
+        row["ingest"] = ingest_notes
     usage = _usage_for(run_id)
     case_store.add_run(case_id, run_id, rows, {key: row}, gaps,
                        MANIFEST["observe_mode"], elapsed, usage)
@@ -916,12 +928,29 @@ class Handler(BaseHTTPRequestHandler):
                         return unquote(part.split("=", 1)[1])
                 return None
             try:
-                rows = case_store.list_cases(status=_q("status"), rule=_q("rule"),
-                                             day=_q("day"), limit=int(_q("limit") or 200))
-                return self._send(200, {"ok": True, "cases": rows,
-                                        "stats": case_store.stats()})
+                role = _q("role") or ""
+                channel = _q("channel")
+                if role == "merchant" and not channel:
+                    channel = "merchant"
+                rows = case_store.list_cases(
+                    status=_q("status"), rule=_q("rule"), day=_q("day"),
+                    limit=int(_q("limit") or 200), owner=_q("owner"), channel=channel,
+                    include_test=(_q("include_test") != "0"))
+                return self._send(200, {"ok": True, "cases": rows, "role": role,
+                                        "channel": channel, "stats": case_store.stats()})
             except Exception as err:
                 return self._send(500, {"ok": False, "error": str(err)[:400]})
+        if path.startswith("/api/cases/") and "/assets/" in path:
+            rest = path[len("/api/cases/"):]
+            case_id, _, name = rest.partition("/assets/")
+            if not name or "/" in name or name.startswith("."):
+                return self._send(400, {"ok": False, "error": "bad asset name"})
+            target = case_store.CASES / case_id / "assets" / name
+            if not target.is_file():
+                return self._send(404, {"ok": False, "error": "asset not found"})
+            ctype = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                     ".webp": "image/webp"}.get(target.suffix.lower(), "application/octet-stream")
+            return self._send(200, target.read_bytes(), ctype)
         if path.startswith("/api/cases/"):
             case_id = path[len("/api/cases/"):]
             try:
@@ -1013,11 +1042,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, {"ok": False, "error": str(err)[:300]})
         if path == "/api/model/test":
             try:
-                return self._send(200, {"ok": True, **model_settings.test()})
+                return self._send(200, {"ok": True,
+                                        **model_settings.test(body.get("profile") or "vision")})
             except RuntimeError as err:
                 return self._send(400, {"ok": False, "error": str(err)[:300]})
             except Exception as err:
                 return self._send(502, {"ok": False, "error": f"连接失败：{type(err).__name__} {str(err)[:200]}"})
+        if path == "/api/declaration/parse":
+            try:
+                raw = base64.b64decode(body.get("bytes") or "")
+                result = ingest.parse_declaration(
+                    raw, body.get("filename") or "", body.get("media_type") or "",
+                    fields=body.get("fields") or None)
+                return self._send(200, {"ok": True, **result})
+            except (ValueError, TypeError) as err:
+                return self._send(400, {"ok": False, "error": str(err)[:300]})
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": f"解析失败：{type(err).__name__} {str(err)[:200]}"})
         if path == "/api/model/usage/clear":
             model_settings._policy_module("model_api").clear_usage()
             return self._send(200, {"ok": True,
@@ -1071,10 +1112,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, {"ok": False, "error": str(err)[:400]})
         if path == "/api/cases":
             try:
+                materials, notes = ingest.expand_materials(body.get("materials") or [])
                 case = case_store.new_case(body.get("declaration"), body.get("review_date"),
-                                           body.get("materials"),
-                                           source=body.get("source") or "merchant")
-                return self._send(200, {"ok": True, "case": case_store.detail(case["case_id"])})
+                                           materials,
+                                           source=body.get("source") or "merchant",
+                                           owner=body.get("owner") or "",
+                                           channel=body.get("channel"))
+                return self._send(200, {"ok": True, "case": case_store.detail(case["case_id"]),
+                                        "ingest": notes})
             except ValueError as err:
                 return self._send(400, {"ok": False, "error": str(err)[:200]})
             except Exception as err:

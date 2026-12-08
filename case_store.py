@@ -56,7 +56,8 @@ def _sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def new_case(declaration=None, review_date=None, materials=None, source="merchant"):
+def new_case(declaration=None, review_date=None, materials=None, source="merchant",
+             owner="", channel=None):
     """建件：材料写进 assets/，返回 case 对象与目录。
 
     materials_meta: [{material_id, role, page_index, media_type, bytes(base64)}]
@@ -89,6 +90,9 @@ def new_case(declaration=None, review_date=None, materials=None, source="merchan
         "created_at": _now(),
         "updated_at": _now(),
         "source": source,
+        # channel: merchant（商家真提交）/ platform（平台抽检）/ test（演示与回归数据）
+        "channel": channel or ("test" if source in ("test", "demo", "public") else "merchant"),
+        "owner": owner or "",
         "status": "submitted",
         "declaration": declaration or {},
         "review_date": review_date,
@@ -188,7 +192,9 @@ def add_run(case_id, run_id, rows, per_rule, gaps, observe_mode, ms, usage=None)
     return case
 
 
-def list_cases(status=None, rule=None, day=None, limit=200):
+def list_cases(status=None, rule=None, day=None, limit=200, owner=None, channel=None,
+               include_test=True):
+    """按归属与渠道过滤：商家只看自己的件，平台看全量，测试件可单独开关。"""
     items = []
     if not CASES.is_dir():
         return []
@@ -205,6 +211,14 @@ def list_cases(status=None, rule=None, day=None, limit=200):
             continue
         if day and not str(case.get("created_at", "")).startswith(day):
             continue
+        case_channel = case.get("channel") or ("test" if case.get("source") in
+                                               ("test", "demo", "public") else "merchant")
+        if owner and case.get("owner") != owner:
+            continue
+        if channel and case_channel != channel:
+            continue
+        if not include_test and case_channel == "test":
+            continue
         latest = case.get("latest") or {}
         items.append({
             "case_id": case["case_id"], "created_at": case.get("created_at"),
@@ -215,6 +229,9 @@ def list_cases(status=None, rule=None, day=None, limit=200):
             "verdicts": {k: v.get("label") for k, v in (latest.get("verdicts") or {}).items()},
             "gaps": len(case.get("gaps") or []),
             "cost": case.get("cost") or {},
+            "owner": case.get("owner") or "",
+            "channel": case_channel,
+            "source": case.get("source") or "",
         })
         if len(items) >= limit:
             break
