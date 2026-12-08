@@ -72,6 +72,35 @@ class EvidenceCases(unittest.TestCase):
         self.assertEqual(m["page_out_of_range_count"], 1)
         self.assertEqual(m["content_verified_count"], 0)
 
+    def test_report_replays_model_comparison_from_the_actual_material(self):
+        material = dict(self.material, role="package_photos")
+        audit = task("u1", rule="R010")
+        audit.update(materials=[material], metadata={"declared_model": "EDU-753"})
+        prediction = pred("u1", "reject", rule_id="R010")
+        prediction["evidence"] = [dict(self.item, fact="引擎称主型号是 EDU-753")]
+        policy = {
+            "artifact": {"version": prediction["artifact_version"]},
+            "source_quotes": ["包装主型号须与申报型号一致"],
+            "policy_params": {"decision_type": "fact_checks", "applies_when": True, "checks": [
+                {"name": "主型号匹配", "test": {"model_eq": ["$facts.primary_model",
+                                                           "$task.metadata.declared_model"]}},
+            ]},
+        }
+        with patch.object(evidence, "_pdf_text", return_value="主型号：EDU-268"):
+            report = evidence.evaluate([audit], [prediction], [], {
+                "assets_root": str(self.root), "rule_policies": {"R010@3.0": policy},
+            })
+
+        unit = report["diagnostics"][0]
+        self.assertEqual(unit["evidence"][0]["content_status"], "unsupported")
+        self.assertEqual(unit["verified_facts"][0]["value"], "EDU-268")
+        self.assertEqual(unit["verified_facts"][0]["page_index"], 2)
+        self.assertEqual(unit["rule_checks"][0]["status"], "not_met")
+        self.assertEqual(unit["rule_checks"][0]["inputs"], {
+            "facts.primary_model": "EDU-268", "metadata.declared_model": "EDU-753",
+        })
+        self.assertEqual(report["metrics"]["units_with_material_checks"], 1)
+
     def test_nonlocal_material_path_is_not_read(self):
         self.material["relative_path"] = "../proof.pdf"
         with patch.object(evidence, "_pdf_text") as reader:
