@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenPass · 选择入口</title>
+<style>
+  :root{
+    --ink:#0d1117; --muted:#6b7280; --muted2:#9097a5; --line:#e6e9f0; --line2:#d6dae5;
+    --paper:#f5f6fa; --accent:#4f46e5; --accent-soft:#eef0ff; --pass:#12805c; --amb:#b26a00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:
+      radial-gradient(900px 420px at 12% -8%, #eceafe 0%, rgba(236,234,254,0) 62%),
+      radial-gradient(760px 380px at 92% 6%, #e9f6f2 0%, rgba(233,246,242,0) 58%),
+      #f7f8fc;
+    color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+    display:flex;align-items:center;justify-content:center;padding:44px 24px}
+  .wrap{width:100%;max-width:980px}
+  .brand{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+  .brand b{font-size:17px;letter-spacing:-.01em;
+    background:linear-gradient(95deg,#6a4cf5 0%,#8b6cf6 42%,#0e9a6a 78%,#2fbf88 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .brand span{font-size:12px;color:var(--muted)}
+  h1{font-size:34px;line-height:1.2;letter-spacing:-.02em;margin:18px 0 8px}
+  .sub{color:var(--muted);font-size:13.5px;line-height:1.8;margin-bottom:30px;max-width:640px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .entry{display:block;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--line);
+    border-radius:16px;padding:26px 26px 22px;transition:.16s;position:relative;box-shadow:0 1px 2px rgba(14,17,22,.04)}
+  .entry{overflow:hidden}
+  .entry::before{content:"";position:absolute;left:0;right:0;top:0;height:4px}
+  .entry.merchant{background:linear-gradient(165deg,#f3edff 0%,#fcfaff 50%,#ffffff 100%);border-color:#e5dbff}
+  .entry.merchant::before{background:linear-gradient(90deg,#6a4cf5,#a78bfa)}
+  .entry.merchant:hover{border-color:#6a4cf5;box-shadow:0 18px 40px rgba(106,76,245,.17);transform:translateY(-2px)}
+  .entry.admin{background:linear-gradient(165deg,#ecfbf4 0%,#fafffd 50%,#ffffff 100%);border-color:#d3eee3}
+  .entry.admin::before{background:linear-gradient(90deg,#0b8a5e,#4fd1a5)}
+  .entry.admin:hover{border-color:#0e9a6a;box-shadow:0 18px 40px rgba(14,154,106,.17);transform:translateY(-2px)}
+  .entry .tag{display:inline-block;font-size:11px;border-radius:999px;padding:3px 9px;margin-bottom:14px}
+  .entry.merchant .tag{color:#5b3ff0;background:#f0ecff}
+  .entry.admin .tag{color:#0b7a52;background:#e9f8f2}
+  .entry b{display:block;font-size:21px;letter-spacing:-.01em;margin-bottom:4px}
+  .entry .who{font-size:12px;color:var(--muted);margin-bottom:14px}
+  .entry ul{margin:0 0 18px;padding-left:17px;font-size:12.5px;line-height:1.95;color:#4b5364}
+  .entry .go{font-size:12.5px;font-weight:600}
+  .entry.merchant .go{color:#5b3ff0}
+  .entry.admin .go{color:#0b7a52}
+  .entry .arrow{position:absolute;right:24px;top:26px;color:var(--muted2);font-size:15px;transition:.16s}
+  .entry.merchant:hover .arrow{color:#5b3ff0;transform:translateX(3px)}
+  .entry.admin:hover .arrow{color:#0b7a52;transform:translateX(3px)}
+  .foot{margin-top:26px;font-size:11.5px;color:var(--muted2);line-height:1.9;
+    border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .foot b{color:var(--muted);font-weight:600}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><b>GreenPass</b><span>SHEIN 商品审核台</span></div>
+  <h1>你从哪个入口进来？</h1>
+  <div class="sub">两个入口共用同一件、同一套规则与同一份判定结果，只是能看什么、能改什么不一样。进去之后不再互相切换，账号权限即入口。</div>
+
+  <div class="grid">
+    <a class="entry merchant" href="/merchant">
+      <div class="tag">商家入口</div>
+      <div class="arrow">→</div>
+      <b>商家工作台</b>
+      <div class="who">入驻卖家 / 供货商</div>
+      <ul>
+        <li>提交商品：传实拍图与申报型号，系统自动判定适用规则</li>
+        <li>看自己那件的结论、证据与待补清单，只重跑受影响的条目</li>
+        <li>只看得到自己的件，看不到别家，也看不到平台测试数据</li>
+      </ul>
+      <div class="go">进入商家工作台 →</div>
+    </a>
+
+    <a class="entry admin" href="/admin">
+      <div class="tag">平台入口</div>
+      <div class="arrow">→</div>
+      <b>平台工作台</b>
+      <div class="who">SHEIN 审核运营 / 规则负责人</div>
+      <ul>
+        <li>规则接入、版本与构建产物，新规发布前的影响评估</li>
+        <li>批量抽检、公开集复盘、缺口账本与模型用量</li>
+        <li>看到全部件：商家真实件 + 平台自测件，测试数据单独标注</li>
+      </ul>
+      <div class="go">进入平台工作台 →</div>
+    </a>
+  </div>
+
+  <div class="foot">
+    <span><b>同一个件号</b>：商家提交的件，平台侧看到的是同一份材料、同一份证据。</span>
+    <span>演示数据保存在本机，不对外。</span>
+  </div>
+</div>
+</body>
+</html>

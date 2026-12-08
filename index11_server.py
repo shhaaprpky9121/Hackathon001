@@ -9,6 +9,7 @@
     GET  /api/policy/builds    62 条规则版本的产物清单 + 每条 policy 的 SHA-256
     GET  /api/registry         ?role=platform|merchant → 平台库 + 本地库 + 申请单
     GET  /api/metrics          看板数据（64 单元实测的结论/规则/缺口/耗时聚合）
+    POST /api/precheck         材料（base64）+ 申报信息 → 材料体检 + 待办（不判标签）
     POST /api/policy/audit     材料（base64）+ 申报信息（可选事实）→ 一条完整预测
     POST /api/registry/toggle | /api/plugins/upload | /api/plugins/apply
          /api/plugins/review | /api/plugins/unlist | /api/registry/remove   插件市场
@@ -45,6 +46,7 @@ import dashboard
 import ingest
 import plugin_registry as registry
 import model_settings
+import precheck
 from plugins.loader import registry as load_evaluators
 from plugins.runner import run_plugin
 POLICY = ROOT / "policy"
@@ -558,6 +560,7 @@ def handle_case_audit(body):
     gaps = [g for g in gaps if isinstance(g, dict)]
     gap_by_rule = gaps
     usage = _usage_for(run_id)
+    pre = _precheck_for(case, workdir, gaps=gap_by_rule, rule_keys=keys)
     # 落盘的预测要与矩阵里看到的同一条：降级过的行也要写进 prediction.jsonl
     merged_rows = [per_rule.get(f"{r.get('rule_id')}@{r.get('rule_version')}", r) for r in rows]
     case = case_store.add_run(case_id, run_id, merged_rows, per_rule, gap_by_rule,
@@ -578,7 +581,8 @@ def handle_case_audit(body):
     return 200, {"ok": True, "case_id": case_id, "run_id": run_id,
                  "status": case.get("status"), "matrix": matrix, "routed": routed,
                  "coverage": coverage, "self_check": self_check,
-                 "gaps": gap_by_rule, "usage": usage,
+                 "gaps": gap_by_rule, "usage": usage, "precheck": pre,
+                 "tasks": pre.get("tasks") or [],
                  "ms": elapsed + self_check["ms"],
                  "observe_mode": MANIFEST.get("observe_mode")}
 
@@ -784,6 +788,52 @@ def handle_batch(body):
         return 202, {"ok": True, "job": _BATCH["job"], "total": limit}
 
 
+def _precheck_for(case, workdir, gaps=None, rule_keys=None):
+    """判定前后的材料体检：只产问题与待办，不产标签；失败也不影响审核结论。"""
+    urls = {m["material_id"]: "/api/cases/%s/assets/%s" % (
+                case.get("case_id"), Path(m.get("file") or "").name)
+            for m in case.get("materials") or []}
+    try:
+        return precheck.analyze(_case_materials(case), declaration=case.get("declaration") or {},
+                                policies=POLICIES, rule_keys=rule_keys, gaps=gaps,
+                                assets_root=Path(workdir) / "assets", url_of=urls)
+    except Exception as error:  # noqa: BLE001
+        return {"schema": "precheck-1", "error": str(error)[:200],
+                "materials": [], "missing": [], "tasks": [], "mode": "local",
+                "summary": {"blocking": 0, "warn": 0, "ready": False},
+                "notes": ["体检没跑起来：%s" % str(error)[:80]]}
+
+
+def handle_precheck(body):
+    """上传即体检：材料与申报在客户端还没建件时也能先看一眼。"""
+    materials_in = body.get("materials") or []
+    if not materials_in:
+        return 400, {"ok": False, "error": "没有材料"}
+    expanded, notes = ingest.expand_materials(materials_in)
+    if not expanded:
+        return 400, {"ok": False, "error": "材料里没有可识别的图片：" + "；".join(notes[:3])}
+    tmp = Path(tempfile.mkdtemp(prefix="pchk-"))
+    try:
+        mats = []
+        for index, material in enumerate(expanded, 1):
+            data = base64.b64decode(material.get("bytes") or "")
+            path = tmp / ("%s-%d.png" % (material.get("id") or "m%d" % index, index))
+            path.write_bytes(data)
+            mats.append({"material_id": material.get("id") or "m%d" % index,
+                         "page_index": material.get("page_index") or 1,
+                         "role": material.get("role") or "", "path": str(path)})
+        result = precheck.analyze(mats, declaration=body.get("metadata") or {},
+                                  policies=POLICIES,
+                                  rule_keys=body.get("rule_keys") or None,
+                                  use_model=bool(body.get("model", True)))
+        if notes:
+            result["notes"] = list(result.get("notes") or []) + notes
+        return 200, {"ok": True, **result}
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def handle_audit(body):
     """单条审核：所有审核都落成一张 Case，不再随手丢进临时目录。"""
     rid = body.get("rule_id") or "B001"
@@ -874,6 +924,8 @@ def handle_audit(body):
     if ingest_notes:
         row["ingest"] = ingest_notes
     usage = _usage_for(run_id)
+    row["precheck"] = _precheck_for(case, workdir, gaps=gaps, rule_keys=[key])
+    row["tasks"] = row["precheck"].get("tasks") or []
     case_store.add_run(case_id, run_id, rows, {key: row}, gaps,
                        MANIFEST["observe_mode"], elapsed, usage)
     return 200, row
@@ -899,7 +951,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def _static(self, path):
-        rel = "index11.html" if path in ("/", "/index11.html") else path.lstrip("/")
+        # 入口分离：根路径给选择入口的着陆页；/merchant 与 /admin 各自进工作台
+        if path in ("/entry", "/entry.html"):
+            rel = "entry.html"
+        elif path in ("/merchant", "/merchant/", "/merchant.html", "/admin", "/admin/", "/admin.html"):
+            rel = "index11.html"
+        elif path in ("/", "/index11.html"):
+            rel = "entry.html" if path == "/" else "index11.html"
+        else:
+            rel = path.lstrip("/")
         target = (ROOT / unquote(rel)).resolve()
         if not str(target).startswith(str(ROOT)) or not target.is_file():
             return self._send(404, {"ok": False, "error": "not found"})
@@ -958,6 +1018,27 @@ class Handler(BaseHTTPRequestHandler):
                                         "channel": channel, "stats": case_store.stats()})
             except Exception as err:
                 return self._send(500, {"ok": False, "error": str(err)[:400]})
+        if path == "/api/cases/review-queue":
+            query = urlparse(self.path).query
+            def _rq(name):
+                for part in query.split("&"):
+                    if part.startswith(name + "="):
+                        return unquote(part.split("=", 1)[1])
+                return None
+            try:
+                role = _rq("role") or "platform"
+                channel = _rq("channel")
+                if role == "merchant" and not channel:
+                    channel = "merchant"
+                include_test = _rq("include_test") != "0"
+                items = case_store.review_queue(owner=_rq("owner"), channel=channel,
+                                                include_test=include_test)
+                return self._send(200, {"ok": True, "items": items,
+                                        "stats": case_store.review_stats(
+                                            owner=_rq("owner"), channel=channel,
+                                            include_test=include_test)})
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
         if path.startswith("/api/cases/") and "/assets/" in path:
             rest = path[len("/api/cases/"):]
             case_id, _, name = rest.partition("/assets/")
@@ -978,8 +1059,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/gaps":
             query = urlparse(self.path).query
             role = "merchant" if "role=merchant" in query else "platform"
+            def _gq(name):
+                for part in query.split("&"):
+                    if part.startswith(name + "="):
+                        return unquote(part.split("=", 1)[1])
+                return None
             try:
-                return self._send(200, gap_ledger.aggregate(role))
+                return self._send(200, gap_ledger.aggregate(
+                    role, owner=_gq("owner"), channel=_gq("channel"),
+                    include_test=(_gq("include_test") != "0")))
             except Exception as err:
                 return self._send(500, {"ok": False, "error": str(err)[:400]})
         if path == "/api/metrics":
@@ -990,6 +1078,7 @@ class Handler(BaseHTTPRequestHandler):
                     live_rows = case_store.flat_rows()
                     if live_rows:
                         payload["live"] = dashboard._live_payload(live_rows)
+                    payload["review"] = case_store.review_stats()
                 except Exception:
                     payload["live"] = {"ok": False}
                 return self._send(200, payload)
@@ -1158,6 +1247,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, {"ok": True, "case": case_store.detail(case_id)})
                 except KeyError as err:
                     return self._send(404, {"ok": False, "error": str(err)[:200]})
+            if rest.endswith("/review"):
+                case_id = rest[:-len("/review")]
+                try:
+                    case_store.add_review(case_id, body)
+                    return self._send(200, {"ok": True, "case": case_store.detail(case_id)})
+                except KeyError as err:
+                    return self._send(404, {"ok": False, "error": str(err)[:200]})
+                except ValueError as err:
+                    return self._send(400, {"ok": False, "error": str(err)[:200]})
             if rest.endswith("/reopen"):
                 case_id = rest[:-len("/reopen")]
                 try:
@@ -1191,6 +1289,12 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as err:
                     code, payload = 500, {"ok": False, "error": str(err)[:600]}
                 return self._send(code, payload)
+        if path == "/api/precheck":
+            try:
+                code, payload = handle_precheck(body)
+            except Exception as err:
+                code, payload = 500, {"ok": False, "error": str(err)[:300]}
+            return self._send(code, payload)
         if path == "/api/policy/audit":
             try:
                 code, payload = handle_audit(body)

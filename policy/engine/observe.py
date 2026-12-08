@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -391,8 +392,17 @@ def observe(task, policy, input_dir, model):
                         request,
                         timeout=float(os.environ.get("O2_OBSERVE_TIMEOUT") or 300)) as response:
                     result = json.load(response)
+            except urllib.error.HTTPError as err:
+                # 4xx 里混着两种：429 是限流，退一下有用；400/401/402/403 是欠费、
+                # 鉴权或参数错，重试与再升一级模型都不会变好，只会让商家白等两轮。
+                _write_usage(None, task, started, False, "http_%s" % err.code, attempt_model)
+                last_error = ObservationError("observation_gateway_failed")
+                if err.code in (400, 401, 402, 403):
+                    break
+                time.sleep(2)
+                continue
             except (OSError, ValueError) as err:
-                # 网关偶发 5xx/限流：退一下再试，别把一次抖动直接变成整条 error
+                # 网关偶发 5xx/网络抖动：退一下再试，别把一次抖动直接变成整条 error
                 _write_usage(None, task, started, False, type(err).__name__, attempt_model)
                 last_error = ObservationError("observation_gateway_failed")
                 time.sleep(2)

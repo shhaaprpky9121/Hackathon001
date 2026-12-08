@@ -7,7 +7,7 @@
 <style>
 :root{
   --ink:#0e1116; --paper:#ffffff; --bg:#f4f5f8; --mist:#f1f3f7; --line:#e4e7ed; --line2:#cfd5df;
-  --muted:#8a90a0; --muted2:#4c5364; --accent:#4f46e5; --accent-soft:#eef0ff;
+  --muted:#8a90a0; --muted2:#4c5364; --accent:#4f46e5; --accent-soft:#eef0ff; --accent-rgb:79,70,229;
   --pass:#0e9f6e; --pass-soft:#e8f7f1; --reject:#d92d20; --reject-soft:#fdecea;
   --amb:#b54708; --amb-soft:#fef4e6;
   --shadow:0 1px 2px rgba(14,17,22,.04), 0 8px 24px rgba(14,17,22,.05);
@@ -373,10 +373,10 @@ button:active{transform:translateY(1px)}
 button.primary{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:0 4px 12px rgba(14,17,22,.18)}
 button.primary:hover{background:#242a36;border-color:#242a36}
 button.sm{height:30px;padding:0 11px;font-size:12px;border-radius:7px}
-button.lg{height:50px;padding:0 34px;border-radius:10px;font-size:14.5px;font-weight:600;letter-spacing:.02em;background:var(--accent);border-color:var(--accent);box-shadow:0 10px 24px rgba(79,70,229,.28)}
+button.lg{height:50px;padding:0 34px;border-radius:10px;font-size:14.5px;font-weight:600;letter-spacing:.02em;background:var(--accent);border-color:var(--accent);box-shadow:0 10px 24px rgba(var(--accent-rgb),.28)}
 button.lg:hover{background:#4338ca;border-color:#4338ca}
 input[type=text],input[type=date],input[type=number],select,textarea{height:38px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe;font-size:13.5px}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.12);background:#fff}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.12);background:#fff}
 input::placeholder{color:#b3b9c6}
 select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%238a90a0' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 12px;padding-right:32px}
 
@@ -519,7 +519,7 @@ tr:hover td{background:#f5f7ff}
 .role-sub{font-size:14px;color:var(--muted2);max-width:560px;line-height:1.7}
 .role-choices{gap:14px;margin:26px 0 18px}
 .role-card{padding:22px;border:1px solid var(--line);border-radius:14px;background:#fff;transition:.18s;white-space:normal}
-.role-card:hover{border-color:var(--accent);background:#fff;box-shadow:0 14px 34px rgba(79,70,229,.14);transform:translateY(-2px);color:var(--ink)}
+.role-card:hover{border-color:var(--accent);background:#fff;box-shadow:0 14px 34px rgba(var(--accent-rgb),.14);transform:translateY(-2px);color:var(--ink)}
 .role-card b{font-size:19px;font-weight:700;letter-spacing:-.01em}
 .role-card .who{font-size:12px;color:var(--muted);margin:4px 0 12px}
 .role-card ul{font-size:12.5px;color:var(--muted2);line-height:1.9;padding-left:16px}
@@ -620,7 +620,7 @@ input[type=file]::file-selector-button{height:28px;margin-right:10px;padding:0 1
 input[type=file]::file-selector-button:hover{background:var(--mist)}
 
 input[type=password],input[type=search]{height:38px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe;font-size:13.5px;width:100%}
-input[type=password]:focus,input[type=search]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.12);background:#fff}
+input[type=password]:focus,input[type=search]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.12);background:#fff}
 .err{display:inline-block;font-size:12px;color:var(--reject);background:var(--reject-soft);border-radius:999px;padding:5px 12px;line-height:1.4}
 .bars{height:6px;border-radius:999px;background:var(--line);overflow:hidden}
 .bars i{background:var(--accent);border-radius:999px}
@@ -767,7 +767,7 @@ body.nav-folded main{padding-left:78px}
 .stagebar .stg.on i{background:#4f46e5;border-color:#4f46e5;animation:pulse 1.1s ease-in-out infinite}
 .stagebar .stg.done{color:var(--muted2)}
 .stagebar .stg.done i{background:var(--pass);border-color:var(--pass)}
-@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(79,70,229,.35)}50%{box-shadow:0 0 0 4px rgba(79,70,229,.08)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),.35)}50%{box-shadow:0 0 0 4px rgba(var(--accent-rgb),.08)}}
 .stagebar .barline{margin-top:10px;height:2px;background:var(--line);overflow:hidden}
 .stagebar .barline i{display:block;height:100%;width:8%;background:var(--ink);transition:width .4s ease}
 
@@ -867,6 +867,37 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
 .topbar .role-chip.fixed .caret{display:none}
 .topbar .role-chip .caret{color:var(--muted);margin-left:2px}
 @media(max-width:720px){.topbar{margin:-8px 0 10px}.topbar .role-chip{font-size:11.5px}}
+
+/* 材料体检 + 待办清单（判定前的一道闸，不产标签） */
+.pchk{border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:16px 18px 14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(14,17,22,.03)}
+.pchk-hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.pchk-hd b{font-size:13px;letter-spacing:.01em}
+.pchk-flag{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted2);background:var(--mist)}
+.pchk-flag.ok{color:var(--pass);border-color:var(--pass);background:var(--pass-soft)}
+.pchk-flag.bad{color:#b23a1f;border-color:#f0c2b4;background:#fff1ec}
+.pchk-m{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;border-top:1px dashed var(--line)}
+.pchk-m:first-of-type{border-top:0}
+.pchk-m img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--mist)}
+.pchk-m .ph{width:52px;height:52px;border-radius:8px;border:1px dashed var(--line2);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted)}
+.pchk-i{font-size:12px;color:var(--muted2);line-height:1.65;margin-top:3px}
+.pchk-i em{font-style:normal;color:var(--ink);font-weight:600}
+.pchk-tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:5px;margin-right:6px;vertical-align:1px}
+.pchk-tag.blocking{background:#fff1ec;color:#b23a1f}
+.pchk-tag.warn{background:#fff8e6;color:#8a6a12}
+.pchk-task{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:start}
+.pchk-task:first-of-type{border-top:0}
+.pchk-task .a{font-size:13px;font-weight:600}
+.pchk-task .w{font-size:11.5px;color:var(--muted2);margin-top:3px;line-height:1.6}
+.pchk-task .r{font-size:10.5px;color:var(--muted);margin-top:4px;word-break:break-all}
+.pchk-empty{font-size:12px;color:var(--muted2);line-height:1.7}
+/* 两个入口两套色：商家紫、平台绿 */
+body[data-role="merchant"]{--accent:#6a4cf5;--accent-soft:#f0ecff;--accent-rgb:106,76,245}
+body[data-role="platform"]{--accent:#0e9a6a;--accent-soft:#e9f8f2;--accent-rgb:14,154,106}
+/* 导航选中态跟着入口品牌色走，组色只留小圆点 */
+body[data-role] .nav-group .nav.sub.on{background:var(--accent-soft);color:var(--accent)}
+body[data-role] .nav-group .nav.sub.on b{color:var(--accent);background:rgba(var(--accent-rgb),.12)}
+body[data-role="merchant"] aside .brand b{background:linear-gradient(118deg,#5b3ff0,#a98bff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8a5e,#4fd1a5);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 </style>
 </head>
 <body>
@@ -1049,10 +1080,19 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
 
     </section>
 
+    <section id="view-review" class="hide">
+      <div class="page-hd">
+        <h1>待复核</h1>
+        <div class="sub">模型先判、人再复核。按风险排序：两次观察不一致、待定、整批没结论的排在最前；复核结果写回同一件。</div>
+      </div>
+      <div id="review-kpis"></div>
+      <div id="review-body"></div>
+    </section>
+
     <section id="view-mbatch" class="hide">
       <div class="page-hd">
-        <h1>批量处理</h1>
-        <div class="sub">勾选自己提交的件，一次重跑并写回原件结论；公开集的 64 个评估单元不在这里，去「批量审核（评测）」。</div>
+        <h1 id="mbatch-title">批量处理</h1>
+        <div class="sub" id="mbatch-sub">勾选自己提交的件，一次重跑并写回原件结论；公开集的 64 个评估单元不在这里，去「批量审核（评测）」。</div>
       </div>
       <div class="card" id="card-mbatch">
         <div class="card-hd"><span class="ttl">待处理的件</span>
@@ -1096,7 +1136,7 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
       <div class="mkt-grid" id="mkt-grid"></div>
       <div id="mkt-extra"></div>
 
-      <div class="card" style="margin-top:22px">
+      <div class="card" id="market-eval" style="margin-top:22px">
         <div class="card-hd"><span class="ttl">质量评估</span>
           <span class="note">由审核页或插件市场的结论质量开关控制</span></div>
         <div class="row" style="margin-bottom:12px;gap:10px">
@@ -1196,11 +1236,12 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
         <div class="card-hd"><span class="ttl">Token 用量</span><span class="note" id="m-scope">按本地日期统计 · 只记服务端真实调用</span></div>
         <div class="kpis" id="m-kpis"></div>
         <div class="row" id="m-filter" style="margin:2px 0 10px"></div>
+        <div id="m-usage-note"></div>
         <div id="m-bars"></div>
         <div id="m-attrib" style="margin-top:14px"></div>
         <div id="m-table" style="margin-top:12px"></div>
-        <div class="row" style="margin-top:12px">
-          <button class="sm" onclick="clearUsage()">清空用量记录</button>
+        <div class="row" id="u-clear-row" style="margin-top:12px">
+          <button class="sm" id="u-clear" onclick="clearUsage()">清空用量记录</button>
           <span class="note">只删本地账本，不动产物与观察缓存</span>
         </div>
       </div>
@@ -1832,7 +1873,7 @@ function downloadPredsCsv(){
 }
 
 /* ---------- 导航 ---------- */
-const VIEWS = ["desk","mycases","sop","rules","build","detail","diff","batch","market","model","charts","gaps","mdetail","mbatch"];
+const VIEWS = ["desk","mycases","sop","rules","build","detail","diff","batch","market","model","charts","gaps","mdetail","mbatch","review"];
 function go(v){
   if (ROLE && !ROLES[ROLE].views.includes(v)) v = ROLES[ROLE].home;
   CUR = v;
@@ -1863,6 +1904,7 @@ function go(v){
   if (v === "mycases") renderMyCases();
   if (v === "mdetail") renderMerchantDetail();
   if (v === "mbatch") renderMBatch();
+  if (v === "review") renderReview();
   if (v === "model") {
     const mm = ROLE === "merchant";
     document.querySelectorAll("#view-model .only-platform").forEach(el => el.classList.toggle("hide", mm));
@@ -3042,6 +3084,18 @@ async function submitAuto(){
       declared_model: val("f-model"),
       package_longest_edge_mm: val("f-edge") === null ? null : Number(val("f-edge"))
     };
+    // 先把体检结果放出来：材料问题不用等判定就能改，判定继续在后台跑。
+    let pre = null;
+    if (stage) stage.textContent = "材料体检 → 建件 → 路由规则 → 逐条判定";
+    try {
+      pre = await postJSON("/api/precheck", {metadata: declaration, materials});
+    } catch (e) { pre = null; }
+    if (DS.revision !== revision) return;
+    const preview = {};
+    DS.photos.forEach(p => preview[p.id] = p.url);
+    $("#d-result").innerHTML = '<div style="text-align:left">' +
+      (pre ? renderPrecheck(pre, {photoOf: id => preview[id]}) : "") +
+      '<div class="note" style="margin:2px 0 10px">判定还在跑；上面这些材料问题可以先改，不用等结论。</div></div>';
     const created = await postJSON("/api/cases", {declaration, review_date: date, materials,
       owner: MERCHANT_ID, channel: "merchant", source: "merchant"});
     const caseId = created.case.case_id;
@@ -3060,6 +3114,68 @@ async function submitAuto(){
     button.disabled = false; button.textContent = "开始审核";
     if (stage) stage.textContent = "";
   }
+}
+
+
+const PCHK_CODE = {blur:"模糊", low_res:"分辨率不足", glare:"反光/过曝",
+  unreadable_text:"文字读不出", duplicate:"重复上传", cropped:"四边不完整",
+  occluded:"被遮挡", wrong_doc_type:"类型不符"};
+function pchkTag(sev){
+  return sev === "blocking"
+    ? '<span class="pchk-tag blocking">必须处理</span>'
+    : '<span class="pchk-tag warn">建议处理</span>';
+}
+function renderPrecheck(pre, opts){
+  opts = opts || {};
+  if (!pre) return "";
+  const mats = pre.materials || [], tasks = pre.tasks || [];
+  if (!mats.length && !tasks.length && !pre.error) return "";
+  const sum = pre.summary || {};
+  const flag = pre.error ? '<span class="pchk-flag">体检没跑起来</span>'
+    : (sum.blocking ? '<span class="pchk-flag bad">' + sum.blocking + ' 项必须处理</span>'
+    : '<span class="pchk-flag ok">' + (pre.mode === "model" ? "可以提交" : "材料本身没问题") + '</span>');
+  const src = pre.mode === "model" ? "模型复看 + 本地指标" : "只做了本地指标";
+  const rows = mats.map(m => {
+    const url = m.url || (opts.photoOf ? opts.photoOf(m.material_id) : "") || "";
+    const issues = m.issues || [];
+    const body = issues.length
+      ? issues.map(i => '<div class="pchk-i">' + pchkTag(i.severity) + '<em>' +
+          esc(PCHK_CODE[i.code] || i.code) + '</em> · ' + esc(i.why || "") +
+          '<br><span style="color:var(--muted)">怎么改：' + esc(i.action || "") +
+          (i.hint ? "，" + esc(i.hint) : "") + "</span></div>").join("")
+      : '<div class="pchk-i" style="color:var(--muted)">没发现问题' +
+        (m.size ? "（" + m.size[0] + "×" + m.size[1] + "）" : "") + "</div>";
+    return '<div class="pchk-m">' + (url
+      ? '<img src="' + esc(url) + '" alt="' + esc(m.material_id) + '" loading="lazy">'
+      : '<div class="ph">' + esc(m.material_id) + "</div>") +
+      '<div><div style="font-size:12px"><b>' + esc(m.material_id) + "</b>" +
+      (m.page_index > 1 ? " · 第 " + m.page_index + " 页" : "") +
+      (m.role_model ? ' · <span class="pchk-i" style="display:inline">' + esc(m.role_model) + "</span>" : "") +
+      "</div>" + body + "</div></div>";
+  }).join("");
+  const todo = tasks.length ? tasks.map(t => {
+    const target = t.target || {};
+    const link = target.url ? ' onclick="window.open(\'' + esc(target.url) + '\',\'_blank\')"' : "";
+    const all = t.resolves || [];
+    const rules = all.length
+      ? '<div class="r">影响 ' + esc(all.slice(0, 6).join("、")) +
+        (all.length > 6 ? " 等 " + all.length + " 条" : "") + '</div>' : "";
+    return '<div class="pchk-task"><div><div class="a">' + (t.blocking ? pchkTag("blocking") : pchkTag("warn")) +
+      esc(t.action) + '</div><div class="w">' + esc(t.why || "") +
+      (t.hint ? "<br>" + esc(t.hint) : "") + "</div>" + rules + "</div>" +
+      (target.url ? '<button class="sm"' + link + '>看图</button>' : '<span class="note">' +
+        (t.kind === "gap" ? "补证" : "待补") + "</span>") + "</div>";
+  }).join("") : '<div class="pchk-empty">没有待办：材料够用，等判定结果就行。</div>';
+  const notes = (pre.notes || []).length
+    ? '<div class="note" style="margin-top:8px">' + esc(pre.notes.join("；")) + "</div>" : "";
+  return '<div class="pchk"><div class="pchk-hd"><b>材料体检</b>' + flag +
+    '<span class="note">' + mats.length + ' 张 · ' + esc(src) + (pre.ms != null ? " · " + Math.round(pre.ms) + " ms" : "") +
+    '</span></div>' + (rows || '<div class="pchk-empty">这批材料没有可解码的图片。</div>') + notes + "</div>" +
+    '<div class="pchk"><div class="pchk-hd"><b>待办清单</b><span class="note">' +
+    (tasks.length ? tasks.length + " 项" +
+      (tasks.some(t => t.blocking) ? "，必须处理的先做" : "") + "；改完只需重跑受影响的规则"
+      : "暂时不用改") +
+    "</span></div>" + todo + "</div>";
 }
 
 function renderAutoResult(caseId, data, caseInfo){
@@ -3094,6 +3210,7 @@ function renderAutoResult(caseId, data, caseInfo){
         <span class="note">适用 ${matrix.length} 条 · 条款声明不适用 ${na} 条 · 申报不足无法判断 ${unk} 条 · 缺口 ${gaps.length} 项</span>
       </div>
       ${allFailed ? '<div class="note" style="color:var(--amb)">这批判定没有出结论：模型观察整批失败（常见是网关余额不足或额度用完）。件已经存下来了，补齐额度后在详情页点「跑判定矩阵」重跑即可，材料不用重传。</div>' : ""}
+      ${renderPrecheck(data.precheck)}
       <div class="note">你这次提交的材料（${(caseInfo.materials || []).length} 张），点图看大图，结论里的依据都来自它们：</div>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 4px">${imgs}</div>
       <table style="width:100%;margin-top:10px;border-collapse:collapse">
@@ -3293,6 +3410,7 @@ function renderDeskResult(result,artifact,photos,manual){
       <div class="m"><div class="l">${ROLE === "merchant" ? "规则版本" : "产物版本"}</div><div class="v mono">${esc(result.artifact_version)}</div></div>
       ${ROLE === "merchant" ? "" : `<div class="m"><div class="l">产物摘要</div><div class="v mono">${esc(artifact.sha256.slice(0,20))}…</div></div>`}
     </div>
+    ${renderPrecheck(result.precheck)}
     ${nextAction(result)}
     ${renderGap(result.gap)}
     <div class="card desk-evidence" style="margin-top:12px">
@@ -3472,6 +3590,7 @@ const ROLES = {
     groups: [
       {id:"work", t:"作业", c:"#4f46e5", cs:"#eef0ff", items:[
         {v:"desk", t:"审核 · 抽检"},
+        {v:"review", t:"待复核"},
         {v:"detail", t:"审核详情", n:()=> (D.units || []).length, id:"n-detail"},
         {v:"diff", t:"版本对比"},
         {v:"batch", t:"批量审核（评测）"}
@@ -3493,19 +3612,12 @@ const ROLES = {
     groups: [
       {id:"work", t:"我的件", c:"#4f46e5", cs:"#eef0ff", items:[
         {v:"desk", t:"提交审核"},
-        {v:"mycases", t:"我的审核件", n:()=> (CASE_DB ? CASE_DB.length : ""), id:"n-my"},
-        {v:"mdetail", t:"审核详情"}
-      ]},
-      {id:"ops", t:"作业", c:"#0e9f6e", cs:"#e8f7f1", items:[
-        {v:"diff", t:"版本对比"},
-        {v:"mbatch", t:"批量审核"}
-      ]},
-      {id:"insight", t:"洞察", c:"#b54708", cs:"#fef4e6", items:[
-        {v:"charts", t:"数据看板"},
-        {v:"model", t:"模型与用量"}
+        {v:"mycases", t:"我的审核件", n:()=> (CASE_DB ? CASE_DB.length : ""), id:"n-mycases"},
+        {v:"mbatch", t:"批量重跑"},
+        {v:"diff", t:"新规影响"}
       ]},
       {id:"govern", t:"我的规则", c:"#525866", cs:"#f1f3f7", items:[
-        {v:"gaps", t:"我的缺口"},
+        {v:"gaps", t:"我的缺口", n:()=> (GAPS_DATA && GAPS_DATA.gaps ? GAPS_DATA.gaps.length : ""), id:"n-gaps-m"},
         {v:"rules", t:"规则要求", n:()=> D && D.rules ? D.rules.length : "", id:"n-rules-m"},
         {v:"market", t:"插件市场", n:()=> MARKET ? (MARKET.local || MARKET.platform || []).length : "", id:"n-plug-m"}
       ]}
@@ -3923,7 +4035,118 @@ async function runMBNew(files){
   toast(`新传 ${rows.length} 件已建件，结论写进各自件里`);
   renderMBatch();
 }
+/* ---------- 待复核：按风险排序 + 逐条人工改判 ---------- */
+function riskChip(risk){
+  const [w, c] = risk >= 8 ? ["高", "c-bad"] : risk >= 3 ? ["中", "c-wait"] : ["低", "c-pass"];
+  return `<span class="chip ${c}">${w} · ${risk}</span>`;
+}
+async function renderReview(){
+  const host = $("#review-body"), kpi = $("#review-kpis");
+  if (!host) return;
+  host.innerHTML = '<div class="card"><div class="note">正在读待复核队列…</div></div>';
+  try {
+    const d = await (await fetch("/api/cases/review-queue?role=platform")).json();
+    if (!d.ok) throw new Error(d.error || "队列读失败");
+    const items = d.items || [], st = d.stats || {};
+    const todo = items.filter(i => i.pending > 0).length;
+    kpi.innerHTML = `<div class="kpis">
+      <div class="kpi"><div class="l">待复核件</div><div class="v">${todo}</div><div class="note">共 ${items.length} 件有判定</div></div>
+      <div class="kpi"><div class="l">复核覆盖率</div><div class="v">${Math.round((st.coverage || 0) * 100)}%</div><div class="note">${st.reviewed_cases || 0} / ${st.cases || 0} 件</div></div>
+      <div class="kpi"><div class="l">人工改判率</div><div class="v">${Math.round((st.change_rate || 0) * 100)}%</div><div class="note">改判 ${st.changed || 0} · 补判 ${st.filled || 0} / 共 ${st.reviews || 0} 条</div></div>
+      <div class="kpi"><div class="l">最该改的规则</div><div class="v" style="font-size:18px">${esc((st.by_rule && st.by_rule[0] && st.by_rule[0].rule_id) || "—")}</div><div class="note">${(st.by_rule && st.by_rule[0]) ? st.by_rule[0].changed + " 次被人工改判" : "暂无改判"}</div></div>
+    </div>`;
+    if (!items.length) {
+      host.innerHTML = '<div class="card"><div class="note">还没有带判定的件。先在「审核·抽检」跑一件。</div></div>';
+      return;
+    }
+    const rows = items.map(i => `<tr>
+      <td style="padding:8px">${i.stalled ? '<span class="chip c-wait">待重跑</span>' : riskChip(i.risk || 0)}</td>
+      <td class="mono" style="padding:8px">${esc(i.case_id)}
+        <div class="note">${esc(i.title)}${i.channel === "test" ? ' · <span class="ru-pill dup">测试数据</span>' : ""}</div>
+        ${i.fallback ? `<div class="note" style="color:var(--amb)">最新一轮整批失败，取上一轮有结论的判定</div>` : ""}</td>
+      <td style="padding:8px">通过 ${i.counts.pass} · 不通过 ${i.counts.reject} · 待定 ${i.counts.ambiguous}${i.counts.none ? " · 无结论 " + i.counts.none : ""}</td>
+      <td style="padding:8px">${i.pending} / ${i.verdicts_total}${i.unstable ? ` <span class="note" style="color:var(--amb)">两次不一致 ${i.unstable}</span>` : ""}</td>
+      <td class="note" style="padding:8px">${esc(String(i.at || "").slice(5, 16))}</td>
+      <td style="padding:8px;text-align:right"><button class="sm" onclick="openReviewQueueItem('${esc(i.case_id)}')">复核</button></td></tr>`).join("");
+    host.innerHTML = `<div class="card" style="padding:0;overflow:hidden">
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr style="background:#fafbfe"><th align="left" style="padding:10px">风险</th><th align="left">件号 / 商品</th>
+          <th align="left">模型判定</th><th align="left">复核进度</th><th align="left">判定时间</th><th></th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+      <div class="note" style="margin-top:10px">排序口径：两次观察不一致 ×3、无结论 ×2、待定 ×1.2、缺口 ×0.2。复核一条就写一条，改判值和理由都留在件里。</div>`;
+  } catch (e) {
+    host.innerHTML = `<div class="card"><div class="note">队列没读出来：${esc(e.message)}</div></div>`;
+  }
+}
+
+async function openReviewQueueItem(id){
+  const CN = {pass: "通过", reject: "不通过", ambiguous: "待定"};
+  let detail = null;
+  try { detail = await (await fetch("/api/cases/" + encodeURIComponent(id))).json(); } catch (e) {}
+  const c = (detail && detail.case) || {};
+  const pickRun = cc => {
+    const n = r => Object.values((r || {}).verdicts || {}).filter(v => v && v.label).length;
+    if (n(cc.latest)) return { run: cc.latest, fallback: false };
+    const runs = cc.runs || [];
+    for (let i = runs.length - 1; i >= 0; i--) if (n(runs[i])) return { run: runs[i], fallback: true };
+    return { run: cc.latest || {}, fallback: false };
+  };
+  const picked = pickRun(c);
+  const vs = picked.run.verdicts || {}, reviews = c.reviews || [];
+  const done = new Map(reviews.filter(r => r.rule_key).map(r => [r.rule_key, r]));
+  const rows = Object.keys(vs).map(k => {
+    const v = vs[k] || {}, r = done.get(k);
+    return `<tr>
+      <td class="mono" style="padding:7px 4px">${esc(k)}</td>
+      <td style="padding:7px 4px">${esc(v.label ? CN[v.label] : "无结论")}</td>
+      <td class="note" style="padding:7px 4px">${esc(String(v.reason || "—").slice(0, 90))}</td>
+      <td style="padding:7px 4px">${r
+        ? `<b style="color:var(--pass)">人：${esc(CN[r.verdict] || r.verdict)}</b><div class="note">${esc(r.note || "")}</div>`
+        : `<button class="sm" onclick="submitReview('${esc(id)}','${esc(k)}','${v.label || ""}','pass',this)">通过</button>
+           <button class="sm" onclick="submitReview('${esc(id)}','${esc(k)}','${v.label || ""}','reject',this)">不通过</button>
+           <button class="sm" onclick="submitReview('${esc(id)}','${esc(k)}','${v.label || ""}','ambiguous',this)">待定</button>`}</td></tr>`;
+  }).join("");
+  const ov = document.createElement("div");
+  ov.id = "ov-review";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:220;padding:24px";
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:920px;width:100%;max-height:88vh;overflow:auto;padding:20px 22px">
+    <div class="row" style="margin-bottom:10px"><b style="font-size:15px">复核 ${esc(id)}</b>
+      <span class="note">${esc((c.declaration || {}).category || "")} ${esc((c.declaration || {}).declared_model || "")}</span>
+      <span class="grow"></span>
+      <button class="sm" onclick="document.getElementById('ov-review').remove()">关闭</button></div>
+    <div class="note" style="margin-bottom:6px">逐条改判：同意就点同结论，不同意就点另一个；理由写在下面，会跟着这条判定存进件。
+      ${picked.fallback ? '<b style="color:var(--amb)">（最新一轮整批无结论，这里显示的是上一轮有结论的判定）</b>' : ""}
+      ${picked.run.run_id ? '<br>判定轮次 ' + esc(picked.run.run_id) + ' · ' + esc(String(picked.run.at || "").slice(5, 16)) : ""}</div>
+    <input id="rv-note" placeholder="改判理由（可留空），例如：编号位数不足但证书第 2 页可读" style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;margin-bottom:10px">
+    <table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">规则</th><th align="left">模型</th>
+      <th align="left">理由</th><th align="left">人工复核</th></tr></thead><tbody>${rows || '<tr><td class="note" colspan="4">这件还没有判定</td></tr>'}</tbody></table>
+  </div>`;
+  document.body.appendChild(ov);
+}
+
+async function submitReview(id, ruleKey, modelLabel, verdict, btn){
+  const noteEl = $("#rv-note");
+  try {
+    await postJSON("/api/cases/" + encodeURIComponent(id) + "/review", {
+      rule_key: ruleKey, model_label: modelLabel || null, verdict,
+      reviewer: "平台运营", note: noteEl ? noteEl.value : ""
+    });
+    if (btn && btn.parentElement) {
+      btn.parentElement.innerHTML = `<b style="color:var(--pass)">人：${{pass:"通过",reject:"不通过",ambiguous:"待定"}[verdict]}</b>`
+        + `<div class="note">${esc((noteEl && noteEl.value) || "")}</div>`;
+    }
+    toast("已复核 " + ruleKey + " → " + ({pass:"通过",reject:"不通过",ambiguous:"待定"}[verdict]));
+  } catch (e) {
+    toast("复核没写进去：" + e.message);
+  }
+}
+
 function renderMBatch(){
+  const mt = $("#mbatch-title"), msub = $("#mbatch-sub");
+  if (mt) mt.textContent = ROLE === "merchant" ? "批量审核" : "批量处理";
+  if (msub) msub.textContent = ROLE === "merchant"
+    ? "勾选自己提交的件，一次重跑并写回原件结论；公开集的 64 个评估单元不在这里，去平台的「批量审核（评测）」。"
+    : "勾选要重跑的件，一次重跑并写回原件结论；公开集的 64 个评估单元走「批量审核（评测）」。"
   const body = $("#mb-body");
   if (!body) return;
   body.innerHTML = '<div class="card"><div class="note">正在读这批件…</div></div>';
@@ -4046,7 +4269,7 @@ function renderMerchantDetail(){
             <td class="mono" style="padding:11px 14px"><span style="color:var(--accent)">${esc(c.id)}</span></td>
             <td style="padding:11px 14px">${esc(c.name)}<div class="note">${esc(c.rule)} v${esc(c.ver)}</div></td>
             <td style="padding:11px 14px"><span class="chip ${meta[1]}">${meta[0]}</span></td>
-            <td class="note" style="padding:11px 14px;max-width:360px">${esc(caseWhy(c))}</td>
+            <td class="note" style="padding:11px 14px;max-width:360px">${esc(detailWhy(c))}</td>
             <td style="padding:11px 14px;text-align:center" class="mono">${gapCountOf(c) || "—"}</td>
             <td style="padding:11px 14px;text-align:center" class="mono">${c.materialCount || 0}</td>
             <td class="note" style="padding:11px 14px">${esc(c.date || "—")}</td>
@@ -4056,6 +4279,14 @@ function renderMerchantDetail(){
     </div>
     <div class="note" style="margin-top:10px">点整行打开件抽屉：历次结论、未解缺口和每次 run 的证据都在里面；批量重跑去「批量审核」。</div>`;
   });
+}
+function detailWhy(c){
+  const st = statusOf(c);
+  if (st === "pass") return "关键条件都满足，已放行";
+  if (st === "reject") return "有硬性条件不符，按缺口改货物或证明文件";
+  if (st === "closed") return "已结案，结论固定在最近一次判定";
+  if (st === "pending") return "材料没交齐，判定停在待补证；补上就能重判";
+  return "判定处理中，稍后刷新";
 }
 function renderMyCases(){
   const body = $("#mycases-body");
@@ -4625,6 +4856,8 @@ async function renderMarket(){
   sub.textContent = ROLE === "merchant"
     ? "平台版只读，能改的只有我的本地副本；本地插件默认只在本机生效，申请上架后由平台审。"
     : "平台库的上下架与启用只在这里改；商家侧改的是他自己的副本，不回流到这里。";
+  const evalCard = $("#market-eval");
+  if (evalCard) evalCard.classList.toggle("hide", ROLE === "merchant");
   document.querySelectorAll("#mkt-tabs button").forEach(b => {
     b.classList.toggle("on", b.dataset.kind === MKT_TAB);
     b.onclick = () => { MKT_TAB = b.dataset.kind; renderMarket(); };
@@ -4953,14 +5186,77 @@ function paintAttribution(u){
       <div><div class="eyebrow">按审核件 · 哪单最贵</div>${caseRows || '<div class="note">还没有归属到审核件的调用；在审核台跑一轮就会记账</div>'}</div>
     </div>` : "";
 }
+function usageDay(ts){ return String(ts || "").slice(0, 10); }
+function usageToday(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function applyUsageFilter(recs){
+  if (USAGE_FILTER === "today") return recs.filter(r => usageDay(r.ts) === usageToday());
+  if (USAGE_FILTER === "failed") return recs.filter(r => !r.ok);
+  return recs;
+}
 async function loadUsage(){
+  let all = [];
   try {
-    const d = await getJSON(`/api/model/usage?filter=${USAGE_FILTER}`);
-    USAGE_LIST = d.records || [];
-  } catch (e) {
-    USAGE_LIST = [];
+    const d = await getJSON("/api/model/usage?filter=all");
+    all = d.records || [];
+  } catch (e) { all = []; }
+  if (ROLE === "merchant") {
+    if (!CASE_DB || !CASE_DB.length) await loadCaseDb(true);
+    const own = new Set((CASE_DB || []).map(c => c.case_id || c.id).filter(Boolean));
+    all = all.filter(r => r.case_id && own.has(r.case_id));
   }
+  USAGE_ALL = all;
+  USAGE_LIST = applyUsageFilter(all);
+  if (ROLE === "merchant") paintMerchantUsage(all);
   paintUsage();
+}
+function paintMerchantUsage(all){
+  const today = all.filter(r => usageDay(r.ts) === usageToday());
+  const sum = recs => recs.reduce((a, r) => {
+    a.total += Number(r.total_tokens) || 0;
+    a.prompt += Number(r.prompt_tokens) || 0;
+    a.completion += Number(r.completion_tokens) || 0;
+    a.calls += 1;
+    if (!r.ok) a.failed += 1;
+    return a;
+  }, {total:0, prompt:0, completion:0, calls:0, failed:0});
+  const t = sum(today), tot = sum(all);
+  const kpis = [
+    ["我的今日 tokens", fmtNum(t.total), `${fmtNum(t.prompt)} 输入 / ${fmtNum(t.completion)} 输出`, "today"],
+    ["我的今日请求", fmtNum(t.calls), t.failed ? `${t.failed} 次失败` : "失败 0", "today"],
+    ["我的累计 tokens", fmtNum(tot.total), `${fmtNum(tot.calls)} 次调用`, "all"],
+    ["我的累计失败", fmtNum(tot.failed), tot.calls ? `失败率 ${Math.round(tot.failed / tot.calls * 100)}%` : "还没有记录", "failed"],
+  ];
+  $("#m-kpis").innerHTML = kpis.map(([l, v, sub, f]) =>
+    `<div class="kpi click${USAGE_FILTER === f ? " on" : ""}" onclick="setUsageFilter('${f}')" title="点开看明细">
+      <div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join("");
+  const days = {};
+  all.forEach(r => { const k = usageDay(r.ts); days[k] = (days[k] || 0) + (Number(r.total_tokens) || 0); });
+  const list = Object.entries(days).sort().slice(-7);
+  const max = Math.max(1, ...list.map(([, v]) => v));
+  const failNote = (tot.calls && tot.failed === tot.calls && tot.total === 0)
+    ? '<div class="note" style="margin:0 0 10px;padding:9px 12px;border-left:3px solid #d98a00;background:#fff8ec">这些调用全部是网关失败（HTTPError），没有产生 token，不算你的真实成本；先让平台换可用网关，再在自己的件上跑一轮。</div>'
+    : '';
+  const noteEl = $("#m-usage-note");
+  if (noteEl) noteEl.innerHTML = failNote;
+  $("#m-bars").innerHTML = list.map(([k, v]) =>
+    `<div class="bar" title="${esc(k)} · ${fmtNum(v)} tokens"><div class="bt"><i class="${v ? "" : "zero"}" style="height:${Math.max(2, Math.round(v / max * 76))}px"></i></div><u>${esc(k.slice(5))}</u></div>`).join("");
+  const byCase = {};
+  all.forEach(r => {
+    if (!r.case_id) return;
+    byCase[r.case_id] = byCase[r.case_id] || {case_id:r.case_id, rules:new Set(), calls:0, total:0};
+    byCase[r.case_id].calls++;
+    byCase[r.case_id].total += Number(r.total_tokens) || 0;
+    if (r.rule_id) byCase[r.case_id].rules.add(r.rule_id);
+  });
+  const caseRows = Object.values(byCase).sort((a,b) => b.total - a.total).slice(0, 6);
+  $("#m-attrib").innerHTML = caseRows.length ? `<div class="eyebrow">按我的审核件 · 哪单最贵</div>
+    ${caseRows.map(c => `<div class="row" style="gap:8px;padding:3px 0">
+      <span class="mono" style="min-width:120px">${esc(c.case_id)}</span>
+      <span class="note">${c.rules.size} 条规则 · ${c.calls} 次</span>
+      <span class="grow"></span><span class="mono note">${fmtNum(c.total)} tokens</span></div>`).join("")}`
+    : '<div class="note">还没有归属到你自己的件上的调用；跑一轮自己的件才会记账。</div>';
+  const clearRow = $("#u-clear-row");
+  if (clearRow) clearRow.classList.add("hide");
 }
 function setUsageFilter(f){
   USAGE_FILTER = f;
@@ -5002,12 +5298,15 @@ function paintUsage(){
     <td class="mono">${r.latency_ms != null ? fmtNum(r.latency_ms) + " ms" : "—"}</td>
     <td><span class="chip ${r.ok ? "c-pass" : "c-fail"}">${r.ok ? "成功" : esc(r.error || "失败")}</span></td>
   </tr>`).join("");
+  const emptyNote = ROLE === "merchant"
+    ? "你自己的件还没有可归属的调用记录；当前判定走观察缓存时不产生 token，配好网关后在自己的件上跑一轮才会记账。"
+    : "还没有真实调用记录。当前若走观察缓存回放，不产生 token 用量；配好网关并跑一条自动识图就会出现在这里。";
   $("#m-table").innerHTML = extra + (rows ? `<table>
     <thead><tr><th style="width:128px">时间</th><th style="width:92px">来源</th><th>模型</th>
       <th style="width:62px">输入</th><th style="width:62px">输出</th><th style="width:72px">合计</th>
       <th style="width:76px">耗时</th><th style="width:86px">结果</th></tr></thead>
     <tbody>${rows}</tbody></table>`
-    : '<div class="note">还没有真实调用记录。当前若走观察缓存回放，不产生 token 用量；配好网关并跑一条自动识图就会出现在这里。</div>');
+    : `<div class="note">${emptyNote}</div>`);
 }
 function openUsage(i){
   const r = USAGE_LIST[i];
@@ -5328,9 +5627,25 @@ function dashTabs(m){
   </div>`;
 }
 function setDash(src){ DASH_SRC = src; renderCharts(); }
+function reviewDash(r){
+  if (!r) return "";
+  const pct = v => Math.round((v || 0) * 100) + "%";
+  const top = (r.by_rule || []).slice(0, 3).map(x =>
+    `<div style="margin:3px 0">${esc(x.rule_id)} · 复核 ${x.reviews} 条，改判 ${x.changed} 条${x.filled ? "，补判 " + x.filled + " 条" : ""}</div>`).join("");
+  return `<div class="card" style="margin-top:16px">
+    <div class="card-hd"><span class="ttl">人工复核</span><span class="note">模型先判、人再复核，改判写回同一件</span></div>
+    <div class="kpis">
+      <div class="kpi"><div class="l">复核覆盖率</div><div class="v">${pct(r.coverage)}</div><div class="note">${r.reviewed_cases || 0} / ${r.cases || 0} 件</div></div>
+      <div class="kpi"><div class="l">人工改判率</div><div class="v">${pct(r.change_rate)}</div><div class="note">改判 ${r.changed || 0} · 补判 ${r.filled || 0} / 共 ${r.reviews || 0} 条</div></div>
+      <div class="kpi"><div class="l">最该改的规则</div><div class="v" style="font-size:18px">${esc((r.by_rule && r.by_rule[0] && r.by_rule[0].rule_id) || "—")}</div><div class="note">按被人工改判次数排</div></div>
+    </div>
+    <div class="note" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);line-height:1.9">${top || "还没有人工复核记录。去「待复核」审几条，这里就有数据。"}</div>
+  </div>`;
+}
 function renderCharts(){
   DRILL_KEY = null;
   const body = $("#charts-body");
+  if (ROLE === "merchant") { renderMerchantCharts(); return; }
   $("#charts-sub").textContent = ROLE === "merchant"
     ? "我这批送审：过几个、被谁拦、补什么能过。"
     : "这一批怎么被判、被哪条规则拦、卡在什么地方。";
@@ -5347,11 +5662,78 @@ function renderCharts(){
         body.innerHTML = tabs + '<div class="card"><div class="note">本机还没有跑过审核件。去「审核 · 抽检」建一件并审核，这里立刻用同一套图换成本机实时口径。</div></div>';
         return;
       }
-      body.innerHTML = tabs + (ROLE === "merchant" ? merchantDash(live) : platformDash(live));
+      body.innerHTML = tabs + (ROLE === "merchant" ? merchantDash(live)
+        : platformDash(live) + reviewDash(m.review));
       return;
     }
-    body.innerHTML = tabs + (ROLE === "merchant" ? merchantDash(m) : platformDash(m));
+    body.innerHTML = tabs + (ROLE === "merchant" ? merchantDash(m)
+      : platformDash(m) + reviewDash(m.review));
   }).catch(e => { body.innerHTML = `<div class="card"><div class="note">看板数据取不到：${esc(e.message)}</div></card>`; });
+}
+
+function renderMerchantCharts(){
+  const body = $("#charts-body");
+  $("#charts-sub").textContent = "只统计你自己提交的件：送了多少、过了几个、被哪条规则拦住、还差什么材料。";
+  body.innerHTML = '<div class="card"><div class="note">正在读我的件…</div></div>';
+  loadCaseDb(true).then(() => {
+    const rows = (CASE_DB || []).map(dbRow);
+    if (!rows.length) {
+      body.innerHTML = `<div class="card" style="padding:30px 24px">
+        <div style="font-weight:650;font-size:15px">还没有送审数据</div>
+        <div class="note" style="margin-top:8px">先提交一件商品，这里会按你自己的件统计结论、规则命中和待补材料；平台公开集不混进来。</div>
+        <div style="margin-top:14px"><button class="primary" onclick="go('desk')">去提交一件</button></div></div>`;
+      return;
+    }
+    const n = {pass:0, reject:0, pending:0, review:0, closed:0};
+    rows.forEach(c => { const st = statusOf(c); if (n[st] != null) n[st]++; });
+    const total = rows.length;
+    const byRule = {};
+    rows.forEach(c => {
+      const k = c.rule || "未标注";
+      byRule[k] = byRule[k] || {name:k, title:"", total:0, seg:[]};
+      byRule[k].total++;
+      const st = statusOf(c);
+      const key = (CASE_META[st] || ["", "review"])[1];
+      const color = st === "pass" || st === "closed" ? VZ.pass : st === "reject" ? VZ.rej : VZ.amb;
+      const hit = byRule[k].seg.find(x => x.l === key);
+      if (hit) hit.n++; else byRule[k].seg.push({n:1, c:color, l:key});
+      const p = (POLICIES && POLICIES.get) ? POLICIES.get(c.rule + "@" + c.ver) : null;
+      if (p && p.title) byRule[k].title = p.title;
+    });
+    const ruleRows = Object.values(byRule).sort((a,b) => b.total - a.total);
+    const pending = rows.filter(c => statusOf(c) === "pending" || statusOf(c) === "review");
+    body.innerHTML = `<div class="kpis">
+      <div class="kpi"><div class="l">我的送审件</div><div class="v">${total}</div><div class="note">本账号提交</div></div>
+      <div class="kpi"><div class="l">通过</div><div class="v">${n.pass + n.closed}</div><div class="note">${pctOf(n.pass + n.closed, total)}%</div></div>
+      <div class="kpi"><div class="l">不通过</div><div class="v">${n.reject}</div><div class="note">${pctOf(n.reject, total)}%</div></div>
+      <div class="kpi"><div class="l">待补证</div><div class="v">${n.pending + n.review}</div><div class="note">${pctOf(n.pending + n.review, total)}%</div></div>
+    </div>
+    <div class="vz-grid">
+      <div class="card">
+        <div class="card-hd"><span class="ttl">我的结论构成</span><span class="note">n=${total}</span></div>
+        ${vzStack([{n:n.pass + n.closed,c:VZ.pass,l:"通过"},{n:n.reject,c:VZ.rej,l:"不通过"},{n:n.pending + n.review,c:VZ.amb,l:"待补证"}], false)}
+        ${vzLegend([{n:n.pass + n.closed,c:VZ.pass,l:"通过"},{n:n.reject,c:VZ.rej,l:"不通过"},{n:n.pending + n.review,c:VZ.amb,l:"待补证"}])}
+        <div class="note" style="margin-top:10px">不通过是硬性不符，要改货物、包装或证明文件；待补证是材料没交齐，补上就能重判。</div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="ttl">我在哪条规则上卡住</span><span class="note">按件数</span></div>
+        ${vzBars(ruleRows, Math.max(...ruleRows.map(r => r.total)))}
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="ttl">现在卡住的件</span><span class="note">点件号看缺什么</span></div>
+        ${pending.length ? pending.slice(0, 8).map(c => `<div class="vz-gapitem" style="cursor:pointer" onclick="openCase('${esc(c.id)}')">
+          <span class="r mono" style="color:var(--accent)">${esc(c.id)}</span>
+          <span class="t">${esc(c.name)}　<span class="note">${esc(c.rule)} v${esc(c.ver)}</span></span>
+          <span class="c">缺 ${gapCountOf(c) || 0} 项</span></div>`).join("")
+          : '<div class="note">没有卡住的件，最近提交的都出结论了。</div>'}
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="ttl">数据口径</span></div>
+        <div class="note" style="line-height:1.9">只统计商家 ID <b>${esc(MERCHANT_ID)}</b> 自己提交的件，按服务端件库现算；平台公开集 64 单元、别家商家的件都不在商家侧展示。<br>
+          看逐件明细去「审核详情」；重跑受影响的件去「批量审核」。</div>
+      </div>
+    </div>`;
+  });
 }
 
 function platformDash(m){

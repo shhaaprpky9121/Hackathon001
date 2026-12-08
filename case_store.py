@@ -269,6 +269,167 @@ def flat_rows():
     return rows
 
 
+def _case_channel(case):
+    return case.get("channel") or ("test" if case.get("source") in
+                                   ("test", "demo", "public") else "merchant")
+
+
+def _labelled_count(run):
+    vv = (run or {}).get("verdicts") or {}
+    return sum(1 for v in vv.values() if v.get("label") in ("pass", "reject", "ambiguous"))
+
+
+def effective_run(case):
+    """取最近一次真的给出过结论的 run。
+
+    最新一轮整批失败（模型欠费、超时）时退回上一轮，别让人对着 12 条"无结论"复核。
+    返回 (run, 是否为回退)。
+    """
+    latest = case.get("latest") or {}
+    if _labelled_count(latest) > 0:
+        return latest, False
+    for run in reversed(case.get("runs") or []):
+        if _labelled_count(run) > 0:
+            return run, True
+    return latest, False
+
+
+def add_review(case_id, payload):
+    """记一条人工复核：改判值、理由、复核人与时间，全挂在件上。"""
+    case, home = load(case_id)
+    item = {
+        "at": _now(),
+        "reviewer": str(payload.get("reviewer") or "platform")[:40],
+        "rule_key": str(payload.get("rule_key") or "")[:80],
+        "model_label": payload.get("model_label"),
+        "verdict": payload.get("verdict"),
+        "note": str(payload.get("note") or "")[:400],
+    }
+    if item["verdict"] not in ("pass", "reject", "ambiguous", "close", "reopen"):
+        raise ValueError("verdict 只能是 pass / reject / ambiguous / close / reopen")
+    case.setdefault("reviews", []).append(item)
+    # 整件被人工看过一遍就标 reviewed；不足以覆盖时保持原状态
+    model_keys = set(effective_run(case)[0].get("verdicts") or {})
+    reviewed_keys = {r.get("rule_key") for r in case["reviews"] if r.get("rule_key")}
+    if model_keys and model_keys.issubset(reviewed_keys):
+        case["status"] = "reviewed"
+    save(case, home)
+    return case
+
+
+def review_queue(owner=None, channel=None, include_test=True):
+    """待复核队列：按风险排序，先看模型自己都不确定的件。"""
+    items = []
+    if not CASES.is_dir():
+        return items
+    for d in sorted(CASES.iterdir(), reverse=True):
+        f = d / "case.json"
+        if not f.is_file():
+            continue
+        try:
+            case = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        ch = _case_channel(case)
+        if owner and case.get("owner") != owner:
+            continue
+        if channel and ch != channel:
+            continue
+        if not include_test and ch == "test":
+            continue
+        latest, fallback = effective_run(case)
+        verdicts = latest.get("verdicts") or {}
+        if not verdicts:
+            continue
+        counts = {"pass": 0, "reject": 0, "ambiguous": 0, "none": 0}
+        for v in verdicts.values():
+            label = v.get("label")
+            counts[label if label in counts else "none"] += 1
+        self_check = latest.get("self_check") or {}
+        unstable = int(self_check.get("unstable") or 0)
+        reviews = case.get("reviews") or []
+        reviewed_keys = {r.get("rule_key") for r in reviews if r.get("rule_key")}
+        pending_keys = [k for k in verdicts if k not in reviewed_keys]
+        gaps = len(case.get("gaps") or [])
+        decl = case.get("declaration") or {}
+        # 整批没结论（模型欠费/超时）不是靠人逐条看得出来的，单列“待重跑”，排到最后
+        stalled = bool(verdicts) and counts["none"] == len(verdicts)
+        risk = 0.5 if stalled else unstable * 3 + counts["ambiguous"] * 1.2 + counts["none"] * 2 + gaps * 0.2
+        items.append({
+            "case_id": case["case_id"],
+            "at": latest.get("at") or case.get("created_at"),
+            "status": case.get("status"),
+            "channel": ch,
+            "owner": case.get("owner") or "",
+            "title": " ".join(x for x in [decl.get("category"), decl.get("declared_model")] if x) or case["case_id"],
+            "counts": counts,
+            "verdicts_total": len(verdicts),
+            "pending": len(pending_keys),
+            "unstable": unstable,
+            "gaps": gaps,
+            "reviews": len(reviews),
+            "risk": round(risk, 2),
+            "run_id": latest.get("run_id"),
+            "fallback": fallback,
+            "stalled": stalled,
+            "last_review": (reviews[-1] or {}).get("at") if reviews else None,
+        })
+    items.sort(key=lambda x: (-x["risk"], x["at"] or ""))
+    return items
+
+
+def review_stats(owner=None, channel=None, include_test=True):
+    """平台 KPI：复核覆盖率、人工改判率、模型放行被人打回的规则 Top。"""
+    queue = review_queue(owner=owner, channel=channel, include_test=include_test)
+    total = len(queue)
+    reviewed = sum(1 for c in queue if c["reviews"])
+    reviews = changed = filled = 0
+    by_rule = {}
+    for d in sorted(CASES.iterdir()):
+        f = d / "case.json"
+        if not f.is_file():
+            continue
+        try:
+            case = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        ch = _case_channel(case)
+        if owner and case.get("owner") != owner:
+            continue
+        if channel and ch != channel:
+            continue
+        if not include_test and ch == "test":
+            continue
+        for r in case.get("reviews") or []:
+            if not r.get("rule_key"):
+                continue
+            reviews += 1
+            model = r.get("model_label")
+            flipped = bool(model) and bool(r.get("verdict")) and r["verdict"] != model
+            if flipped:
+                changed += 1
+            if not model:
+                filled += 1
+            rid = str(r["rule_key"]).split("@")[0]
+            slot = by_rule.setdefault(rid, {"rule_id": rid, "reviews": 0, "changed": 0, "filled": 0})
+            slot["reviews"] += 1
+            if flipped:
+                slot["changed"] += 1
+            if not model:
+                slot["filled"] += 1
+    top = sorted(by_rule.values(), key=lambda x: -x["changed"])[:5]
+    return {
+        "cases": total,
+        "reviewed_cases": reviewed,
+        "coverage": round(reviewed / total, 4) if total else 0.0,
+        "reviews": reviews,
+        "changed": changed,
+        "filled": filled,
+        "change_rate": round(changed / reviews, 4) if reviews else 0.0,
+        "by_rule": top,
+    }
+
+
 def stats(today=None):
     """看板用的实时聚合：流水、判定分布、缺口热点、按规则的花费。"""
     from collections import Counter, defaultdict

@@ -30,8 +30,12 @@ def _case_gaps(case):
     return groups
 
 
-def aggregate(role="platform", limit=2000):
-    cases = case_store.list_cases(limit=limit)
+def aggregate(role="platform", limit=2000, owner=None, channel=None, include_test=True):
+    # 商家侧只统计自己的件：owner 精确匹配 + 排掉测试件
+    if role == "merchant" and not channel:
+        channel = "merchant"
+    cases = case_store.list_cases(limit=limit, owner=owner, channel=channel,
+                                  include_test=include_test)
     rules, merchant, total_gap = {}, [], 0
     for item in cases:
         try:
