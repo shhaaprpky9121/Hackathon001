@@ -149,7 +149,10 @@ def main():
     ap.add_argument("--assets-root", help="materials.relative_path 的根目录")
     ap.add_argument("--artifact-manifest", help="当前预测运行所用的 artifact_manifest.json")
     ap.add_argument("--baseline-artifact-manifest", help="基线预测运行所用的 artifact_manifest.json")
-    ap.add_argument("--ocr", choices=("off", "tesseract"), default=os.getenv("O2_EVIDENCE_OCR", "off"))
+    ap.add_argument("--policy-bundle", default=os.getenv("O2_EVIDENCE_POLICY_BUNDLE"),
+                    help="构建时使用的 engine/policy.json，供证据插件逐项核验")
+    ap.add_argument("--ocr", choices=("auto", "off", "vision", "tesseract"),
+                    default=os.getenv("O2_EVIDENCE_OCR", "auto"))
     ap.add_argument("--ocr-lang", default=os.getenv("O2_EVIDENCE_OCR_LANG", "eng"))
     ap.add_argument("--disable", default="", help="禁用的插件 ID，逗号分隔")
     ap.add_argument("--timeout", type=float, default=None, help="覆盖单次调用时限（秒）")
@@ -176,9 +179,6 @@ def main():
         ap.error("--timeout 必须为有限正数")
     if args.baseline_artifact_manifest and not args.compare:
         ap.error("--baseline-artifact-manifest 需要 --compare")
-    if args.ocr not in ("off", "tesseract"):
-        ap.error("O2_EVIDENCE_OCR 只支持 off 或 tesseract")
-
     # 短名兼容：五命令入口 policy/app.py 传的是 quality / evidence
     alias = {"quality": "o2.quality", "evidence": "o2.evidence"}
 
@@ -193,9 +193,13 @@ def main():
     if unknown:
         raise SystemExit("未知插件：%s，可选：%s" % (unknown, list(found)))
 
+    uses_evidence = "o2.evidence" in wanted and "o2.evidence" not in disabled
+    default_bundle = Path(HERE).parent / "artifacts" / "engine" / "policy.json"
+    bundle = (args.policy_bundle or (str(default_bundle) if default_bundle.is_file() else None)) if uses_evidence else None
     paths = {"inputs": args.inputs, "outputs": args.outputs, "references": args.references}
     optional = {"baseline": args.compare, "artifact_manifest": args.artifact_manifest,
-                "baseline_artifact_manifest": args.baseline_artifact_manifest}
+                "baseline_artifact_manifest": args.baseline_artifact_manifest,
+                "policy_bundle": bundle}
     paths.update({key: value for key, value in optional.items() if value})
     check_report_path(args.out, paths.values())
     before = {k: sha256_file(v) for k, v in paths.items()}
@@ -205,6 +209,19 @@ def main():
     context = {"schema_version": "1.3.1", "purpose": "offline_evaluation",
                "assets_root": str(assets_root), "ocr": args.ocr, "ocr_lang": args.ocr_lang}
     run_comparison = args.compare and "o2.quality" in wanted and "o2.quality" not in disabled
+    evidence_context = dict(context)
+    if bundle:
+        try:
+            policies = strict_json(Path(bundle).read_text(encoding="utf-8"))
+            if not isinstance(policies, dict):
+                raise ValueError("policy bundle must be an object")
+        except (ValueError, UnicodeError):
+            evidence_context["policy_bundle_error"] = True
+        else:
+            evidence_context["rule_policies"] = {
+                key: policies[key] for row in inputs if isinstance(row, dict)
+                and isinstance(policies.get(key := f"{row.get('rule_id')}@{row.get('rule_version')}"), dict)
+            }
     quality_context = dict(context)
     if args.artifact_manifest:
         quality_context["artifact_versions"] = artifact_versions(args.artifact_manifest)
@@ -223,7 +240,7 @@ def main():
         item = found[pid]
         timeout = args.timeout if args.timeout is not None else item["timeout"]
         manifest = item["manifest"]
-        plugin_context = quality_context if pid == "o2.quality" else context
+        plugin_context = {"o2.quality": quality_context, "o2.evidence": evidence_context}.get(pid, context)
         plugin_refs = references if "references" in manifest.get("reads", ["references"]) else []
         rep, meta = runner.run_plugin(item["entry"], inputs, outputs, plugin_refs, plugin_context,
                                       timeout=timeout, plugin_dir=item["dir"], manifest=manifest)
