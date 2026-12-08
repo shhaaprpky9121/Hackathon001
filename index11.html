@@ -140,7 +140,7 @@ tr:hover td{background:#fcfcfc}
 .trace .tr .dc{flex:0 0 auto}
 
 /* 详情 / 对比 */
-.split{display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start}
+.split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:start}
 .list{border:1px solid var(--line);max-height:calc(100vh - 150px);overflow:auto}
 .list .it{padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
 .list .it:hover{background:#fcfcfc}
@@ -921,6 +921,10 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
         <h1 id="d-title">审核</h1>
         <div class="sub" id="d-sub">选择规则版本，提交申报和材料，查看审核结论与证据。</div>
         <div id="d-service" class="note" role="status"></div>
+        <div class="row" style="gap:8px;margin-top:8px">
+          <button class="sm" id="mb-toggle" onclick="go('mbatch')">批量处理 ›</button>
+          <span class="note">一次勾多件重跑，或一次传多件新件；不用回列表页</span>
+        </div>
       </div>
 
       <div id="d-retry" class="hide"></div>
@@ -1039,16 +1043,25 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
         </div>
 
         <div id="d-result">
-          <div class="res-empty">尚未审核<br>传完材料后点「提交审核」，结论会出现在这里</div>
+          <div class="res-empty">尚未审核<br>选规则或传材料后开始审核，结论会出现在这里</div>
         </div>
       </div>
 
-      <div class="card" id="card-mbatch" style="margin-top:18px">
-        <div class="card-hd"><span class="ttl">批量处理</span>
+    </section>
+
+    <section id="view-mbatch" class="hide">
+      <div class="page-hd">
+        <h1>批量处理</h1>
+        <div class="sub">勾选自己提交的件，一次重跑并写回原件结论；公开集的 64 个评估单元不在这里，去「批量审核（评测）」。</div>
+      </div>
+      <div class="card" id="card-mbatch">
+        <div class="card-hd"><span class="ttl">待处理的件</span>
           <span class="note" id="mb-hint">勾多件一次重跑，结论写回件里</span>
           <span class="grow"></span>
           <button class="sm" id="mb-all">全选</button>
+          <button class="sm" id="mb-new">＋ 传新件</button>
           <button class="primary sm" id="mb-run">重跑勾选的件</button>
+          <input type="file" id="mb-new-file" multiple accept="image/*,application/pdf" style="display:none">
         </div>
         <div class="note" id="mb-sum">—</div>
         <div id="mb-body"></div>
@@ -1121,16 +1134,16 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
 
     <section id="view-model" class="hide">
       <div class="page-hd">
-        <h1>模型与用量</h1>
-        <div class="sub">识图走 OpenAI 兼容网关。密钥只存在服务端和本地配置文件，页面里只看尾号。</div>
+        <h1 id="model-title">模型与用量</h1>
+        <div class="sub" id="model-sub">识图走 OpenAI 兼容网关。密钥只存在服务端和本地配置文件，页面里只看尾号。</div>
       </div>
 
-      <div class="card">
+      <div class="card only-platform">
         <div class="card-hd"><span class="ttl">模型路由</span><span class="note">有图才走视觉，纯文本走文本</span></div>
         <div class="note" id="m-routing">材料里有图（图片 / PDF / 截图）→ 识图模型；申报表、JSON、说明文字 → 文本模型；文本模型没配就回落到识图网关。</div>
       </div>
 
-      <div class="card">
+      <div class="card only-platform">
         <div class="card-hd"><span class="ttl">网关配置</span><span class="note" id="m-state">—</span></div>
         <div class="fld"><label for="m-preset">识图模型</label>
           <select id="m-preset" onchange="pickPreset()"></select>
@@ -1155,7 +1168,7 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
         <div class="note" id="m-out" style="margin-top:10px">未配置时自动回放观察缓存，结论与在线识图一致。</div>
       </div>
 
-      <div class="card">
+      <div class="card only-platform">
         <div class="card-hd"><span class="ttl">文本模型</span><span class="note" id="t-state">—</span></div>
         <div class="fld"><label for="mt-preset">文本模型</label>
           <select id="mt-preset" onchange="pickTextPreset()"></select>
@@ -1354,6 +1367,15 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
         </div>
       </div>
     </section>
+
+    <section id="view-mdetail" class="hide">
+      <div class="page-hd">
+        <h1>审核详情</h1>
+        <div class="sub">只看自己提交的件：最近结论、缺口数量、材料数和更新时间；点件号看历次判定与证据。</div>
+      </div>
+      <div id="mdetail-body"></div>
+    </section>
+
 
     <section id="view-sop" class="hide">
       <div class="page-hd">
@@ -1810,7 +1832,7 @@ function downloadPredsCsv(){
 }
 
 /* ---------- 导航 ---------- */
-const VIEWS = ["desk","mycases","sop","rules","build","detail","diff","batch","market","model","charts","gaps"];
+const VIEWS = ["desk","mycases","sop","rules","build","detail","diff","batch","market","model","charts","gaps","mdetail","mbatch"];
 function go(v){
   if (ROLE && !ROLES[ROLE].views.includes(v)) v = ROLES[ROLE].home;
   CUR = v;
@@ -1839,7 +1861,18 @@ function go(v){
     renderGaps();
   }
   if (v === "mycases") renderMyCases();
-  if (v === "model") renderModel();
+  if (v === "mdetail") renderMerchantDetail();
+  if (v === "mbatch") renderMBatch();
+  if (v === "model") {
+    const mm = ROLE === "merchant";
+    document.querySelectorAll("#view-model .only-platform").forEach(el => el.classList.toggle("hide", mm));
+    $("#model-title").textContent = mm ? "模型用量" : "模型与用量";
+    $("#model-sub").textContent = mm
+      ? "你自己送审这条链路用掉的 token；网关配置与模型路由由平台统一管，商家侧不暴露密钥入口。"
+      : "识图走 OpenAI 兼容网关。密钥只存在服务端和本地配置文件，页面里只看尾号。";
+    $("#m-scope").textContent = mm ? "本机账本 · 只记真实调用" : "按本地日期统计 · 只记服务端真实调用";
+    renderModel();
+  }
   if (v === "sop") renderSop();
   if (v === "rules") {
     $("#r-title").textContent = ROLE === "merchant" ? "规则要求" : "规则管理";
@@ -1863,11 +1896,12 @@ function go(v){
     // 商家侧收起来：不暴露“选规则 / 加载产物 / 手工录事实 / 插件开关”这些内部旋钮
     const m = ROLE === "merchant";
     $("#card-rule").classList.toggle("hide", m);
-    renderMBatch();
+
     $("#d-run").textContent = m ? "提交审核" : "开始审核";
     $("#d-build").classList.toggle("hide", m);
     $("#card-facts").classList.toggle("hide", m);
     $("#card-plugins").classList.toggle("hide", m);
+    renderMBatch();
     if (m && $("#d-mode").value === "manual") { $("#d-mode").value = "auto"; syncMode(); }
   }
 }
@@ -2168,14 +2202,14 @@ function renderDetail(){
       <div class="note" style="margin-bottom:6px">本引擎：${esc(o ? o.reason : g.reason)}</div>
       <div class="note" style="margin-bottom:12px;color:#8a8a8a">参考答案：${esc(g.reason)}</div>
       <div class="row" style="gap:14px;align-items:flex-start">
-        <div style="flex:1 1 320px;min-width:300px">
+        <div style="flex:1 1 320px;min-width:min(300px,100%)">
           <div class="row" style="margin-bottom:8px;gap:6px">${tabs}</div>
           <div class="stage" id="stage"><img src="${mat.path}" alt="材料">${boxes}</div>
           <div class="note" style="margin-top:6px">${mat.role === "certificate_pages" ? "证明材料" : "包装照片"} · 第 ${mat.page} 页 ·
             ${mine ? `框为本引擎定位（本张图 ${evs.filter(e => e.bbox).length}/${evs.length} 条带框）` : "框为公开样例标注位置"}
             ${!mine && o ? `；本引擎本轮 ${(o.ev || []).filter(e => e.mid === mat.mid).length} 条证据` : ""}</div>
         </div>
-        <div style="flex:1 1 300px;min-width:280px">
+        <div style="flex:1 1 300px;min-width:min(280px,100%)">
           <div class="fold-box"><details>
             <summary><span class="fd-l">商品申报</span>
               <span class="fd-s">${esc(u.meta.category ?? "—")} · ${esc(u.meta.model ?? "—")} · ${esc(String(u.meta.edge ?? "未知"))} mm</span>
@@ -2672,7 +2706,7 @@ const demoB001 = {
   "f-c-id":"QLAB-123456","f-c-cover":"QL-DL2024A","f-c-from":"2026-01-01",
   "f-c-to":"2026-12-31","f-c-fields":"true"
 };
-const emptyResult = '<div class="res-empty">尚未审核<br>传完材料后点「提交审核」，结论会出现在这里</div>';
+const emptyResult = '<div class="res-empty">尚未审核<br>选规则或传材料后开始审核，结论会出现在这里</div>';
 const pretty = data => JSON.stringify(data, null, 2);
 
 function metaTemplate(policy){
@@ -2817,6 +2851,7 @@ function initDesk(){
   const pup = $("#d-plugin-up");
   if (pup) pup.onclick = openPluginUpload;
   $("#d-run").onclick = () => (ROLE === "merchant" ? submitAuto() : runDesk());
+
   $("#d-mode").onchange = syncMode;
   const unitFilter = $("#unit-filter");
   if (unitFilter) unitFilter.onclick = ev => {
@@ -3439,7 +3474,7 @@ const ROLES = {
         {v:"desk", t:"审核 · 抽检"},
         {v:"detail", t:"审核详情", n:()=> (D.units || []).length, id:"n-detail"},
         {v:"diff", t:"版本对比"},
-        {v:"batch", t:"批量审核"}
+        {v:"batch", t:"批量审核（评测）"}
       ]},
       {id:"insight", t:"洞察", c:"#0e9f6e", cs:"#e8f7f1", items:[
         {v:"charts", t:"数据看板"},
@@ -3459,7 +3494,15 @@ const ROLES = {
       {id:"work", t:"我的件", c:"#4f46e5", cs:"#eef0ff", items:[
         {v:"desk", t:"提交审核"},
         {v:"mycases", t:"我的审核件", n:()=> (CASE_DB ? CASE_DB.length : ""), id:"n-my"},
-        {v:"diff", t:"新规影响"}
+        {v:"mdetail", t:"审核详情"}
+      ]},
+      {id:"ops", t:"作业", c:"#0e9f6e", cs:"#e8f7f1", items:[
+        {v:"diff", t:"版本对比"},
+        {v:"mbatch", t:"批量审核"}
+      ]},
+      {id:"insight", t:"洞察", c:"#b54708", cs:"#fef4e6", items:[
+        {v:"charts", t:"数据看板"},
+        {v:"model", t:"模型与用量"}
       ]},
       {id:"govern", t:"我的规则", c:"#525866", cs:"#f1f3f7", items:[
         {v:"gaps", t:"我的缺口"},
@@ -3472,7 +3515,7 @@ const ROLES = {
 for (const k in ROLES) {
   const r = ROLES[k];
   r.nav = r.groups.flatMap(g => g.items);
-  r.views = r.nav.map(i => i.v);
+  r.views = r.nav.map(i => i.v).concat(["mbatch"]);
 }
 // 商家侧不放进导航、但可从「我的审核件 / 设置」进入的两页
 ROLES.merchant.views = ROLES.merchant.views.concat([]);
@@ -3496,6 +3539,11 @@ const SESS = {};
 
 function applyRoleCopy(){
   const m = ROLE === "merchant";
+  const empty = $("#d-result .res-empty");
+  if (empty && !empty.dataset.live) {
+    empty.innerHTML = m ? "尚未提交<br>传完材料后点「提交审核」，判定矩阵会出现在这里"
+                        : "尚未审核<br>选规则、传材料后点「开始审核」，结论会出现在这里";
+  }
   const t = $("#d-title"), sub = $("#d-sub"), b = $("#d-build");
   if (t) t.textContent = m ? "提交审核" : "审核 · 抽检";
   if (sub) sub.textContent = m
@@ -3583,7 +3631,9 @@ function enterRole(role, opts){
   renderNav();
   applyRoleCopy();
   const saved = localStorage.getItem(VIEW_KEY + role);
-  const start = ROLES[role].views.includes(saved) ? saved : ROLES[role].home;
+  const vq = new URLSearchParams(location.search).get("view");
+  const start = (vq && ROLES[role].views.includes(vq)) ? vq
+    : (ROLES[role].views.includes(saved) ? saved : ROLES[role].home);
   go(start);
   fetchRegistry().then(snap => {
     renderNav();
@@ -3807,6 +3857,72 @@ function mbOverall(d){
   if (weak) return { st:"pending", why:`${weak} 条证据不足，补 ${gaps || weak} 项可重判。`, gaps };
   return { st:"pass", why:"全部适用要求满足，材料齐了。", gaps:0 };
 }
+function toggleMBatch(show){
+  const card = $("#card-mbatch"), btn = $("#mb-toggle");
+  if (!card) return;
+  const willShow = show == null ? card.classList.contains("hide") : show;
+  card.classList.toggle("hide", !willShow);
+  if (btn) btn.textContent = willShow ? "收起批量处理" : "批量处理 ›";
+  if (willShow) {
+    renderMBatch();
+    card.scrollIntoView({behavior: "smooth", block: "start"});
+  }
+}
+function mbNewRows(rows){
+  const host = $("#mb-body");
+  if (!host) return;
+  host.innerHTML = `<div class="card" style="padding:0;overflow:hidden;box-shadow:none;border:1px solid var(--line2)">
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr style="background:#fafbfe"><th align="left" style="padding:10px 12px">新件（一张图一件）</th>
+        <th align="left">件号</th><th align="left">结论</th><th align="left">理由 / 下一步</th><th align="right">耗时</th></tr></thead>
+      <tbody>${rows.map(r => {
+        const [cn, cls] = mbWord(r.st);
+        return `<tr style="border-top:1px solid var(--line2)">
+          <td style="padding:9px 12px">${esc(r.name)}</td>
+          <td class="mono" style="padding:9px 12px">${r.caseId ? esc(r.caseId) : "—"}</td>
+          <td style="padding:9px 12px"><span class="chip ${cls}">${cn}</span></td>
+          <td class="note" style="padding:9px 12px">${esc(r.why)}</td>
+          <td class="note" style="padding:9px 12px;text-align:right">${r.ms ? r.ms + " ms" : "—"}</td></tr>`;
+      }).join("")}</tbody></table></div>`;
+}
+async function runMBNew(files){
+  if (MB_BUSY || !files.length) return;
+  const date = val("f-date") || new Date().toISOString().slice(0, 10);
+  const declaration = {market:val("f-market"), category:val("f-category"), power_mode:val("f-power"),
+    declared_model:val("f-model"),
+    package_longest_edge_mm: val("f-edge") === null ? null : Number(val("f-edge"))};
+  MB_BUSY = true;
+  const btn = $("#mb-new");
+  btn.disabled = true;
+  const rows = files.map(f => ({name:f.name, file:f, caseId:null, st:"review", why:"排队中"}));
+  mbNewRows(rows);
+  for (let i = 0; i < rows.length; i++){
+    btn.textContent = `上传中 ${i + 1}/${rows.length}`;
+    rows[i].why = "建件中…"; mbNewRows(rows);
+    try {
+      const bytes = await fileBytes(rows[i].file);
+      const created = await postJSON("/api/cases", {declaration, review_date:date,
+        materials:[{id:"M1", media_type:rows[i].file.type || "image/jpeg", role:"package_front", bytes}],
+        owner: MERCHANT_ID, channel:"merchant", source:"merchant"});
+      rows[i].caseId = created.case.case_id;
+      rows[i].why = "判定中…"; mbNewRows(rows);
+      const d = await postJSON("/api/cases/" + encodeURIComponent(rows[i].caseId) + "/audit", {});
+      const v = mbOverall(d);
+      rows[i].st = v.st; rows[i].why = v.why; rows[i].ms = d.ms;
+    } catch (e) {
+      rows[i].st = "error"; rows[i].why = "没跑通：" + e.message;
+    }
+    mbNewRows(rows);
+  }
+  const ok = rows.filter(r => r.st === "pass").length, bad = rows.filter(r => r.st === "reject").length;
+  $("#mb-sum").textContent = `新传 ${rows.length} 件：通过 ${ok} · 不通过 ${bad} · 其余 ${rows.length - ok - bad}`;
+  CASE_DB = null;
+  btn.textContent = "＋ 传新件";
+  btn.disabled = false;
+  MB_BUSY = false;
+  toast(`新传 ${rows.length} 件已建件，结论写进各自件里`);
+  renderMBatch();
+}
 function renderMBatch(){
   const body = $("#mb-body");
   if (!body) return;
@@ -3846,6 +3962,12 @@ function renderMBatch(){
     $("#mb-run").onclick = runMBatch;
     const allBtn = $("#mb-all");
     if (allBtn) allBtn.onclick = () => mbSelectAll(true);
+    const newBtn = $("#mb-new"), newFile = $("#mb-new-file");
+    if (newBtn) newBtn.classList.toggle("hide", ROLE !== "merchant");
+    if (newBtn && newFile) {
+      newBtn.onclick = () => newFile.click();
+      newFile.onchange = () => { const fs = Array.from(newFile.files || []); newFile.value = ""; runMBNew(fs); };
+    }
     body.querySelectorAll(".mb-ck").forEach(ck => ck.onchange = () => {
       if (ck.checked) MB_KEEP.add(ck.value); else MB_KEEP.delete(ck.value);
     });
@@ -3894,6 +4016,46 @@ async function runMBatch(){
   btn.disabled = false;
   MB_BUSY = false;
   toast(`跑完 ${total} 件：通过 ${tally.pass} · 不通过 ${tally.reject} · 待补证 ${tally.pending}`);
+}
+function renderMerchantDetail(){
+  const body = $("#mdetail-body");
+  if (!body) return;
+  body.innerHTML = '<div class="card"><div class="note">正在读我的件…</div></div>';
+  Promise.all([loadCaseDb().catch(() => null), fetchMetrics().catch(() => null)]).then(() => {
+    const rows = (CASE_DB || []).map(dbRow).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    if (!rows.length) {
+      body.innerHTML = `<div class="card" style="padding:30px 24px">
+        <div style="font-weight:650;font-size:15px">还没有可看的件</div>
+        <div class="note" style="margin-top:8px">提交一件商品后，这里会按件列出最近结论、缺口数量、材料数和更新时间；点件号看历次判定与证据。</div>
+        <div style="margin-top:14px"><button class="primary" onclick="go('desk')">去提交第一件</button></div></div>`;
+      return;
+    }
+    const n = {pass:0, reject:0, pending:0, review:0, closed:0};
+    rows.forEach(c => { const st = statusOf(c); if (n[st] != null) n[st]++; });
+    body.innerHTML = `<div class="kpis">
+      ${[["我的件", rows.length], ["通过", n.pass], ["不通过", n.reject], ["待补证", n.pending]].map(([l, v]) =>
+        `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")}
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr style="background:#fafbfe"><th align="left" style="padding:11px 14px">件号</th><th align="left">商品 / 规则</th>
+          <th align="left">最近结论</th><th align="left">为什么</th><th align="center">缺口</th><th align="center">材料</th><th align="left">更新</th><th></th></tr></thead>
+        <tbody>${rows.map(c => {
+          const st = statusOf(c), meta = CASE_META[st] || ["—", "review"];
+          return `<tr style="border-top:1px solid var(--line2);cursor:pointer" onclick="openCase('${esc(c.id)}')">
+            <td class="mono" style="padding:11px 14px"><span style="color:var(--accent)">${esc(c.id)}</span></td>
+            <td style="padding:11px 14px">${esc(c.name)}<div class="note">${esc(c.rule)} v${esc(c.ver)}</div></td>
+            <td style="padding:11px 14px"><span class="chip ${meta[1]}">${meta[0]}</span></td>
+            <td class="note" style="padding:11px 14px;max-width:360px">${esc(caseWhy(c))}</td>
+            <td style="padding:11px 14px;text-align:center" class="mono">${gapCountOf(c) || "—"}</td>
+            <td style="padding:11px 14px;text-align:center" class="mono">${c.materialCount || 0}</td>
+            <td class="note" style="padding:11px 14px">${esc(c.date || "—")}</td>
+            <td style="padding:11px 14px;white-space:nowrap"><span class="link">看详情 ›</span></td></tr>`;
+        }).join("")}</tbody>
+      </table>
+    </div>
+    <div class="note" style="margin-top:10px">点整行打开件抽屉：历次结论、未解缺口和每次 run 的证据都在里面；批量重跑去「批量审核」。</div>`;
+  });
 }
 function renderMyCases(){
   const body = $("#mycases-body");
