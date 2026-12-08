@@ -94,13 +94,17 @@ tr:hover td{background:#fcfcfc}
 .step .d{display:none}
 .desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);gap:14px;align-items:start}
 #d-result{position:sticky;top:24px}
+.desk-plugins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.desk-evidence{margin-top:16px}
+.desk-evidence .stage{max-width:460px}
+.desk-evidence ol{margin:8px 0;padding-left:24px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
 .fld{min-width:0}
 .fld label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;letter-spacing:.03em}
 .fld .hint{display:none}
 .grp-label{font-size:10.5px;color:#a8a8a8;letter-spacing:.06em;margin:14px 0 9px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .grp-label:first-of-type{margin-top:0}
-.run-row{display:flex;align-items:center;gap:14px;margin-top:4px}
+.run-row{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:4px}
 .drop{border:1px dashed var(--line2);padding:34px 16px;text-align:center;cursor:pointer;background:#fcfcfc;transition:border-color .15s,background .15s}
 .drop:hover,.drop.over{border-color:var(--ink);background:var(--mist)}
 .drop .big{font-size:20px;line-height:1;color:var(--muted)}
@@ -265,7 +269,7 @@ tr:hover td{background:#fcfcfc}
     <div class="nav on" data-v="desk">审核</div>
     <div class="nav" data-v="detail">审核详情 <b class="gray">64</b></div>
     <div class="nav" data-v="diff">版本对比 <b class="gray">4</b></div>
-    <div class="nav" data-v="plugin">插件配置 <b class="gray" id="n-plug">2</b></div>
+    <div class="nav" data-v="plugin">公开集评估</div>
     <div class="sec-label">规则与构建</div>
     <div class="nav" data-v="rules">规则管理 <b class="gray" id="n-rules">62</b></div>
     <div class="nav" data-v="build">构建任务 <b id="n-build">0</b></div>
@@ -279,6 +283,25 @@ tr:hover td{background:#fcfcfc}
         <h1>审核</h1>
         <div class="sub">选择规则版本，提交申报和材料，查看审核结论与证据。</div>
         <div id="d-service" class="note" role="status"></div>
+      </div>
+
+      <div class="card desk-plugins" role="group" aria-label="审核插件">
+        <div class="plug">
+          <button type="button" id="d-toggle-evidence" class="sw" role="switch" aria-checked="false"
+            aria-labelledby="d-evidence-name" aria-describedby="d-evidence-desc"><i aria-hidden="true"></i></button>
+          <div>
+            <b id="d-evidence-name">证据依据插件</b>
+            <div class="note" id="d-evidence-desc">在审核结论中显示适用规则、判断理由和图片证据。</div>
+          </div>
+        </div>
+        <div class="plug">
+          <button type="button" id="d-toggle-quality" class="sw" role="switch" aria-checked="true"
+            aria-labelledby="d-quality-name" aria-describedby="d-quality-desc"><i aria-hidden="true"></i></button>
+          <div>
+            <b id="d-quality-name">结论质量插件</b>
+            <div class="note" id="d-quality-desc">在「公开集评估」中对照标准答案计算质量指标。</div>
+          </div>
+        </div>
       </div>
 
       <div class="steps">
@@ -365,6 +388,7 @@ tr:hover td{background:#fcfcfc}
 
           <div class="run-row">
             <button class="primary lg" id="d-run">开始审核</button>
+            <button type="button" id="d-export" class="hide">导出 predictions.jsonl</button>
           </div>
         </div>
 
@@ -479,12 +503,8 @@ tr:hover td{background:#fcfcfc}
 
     <section id="view-plugin" class="hide">
       <div class="page-hd">
-        <h1>插件配置</h1>
-        <div class="sub">插件只读产物、不参与审核；禁用后调用次数为 0。</div>
-      </div>
-      <div class="row" style="align-items:stretch;gap:12px">
-        <div class="card grow" id="plug-a"></div>
-        <div class="card grow" id="plug-b"></div>
+        <h1>公开集评估</h1>
+        <div class="sub">对照公开开发集参考答案，查看结论质量与错例。</div>
       </div>
       <div class="card">
         <div class="row" style="margin-bottom:16px;gap:10px">
@@ -523,7 +543,8 @@ const S = Object.assign({
   plugins: { a: true, b: true },
   running: {}
 }, JSON.parse(localStorage.getItem(KEY) || "{}"));
-S.plugins = {a: S.plugins?.a !== false, b: S.plugins?.b !== false};
+S.plugins = {a: S.plugins?.a !== false};
+S.showEvidence = S.showEvidence === true;
 function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
 
 const $ = s => document.querySelector(s);
@@ -1090,22 +1111,39 @@ function bindDiff(){
   document.querySelectorAll("[data-act=reveal]").forEach(b => b.onclick = () => { DIFF.shown = true; renderDiff(); });
 }
 
-/* ---------- 插件配置 ---------- */
-const PLUG = [
-  { k:"a", id:"o2.quality", name:"结论质量插件", desc:"按比赛口径计算 A、M、U、Q，逐规则版本定位错误。" },
-  { k:"b", id:"o2.evidence", name:"证据依据插件", desc:"从原材料核实可读事实，复算有可靠输入的规则条件，并展示证据出处。" }
-];
-const evaluation = {busy:false, plugins:null, batch:null, loading:null, status:""};
-function pluginSwitches(){
-  return Object.fromEntries(PLUG.map(p => [p.id, S.plugins[p.k]]));
+/* ---------- 公开集评估 ---------- */
+const evaluation = {busy:false, batch:null, loading:null, status:""};
+function renderDeskSwitches(){
+  const switches = [["#d-toggle-evidence", S.showEvidence], ["#d-toggle-quality", S.plugins.a]];
+  for (const [selector, on] of switches) {
+    const button = $(selector);
+    button.setAttribute("aria-checked", String(on));
+    button.classList.toggle("on", on);
+  }
+}
+function initDeskSwitches(){
+  $("#d-toggle-evidence").onclick = () => {
+    S.showEvidence = !S.showEvidence;
+    save();
+    renderDeskSwitches();
+    if (DS.lastResult) renderDeskResult();
+  };
+  $("#d-toggle-quality").onclick = () => {
+    S.plugins.a = !S.plugins.a;
+    save();
+    renderDeskSwitches();
+    $("#eval-out").textContent = "";
+    evaluation.status = "";
+    renderPlugin();
+  };
+  renderDeskSwitches();
 }
 function refreshEvaluationOptions(){
   if (evaluation.loading || location.protocol === "file:") return evaluation.loading;
   evaluation.loading = policyApi("batches").then(data => {
-    evaluation.plugins = data.plugins;
     evaluation.batch = data.batches.find(batch => batch.id === "public");
     if (!evaluation.status) evaluation.status = evaluation.batch?.outputs
-      ? "开关在下次实时评估时生效。"
+      ? ""
       : "公开开发集缺少跑测结果，可查看离线报告。";
   }).catch(() => {
     if (!evaluation.status) evaluation.status = "无法读取本地评估服务，仍可查看离线报告。";
@@ -1116,156 +1154,32 @@ function refreshEvaluationOptions(){
   return evaluation.loading;
 }
 function renderPlugin(){
-  for (const p of PLUG) {
-    const card = $("#plug-" + p.k);
-    card.innerHTML = plugHtml(p);
-    const toggle = card.querySelector("button[role=switch]");
-    toggle.onclick = () => {
-      if (evaluation.busy) return;
-      S.plugins[p.k] = !S.plugins[p.k];
-      save();
-      $("#eval-out").textContent = "";
-      evaluation.status = "设置已更新。点击「运行评估」应用当前开关。";
-      renderPlugin();
-      card.querySelector("button[role=switch]").focus();
-    };
-  }
-  $("#n-plug").textContent = String(PLUG.filter(p => S.plugins[p.k]).length);
-  $("#btn-eval").disabled = evaluation.busy || location.protocol === "file:";
+  const active = S.plugins.a;
+  $("#btn-eval").disabled = !active || evaluation.busy || location.protocol === "file:";
   $("#btn-eval").textContent = evaluation.busy ? "评估中…" : "运行评估（实时）";
-  $("#btn-eval-offline").disabled = evaluation.busy;
-  $("#eval-out").setAttribute("aria-busy", evaluation.busy);
+  $("#btn-eval-offline").disabled = !active || evaluation.busy;
+  $("#eval-out").setAttribute("aria-busy", String(evaluation.busy));
   if (evaluation.batch?.outputs)
     $("#eval-batch").textContent = `批次：${evaluation.batch.label} · ${evaluation.batch.outputs}`;
-  $("#eval-status").textContent = location.protocol === "file:"
-    ? "当前为离线页面。通过本地审核服务打开后可实时评估。"
-    : evaluation.status;
+  const status = $("#eval-status");
+  if (!active) {
+    status.innerHTML = '结论质量插件已关闭。<button class="sm" type="button" id="eval-open-desk">前往审核页开启</button>';
+    $("#eval-open-desk").onclick = () => { go("desk"); $("#d-toggle-quality").focus(); };
+  } else {
+    status.textContent = location.protocol === "file:"
+      ? "通过本地审核服务打开后可实时评估。"
+      : evaluation.status;
+  }
 }
-function plugHtml(p){
-  const on = S.plugins[p.k], installed = evaluation.plugins?.[p.id];
-  return `<div class="plug">
-    <button type="button" role="switch" aria-label="${p.name}" aria-checked="${on}"
-      class="sw ${on ? "on" : ""}" ${evaluation.busy ? "disabled" : ""}><i aria-hidden="true"></i></button>
-    <div class="grow">
-      <div class="row"><b>${p.name}</b><span class="chip ${on ? "c-pass" : "c-wait"}">${on ? "已启用" : "已禁用"}</span></div>
-      <div class="mono" style="margin:4px 0 8px">${p.id}${installed ? ` · v${esc(installed.plugin_version)} · schema ${esc(installed.input_schema_version)}`
-        : evaluation.plugins ? " · 服务端未安装" : ""}</div>
-      <div class="note">${p.desc}</div>
-    </div></div>`;
-}
-/* 运行评估：两条路——实时跑、看离线报告；指标口径统一在这儿解释一次 */
-const METRIC_NAME = {
-  reference_validity_rate:"引用有效率", verification_coverage:"核验覆盖率",
-  grounded_rate:"已核验证据支持率", bbox_coverage:"证据带框率"
-};
 const rate3 = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
 const plain = v => (v === null || v === undefined) ? "—" : v;
 const kvRows = rows => `<table><tbody>${rows.map(([k,v,note]) =>
   `<tr><td style="width:200px;color:#8a8a8a">${esc(k)}</td><td class="mono" style="width:110px">${esc(v)}</td>
    <td class="note" style="color:#8a8a8a">${esc(note)}</td></tr>`).join("")}</tbody></table>`;
 
-const evidenceStatus = {
-  supported:"原材料文字已核实", unsupported:"原材料文字未支持",
-  unverifiable:"内容待复核", not_evaluated:"引用有误，未核验"
-};
-const evidenceReason = {
-  fact_not_confirmed_by_ocr:"OCR 未在引用范围确认完整陈述", ocr_failed:"识字失败",
-  ocr_disabled:"未启用 OCR", ocr_backend_unavailable:"本环境缺少 OCR",
-  pdf_text_has_no_coordinates:"PDF 文本没有区域坐标", pdf_text_unavailable:"未读到 PDF 页文本",
-  material_file_missing:"原材料文件缺失", invalid_material_path:"材料路径无效",
-  fact_not_found_in_pdf:"PDF 页文本未找到完整陈述"
-};
-const evidenceIssue = {
-  missing_output:"缺少预测", duplicate_output:"重复预测", rule_version_mismatch:"规则版本不符",
-  invalid_evidence_array:"证据格式不符", no_material_evidence:"未提交材料证据",
-  invalid_evidence_fields:"证据字段格式不符", material_not_found:"材料不存在",
-  page_out_of_range:"源页错误", bbox_invalid:"坐标错误", fact_empty:"事实空白",
-  duplicate_evidence:"重复引用", fact_mismatch:"事实不符"
-};
-const factNames = {
-  primary_model:"主型号", declared_model:"申报型号", batch:"批次号",
-  package_model:"包装型号", package_number:"包装材料编号", certificate_number:"证明材料编号",
-  coverage_model:"覆盖型号", issued_date:"签发日", valid_from:"有效起始日", valid_to:"有效截止日",
-  front_weight:"正面标称重量", back_weight:"背面标称重量", withdrawal_date:"撤回日",
-  review_date:"审核基准日期", market:"申报市场", category:"申报类别", product_category:"申报类别",
-  power_mode:"申报供电方式", package_longest_edge_mm:"申报最长边（mm）", threshold_mm:"规则阈值（mm）", power_type:"申报供电方式", power_supply:"申报供电方式",
-  is_single_pack:"是否单件", is_practice_box:"是否练习盒", is_multi_pack:"是否套装"
-};
 function resultPair(result){
   return [result?.label, result?.applicability].filter(Boolean).join(" / ") || "—";
 }
-function formatFact(value){
-  return value == null ? "待核实" : typeof value === "string" ? value : Array.isArray(value)
-    && value.every(x => typeof x === "string") ? value.join(" ") : JSON.stringify(value);
-}
-function assetEvidenceSource(row, base, box){
-  const parts = typeof row.relative_path === "string" ? row.relative_path.split("/") : [];
-  if (!base || parts[0] !== "assets" || parts.some(part => !part || part === "." || part === ".." || /[\\:\x00]/.test(part))) return "";
-  const url = base.split("/").concat(parts).map(encodeURIComponent).join("/");
-  const pdf = row.media_type === "application/pdf";
-  const hasBox = Array.isArray(box) && box.length === 4 && box.every(n => typeof n === "number" && n >= 0 && n <= 1)
-    && box[0] < box[2] && box[1] < box[3];
-  const mark = hasBox ? `<div class="box" aria-hidden="true" style="left:${box[0]*100}%;top:${box[1]*100}%;width:${(box[2]-box[0])*100}%;height:${(box[3]-box[1])*100}%"></div>` : "";
-  return `<a href="${url}${pdf ? "#page=" + Number(row.page_index) : ""}" target="_blank" rel="noopener">打开原材料</a>
-    ${!pdf && ["image/png","image/jpeg"].includes(row.media_type)
-      ? `<div class="stage" style="width:min(420px,100%);margin-top:6px"><img src="${url}" loading="lazy" alt="源材料第 ${esc(row.page_index)} 页">${mark}</div>` : ""}`;
-}
-function evidenceDetail(unit, batch){
-  if (!unit.prediction) {
-    return `<div class="note">${esc((unit.issues || []).map(code => evidenceIssue[code] || code).join("、") || "该单元没有可回查报告。")}</div>`;
-  }
-  const p = unit.prediction;
-  const checks = (unit.rule_checks || []).filter(c => c.status !== "unknown" || Object.keys(c.inputs).length);
-  const verified = unit.verified_facts || [];
-  const assetBase = batch?.assets_base;
-  const names = key => factNames[key.split(".").at(-1)] || key.replace(/^(task\.|facts\.|metadata\.)+/g, "");
-  const checkRows = checks.map(c => {
-    const status = c.kind === "priority" ? "触发优先分支"
-      : ({met:"成立", not_met:"不成立", unknown:"待核实"})[c.status];
-    const values = Object.entries(c.inputs).map(([key,value]) => `${names(key)} = ${formatFact(value)}`);
-    return [c.name, status, values.join("；")];
-  });
-  const checked = verified.map(f => `<div class="evidence-item">
-    <b>${esc(factNames[f.field] || f.field)} · ${esc(formatFact(f.value))}</b>
-    <div class="note">${esc(f.method === "pdf_text" ? "PDF 文本" : "OCR 原文")} ${esc(f.text)}${f.conflicting ? " · 同名字段存在冲突，待复核" : ""}</div>
-    <div class="note">源页 ${esc(f.page_index)} · <span class="mono">${esc(f.material_id)}</span>${f.bbox ? " · OCR 定位" : ""}</div>
-    ${assetEvidenceSource(f, assetBase, f.bbox)}
-    </div>`).join("");
-  const citations = (unit.evidence || []).map(e => {
-    const codes = (e.issues || []).map(code => evidenceIssue[code] || code);
-    const reason = evidenceReason[e.content_reason];
-    return `<div class="evidence-item"><b>${esc(e.fact || "无有效事实")}</b>
-      <div class="note">${esc(evidenceStatus[e.content_status] || "待复核")}${reason ? " · " + esc(reason) : ""}${codes.length ? " · " + esc(codes.join("、")) : ""}</div>
-      <div class="note">${esc(roleNames[e.role] || "材料")} · 源页 ${esc(plain(e.page_index))} · <span class="mono">${esc(e.material_id)}</span>${e.bbox && !e.issues?.length ? " · 引擎定位" : ""}</div>
-      ${assetEvidenceSource(e, assetBase, e.bbox)}
-      ${e.verified_fragments?.length ? `<ul>${e.verified_fragments.map(fragment => `<li>原材料文字片段 ${esc(fragment.text)}</li>`).join("")}</ul>` : ""}
-    </div>`;
-  }).join("");
-  const manual = "布局、遮挡、材料关系或完整性等判断，需要结合原材料和规则原文复核。";
-  return `<div style="margin:10px 0"><b>${esc(unit.rule_id)} v${esc(unit.rule_version)} · ${esc(resultPair(p))}</b>
-    <div>${esc(p.reason || "无审核理由")}</div>
-    <div class="note">原因码 ${esc(plain(p.reason_code))} · 产物 ${esc(plain(p.artifact_version))} · 轨迹 <span class="mono">${esc(plain(p.trace_id))}</span></div></div>
-    ${unit.rule_quotes?.length ? `<details><summary>规则原文</summary>${unit.rule_quotes.map(quote => `<p style="white-space:pre-wrap">${esc(quote)}</p>`).join("")}</details>` : ""}
-    <div class="card-hd" style="margin-top:10px"><span class="ttl">事实与规则条件</span></div>
-    ${checkRows.length ? kvRows(checkRows) : `<div class="note">${unit.policy_version_matches ? "本单元尚无可复算的规则条件。" : "本轮缺少与预测产物同版本的规则配置。"}</div>`}
-    <div class="note" style="margin-top:5px">${manual}</div>
-    ${checked ? `<details open style="margin-top:10px"><summary>从原材料独立读出的事实（${verified.length}）</summary>${checked}</details>` : ""}
-    <details open style="margin-top:10px"><summary>审核结果引用的材料和事实（${unit.evidence_total || 0}）</summary>
-      ${citations || '<p class="note">这条预测未引用材料。可查看适用性条件和审核理由。</p>'}</details>`;
-}
-function wireEvidenceDetail(report, batch){
-  const select = $("#eval-evidence-unit");
-  if (!select) return;
-  const units = report.plugins["o2.evidence"].report.diagnostics;
-  const hasMaterial = c => Object.entries(c.inputs).some(([key, value]) => key.startsWith("facts.") && value != null);
-  const disputed = units.findIndex(unit => unit.rule_checks?.some(c => c.kind === "requirement" && c.status === "not_met" && hasMaterial(c)));
-  const withFacts = units.findIndex(unit => unit.verified_facts?.length);
-  select.value = String(disputed >= 0 ? disputed : Math.max(0, withFacts));
-  const render = () => { $("#eval-evidence-detail").innerHTML = evidenceDetail(units[Number(select.value)], batch); };
-  select.addEventListener("change", render);
-  render();
-}
-
 function qualityBreakdown(q){
   if (!q?.rule_versions?.length) return "";
   const groups = q.rule_versions.map(g => `<tr><td>${esc(g.rule_id)} v${esc(g.rule_version)}</td>
@@ -1281,19 +1195,14 @@ function qualityBreakdown(q){
       ${errors ? `<table><thead><tr><th>审核单元</th><th>引擎预测</th><th>公开参考</th><th>诊断</th></tr></thead><tbody>${errors}</tbody></table>` : '<p class="note">本次所有参考单元均正确。</p>'}</details>`;
 }
 
-function evalBody(rep, meta){
-  const q = (rep.summary || {})["o2.quality"], e = (rep.summary || {})["o2.evidence"];
-  const problem = pid => {
-    const code = rep.plugins?.[pid]?.meta?.error_code;
-    if (code) return `<div class="note" role="status">插件执行失败：${esc(code)}。可重新运行评估。</div>`;
-    if (meta.unavailable?.includes(pid)) return '<div class="note">服务端未安装此插件，本轮调用 0 次。</div>';
-    return '<div class="note">本次配置未启用此插件。</div>';
-  };
-  const qReport = rep.plugins?.["o2.quality"]?.report;
-  const evidenceUnits = rep.plugins?.["o2.evidence"]?.report?.diagnostics || [];
-  const qKeys = (q && q.metrics) || {};
-  const eKeys = (e && e.metrics) || {};
-  const qHtml = q && !rep.plugins?.["o2.quality"]?.meta?.error_code ? `
+function evalBody(rep, {head, foot, unavailable}){
+  const q = rep.summary?.["o2.quality"];
+  const run = rep.plugins?.["o2.quality"];
+  const code = run?.meta?.error_code;
+  if (code) return `${head}<div class="note" role="status">结论质量插件执行失败：${esc(code)}。可重新运行评估。</div>`;
+  if (!q) return `${head}<div class="note">${unavailable?.includes("o2.quality") ? "服务端未安装结论质量插件。" : "本轮没有结论质量报告。"}</div>`;
+  const qKeys = q.metrics || {};
+  const qHtml = `
     <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="kpi"><div class="l">A 总体正确率</div><div class="v">${rate3(qKeys.accuracy)}</div></div>
       <div class="kpi"><div class="l">U 真值为确定结论时的正确率</div><div class="v">${rate3(qKeys.correct_decisive_coverage)}</div></div>
@@ -1307,72 +1216,38 @@ function evalBody(rep, meta){
               ["缺失 missing", plain(qKeys.counts && qKeys.counts.missing)],
               ["执行错误 error", plain(qKeys.counts && qKeys.counts.error)],
               ["额外单元", plain(qKeys.counts && qKeys.counts.extraneous)]])}
-    ${qualityBreakdown(qReport)}`
-    : problem("o2.quality");
-
-  const eHtml = e && !rep.plugins?.["o2.evidence"]?.meta?.error_code ? `
-    ${kvRows([
-      ["证据条目", plain(eKeys.evidence_total)],
-      ["核实了材料事实的单元", plain(eKeys.units_with_read_facts)],
-      ["复算了材料规则条件的单元", plain(eKeys.units_with_material_checks)],
-      ["图像核验方式", eKeys.ocr_backend ?? "未启用或不可用"],
-      [METRIC_NAME.reference_validity_rate, rate3(eKeys.reference_validity_rate), "材料存在、页码在范围、坐标合法"],
-      [METRIC_NAME.verification_coverage, rate3(eKeys.verification_coverage),
-        "核验过的证据 / 全部证据；位图没有文本层，要 OCR 或视觉模型才能核验"],
-      [METRIC_NAME.grounded_rate, rate3(eKeys.grounded_rate), "已核验引用中，原材料文字支持该陈述的比例"],
-      [METRIC_NAME.bbox_coverage, rate3(eKeys.bbox_coverage), "有效定位框 / 全部证据"],
-      ["无法核验 unverifiable", plain(eKeys.unverifiable_count)],
-      ["材料不存在", plain(eKeys.material_missing_count)],
-      ["页码越界", plain(eKeys.page_out_of_range_count)],
-      ["坐标非法", plain(eKeys.bbox_invalid_count)],
-    ])}
-    ${evidenceUnits.length && ("units_with_read_facts" in eKeys) ? `<div style="margin-top:14px">
-      <label for="eval-evidence-unit"><b>查看单元证据</b></label>
-      <select id="eval-evidence-unit" style="max-width:100%;margin:0 0 8px 8px">
-        ${evidenceUnits.map((u, i) => `<option value="${i}">${esc(u.rule_id || "未识别")} ${esc(u.rule_version || "")} · ${esc(u.prediction?.label || "待复核")} · ${esc(u.audit_unit_id || "无 ID")}</option>`).join("")}
-      </select>
-      <div id="eval-evidence-detail"></div></div>`
-      : '<div class="note" style="margin-top:8px">运行实时评估可查看逐单元事实和原材料。</div>'}`
-    : problem("o2.evidence");
-
-  const head = meta && meta.head ? meta.head : "";
-  const foot = meta && meta.foot ? meta.foot : "";
+    ${qualityBreakdown(run?.report)}`;
   return `${head}
     <div class="note" style="margin-bottom:14px">报告由 evaluate_cli.py 在隔离进程里生成　
       只读校验：${(rep.readonly_ok ?? (rep.inputs && rep.inputs.readonly_ok)) ? "通过" : "失败"}　输入 ${(rep.inputs && rep.inputs.counts && rep.inputs.counts.inputs)
       || (rep.counts && rep.counts.inputs) || "—"} 单元</div>
     <div class="card-hd"><span class="ttl">结论质量 · o2.quality</span></div>${qHtml}
-    <div class="card-hd" style="margin-top:20px"><span class="ttl">证据依据 · o2.evidence</span></div>${eHtml}
-    ${foot}`;
+    ${foot || ""}`;
 }
 
 $("#btn-eval").onclick = async () => {
-  if (evaluation.busy) return;
+  if (evaluation.busy || !S.plugins.a) return;
   const out = $("#eval-out");
-  const plugins = pluginSwitches();
   evaluation.busy = true;
-  evaluation.status = "正在按当前开关运行公开集评估…";
+  evaluation.status = "正在运行公开集结论质量评估…";
   out.textContent = "";
   renderPlugin();
   try {
-    const data = await policyPost("evaluate", {batch: "public", plugins});
+    const data = await policyPost("evaluate", {batch: "public", plugins:{"o2.quality":true,"o2.evidence":false}});
+    if (!S.plugins.a) return;
     evaluation.batch = data.batch;
-    evaluation.plugins = data.report.registry?.discovered ?? evaluation.plugins;
     const path = data.report_file.split("/").map(encodeURIComponent).join("/");
     const head = `<div class="note" style="margin-bottom:6px">实时评估 · <b>${esc(data.batch.label)}</b> ·
       ${esc(data.batch.source)} · 用于自评调试 · 耗时 ${(data.duration_ms / 1000).toFixed(2)} s ·
       <a href="${path}" download>下载本轮报告</a></div>
       <div class="note" style="margin-bottom:8px">任务 ${esc(data.batch.inputs)} · 参考 ${esc(data.batch.references)} · 预测 ${esc(data.batch.outputs)}。公开开发集不参与排名。</div>`;
-    const counts = PLUG.map(p => `${p.name} <span data-invocations="${p.id}">${esc(data.invocations?.[p.id] ?? 0)}</span> 次`);
     const warns = [...new Set((data.warnings || []).filter(Boolean))];
-    const foot = `<div class="note" style="margin-top:14px">本轮实际调用 · ${counts.join(" · ")}
+    const foot = `<div class="note" style="margin-top:14px">结论质量插件调用 ${esc(data.invocations?.["o2.quality"] ?? 0)} 次
       ${warns.length ? " · 评估诊断 " + esc(warns.join("、")) : ""}</div>`;
     out.innerHTML = evalBody(data.report, {head, foot, unavailable:data.unavailable});
-    wireEvidenceDetail(data.report, data.batch);
-    evaluation.status = Object.values(plugins).some(Boolean)
-      ? "评估结束。修改开关后可重新运行。"
-      : "两个插件均已关闭，本轮调用 0 次。";
+    evaluation.status = "评估结束。";
   } catch (error) {
+    if (!S.plugins.a) return;
     evaluation.status = "实时评估失败。";
     out.innerHTML = `<div class="note" role="alert">${esc(error.message)}<br>可重新运行或查看离线报告。</div>`;
   } finally {
@@ -1382,11 +1257,11 @@ $("#btn-eval").onclick = async () => {
 };
 
 $("#btn-eval-offline").onclick = () => {
+  if (!S.plugins.a) return;
   const R = window.EVAL_REPORTS, out = $("#eval-out");
-  const combo = PLUG.map(p => S.plugins[p.k] ? "1" : "0").join("");
-  const rep = R?.[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
+  const rep = R?.no_evidence;
   if (!rep) {
-    out.innerHTML = '<div class="note">当前开关组合没有离线报告。</div>';
+    out.innerHTML = '<div class="note">没有可用的结论质量离线报告。</div>';
     return;
   }
   const src = R._source || {};
@@ -1479,8 +1354,7 @@ function selectRule(){
   const policy = selectedPolicy();
   const b001 = policy.rule === "B001";
   DS.revision++;
-  DS.lastResult = null;
-  $("#d-result").innerHTML = emptyResult;
+  replaceDeskResult(null);
   $("#d-b001-meta").classList.toggle("hide",!b001);
   $("#d-b001-facts").classList.toggle("hide",!b001);
   $("#d-meta-json").classList.toggle("hide",b001);
@@ -1510,6 +1384,8 @@ function initDesk(){
   $("#d-build").onclick = buildDesk;
   $("#d-fill").onclick = fillDemo;
   $("#d-run").onclick = runDesk;
+  $("#d-export").onclick = exportOne;
+  initDeskSwitches();
   $("#d-mode").onchange = syncMode;
   const unitFilter = $("#unit-filter");
   if (unitFilter) unitFilter.onclick = ev => {
@@ -1635,8 +1511,9 @@ async function runDesk(){
         review_date:date,metadata,facts,evidence,materials})
     });
     if (DS.revision !== revision) return;
-    DS.lastResult = prediction;
-    renderDeskResult(prediction,artifact,photos,manual);
+    replaceDeskResult({prediction, artifact, policy, metadata, manual, photos:photos.map(photo => ({
+      ...photo, url:URL.createObjectURL(photo.file)
+    }))});
     document.querySelectorAll(".step").forEach(s => s.classList.toggle("on",s.dataset.step === "4"));
   } catch (error) {
     if (DS.revision === revision) toast(error.message);
@@ -1645,38 +1522,78 @@ async function runDesk(){
     button.textContent = "开始审核";
   }
 }
-function renderDeskResult(result,artifact,photos,manual){
-  const title = {pass:"通过",reject:"不通过",ambiguous:"待补充 / 不确定"}[result.label] || "执行错误";
-  const evidence = result.evidence.map(item => {
-    const photo = photos.find(p => p.id === item.material_id);
-    const box = item.bbox ? item.bbox.map(x=>x.toFixed(3)).join(", ") : null;
+function replaceDeskResult(record){
+  DS.lastResult?.photos.forEach(photo => URL.revokeObjectURL(photo.url));
+  DS.lastResult = record;
+  renderDeskResult();
+}
+function evidenceBox(box, number){
+  if (!Array.isArray(box) || box.length !== 4 ||
+      !box.every(value => typeof value === "number" && value >= 0 && value <= 1)) return "";
+  const [left, top, right, bottom] = box;
+  if (right <= left || bottom <= top) return "";
+  return `<div class="box" aria-hidden="true" style="left:${left*100}%;top:${top*100}%;width:${(right-left)*100}%;height:${(bottom-top)*100}%"><span class="n">${number}</span></div>`;
+}
+function renderDeskEvidence(result, photos){
+  const items = result.evidence || [];
+  if (!photos.length) return '<div class="note">本次审核没有提交图片。</div>';
+  return photos.map(photo => {
+    const entries = items.filter(item => item.material_id === photo.id);
+    const boxes = entries.map((entry, i) => evidenceBox(entry.bbox, i + 1)).join("");
     return `<div class="evidence-item">
-      ${photo ? `<div class="stage" style="max-width:210px"><img src="${photo.url}" alt="证据材料">${item.bbox ? `<div class="box" style="left:${item.bbox[0]*100}%;top:${item.bbox[1]*100}%;width:${(item.bbox[2]-item.bbox[0])*100}%;height:${(item.bbox[3]-item.bbox[1])*100}%"></div>` : ""}</div>` : ""}
-      <div>${esc(item.fact)}</div><div class="mono">${esc(item.material_id)} · 第 ${item.page_index} 页${box ? " · "+esc(box) : ""}</div>
+      <div class="note">${esc(roleNames[photo.role] || "材料")} · ${esc(photo.file.name)}</div>
+      <div class="stage"><img src="${esc(photo.url)}" alt="${esc(roleNames[photo.role] || "证据材料")}">${boxes}</div>
+      ${entries.length ? `<ol>${entries.map(entry =>
+        `<li>${esc(entry.fact)} <span class="note">· 源页 ${esc(entry.page_index)}</span></li>`).join("")}</ol>` : ""}
+      ${boxes ? "" : '<div class="note">本图暂无定位框。</div>'}
     </div>`;
   }).join("");
-  $("#d-result").innerHTML = `
-    <div class="verdict ${esc(result.label || "error")}">
-      <div class="vl">审核结论 · ${esc(result.rule_id)} v${esc(result.rule_version)}</div>
-      <div class="vv">${esc(result.label || "error")}　<span style="font-size:15px">${title}</span></div>
-      <div class="vs">${esc(result.reason)}</div>
+}
+function renderDeskResult(){
+  const container = $("#d-result");
+  const record = DS.lastResult;
+  $("#d-export").classList.toggle("hide", !record);
+  if (!record) {
+    container.innerHTML = emptyResult;
+    return;
+  }
+  const {prediction:result, artifact, policy, metadata, photos, manual} = record;
+  const label = ["pass", "reject", "ambiguous"].includes(result.label) ? result.label : null;
+  if (!label || result.execution_status === "error") {
+    container.innerHTML = `<div class="verdict error" role="alert"><div class="vv">审核执行失败</div>
+      <div class="vs">${esc(result.reason || result.error_code || "请重试审核。")}</div></div>`;
+    return;
+  }
+  if (!S.showEvidence) {
+    container.innerHTML = `<div class="verdict ${label}"><div class="vv">${label}</div></div>`;
+    return;
+  }
+  const applicability = {applicable:"适用", not_applicable:"不适用", unknown:"适用性未知"}[result.applicability] || "—";
+  const source = manual ? "手工事实" : ({gateway:"在线识图",cache:"观察缓存回放"}[result.observe_mode] || "—");
+  container.innerHTML = `<div class="verdict ${label}">
+    <div class="vv">${label}</div>
+    <div class="vs"><b>审核规则</b> ${esc(result.rule_id)} v${esc(result.rule_version)} · ${esc(policy.title)}</div>
+    <div class="vs"><b>适用性</b> ${esc(applicability)}</div>
+    ${metadata.declared_model ? `<div class="vs"><b>申报型号</b> ${esc(metadata.declared_model)}</div>` : ""}
+    <div class="vs"><b>判断理由</b> ${esc(result.reason || "—")}</div>
+    ${policy.text ? `<details class="vs"><summary>规则原文</summary>
+      <div class="quote" style="white-space:pre-wrap">${esc(policy.text)}</div></details>` : ""}
+    <div class="desk-evidence">
+      <div class="card-hd"><span class="ttl">材料与证据</span><span class="note">${esc(source)}</span></div>
+      ${renderDeskEvidence(result, photos)}
     </div>
-    <div class="note" style="margin:8px 0 0">识图来源：${esc({gateway:"在线识图",cache:"观察缓存回放",none:"未接识图（手工事实）"}[result.observe_mode] || result.observe_mode || "—")}　｜　引擎判定 ${result.latency_ms != null ? Number(result.latency_ms).toFixed(1) : "—"} ms　｜　服务往返 ${result.server_ms != null ? (Number(result.server_ms)/1000).toFixed(2) : "—"} s</div>
-    <div class="kmeta">
-      <div class="m"><div class="l">适用性</div><div class="v mono">${esc(result.applicability || "—")}</div></div>
-      <div class="m"><div class="l">原因代码</div><div class="v mono">${esc(result.error_code || result.reason_code)}</div></div>
-      <div class="m"><div class="l">产物版本</div><div class="v mono">${esc(result.artifact_version)}</div></div>
-      <div class="m"><div class="l">产物摘要</div><div class="v mono">${esc(artifact.sha256.slice(0,20))}…</div></div>
-    </div>
-    <div class="card" style="margin-top:12px">
-      <div class="card-hd"><span class="ttl">证据</span><span class="note">${manual ? "手工事实" : "图片提取"}</span></div>
-      ${evidence || '<div class="note">此结论没有附带图像证据。</div>'}
-      <div class="row" style="margin-top:12px"><button class="primary" onclick="exportOne()">导出 predictions.jsonl</button></div>
-    </div>`;
+    <details class="vs">
+      <summary>执行信息</summary>
+      <div class="note">原因代码 ${esc(result.reason_code)} · 产物 ${esc(result.artifact_version)}
+        · 摘要 ${esc(artifact.sha256.slice(0,20))}…</div>
+      <div class="note">引擎判定 ${result.latency_ms != null ? Number(result.latency_ms).toFixed(1) : "—"} ms
+        · 服务往返 ${result.server_ms != null ? (Number(result.server_ms)/1000).toFixed(2) : "—"} s</div>
+    </details>
+  </div>`;
 }
 function exportOne(){
   if (!DS.lastResult) return;
-  window.__predText = JSON.stringify(DS.lastResult) + "\n";
+  window.__predText = JSON.stringify(DS.lastResult.prediction) + "\n";
   downloadPreds();
 }
 
@@ -1711,7 +1628,7 @@ function renderSop(){
 const GUIDE_STEPS = [
   {t:"选择规则版本",d:"审核入口可选择 62 个规则版本。先加载该版本的已构建产物。"},
   {t:"填写申报与材料事实",d:"按字段提示录入。可以附 PNG 或 JPEG 图片。已配置模型时也可从图片提取事实。"},
-  {t:"查看结论与证据",d:"审核结果包括适用性、原因、证据及产物版本，并可导出 JSONL。"},
+  {t:"查看结论与证据",d:"审核后查看结论。开启证据依据插件可展开适用规则、理由与图片证据。"},
   {t:"查看规则和构建状态",d:"规则管理可搜索规则 ID 或标题，SOP 与 Policy 可展开原文和可执行参数。"}
 ];
 
