@@ -11,6 +11,7 @@
 import argparse
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -41,7 +42,11 @@ def newest_run():
     cands = [p for p in RUNS.glob("公开集64单元_*.jsonl") if "评分" not in p.name]
     if not cands:
         return DATA / "reference_predictions.jsonl", "官方参考预测（未找到本引擎跑测）"
-    p = max(cands, key=lambda x: x.stat().st_mtime)
+    def run_order(path):
+        date = re.search(r"_([0-9]{8})$", path.stem)
+        return (date.group(1) if date else "", path.stat().st_mtime_ns, path.name)
+
+    p = max(cands, key=run_order)
     when = datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
     return p, f"本引擎真实跑测 · {p.name} · {when}"
 
