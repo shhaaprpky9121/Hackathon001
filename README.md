@@ -457,3 +457,51 @@ POST /api/gaps/feedback                 导出 output/iterate_feedback_*.json
 - `var/model_usage.jsonl` 每行在服务端注入 `O2_CASE_ID / O2_RUN_ID`，一笔调用能回到具体件与具体 run；
 - 规则级 tokens 按"本次 run 总 tokens ÷ 判定条数"分摊，页面标"估算"，不假装是单条规则的实测值。
 
+
+## 十三、材料摄取、申报导入与双模型路由（2026-12-08）
+
+这一节讲「提交审核」页最近一次改的四件事，都原地改在 `index11.html` / `index11_server.py`，
+新材料层单独放在 `ingest.py`。
+
+**1. 材料不再只收 PNG / JPEG**
+
+- 前端接受图片 / PDF / ZIP：图片 5MB，PDF、ZIP 单份 20MB，最多 6 份；非图片先显示 `PDF` / `ZIP` 占位块。
+- 服务端 `ingest.expand_materials()` 统一展开：PDF 用 PyMuPDF 逐页渲染 160dpi（缺库退 `pdftoppm`），
+  ZIP 递归取出图片/PDF（跳过 `__MACOSX`、`._*`），HEIC 在 macOS 走 `sips` 转 PNG。上限：
+  单文件 20MB、单次 12 张图、ZIP 60 条目 / 120MB 未压缩、PDF 6 页；超出的写进 `ingest.notes` 并逐条告知，不静默丢。
+- 每张图带 `material_id` / `page_index` / 来源文件，证据若指向压缩包或 PDF，会回挂到 `mid-p<页>` 或该包第一张子图，
+  结论里的图片链接回退到 `materials_meta` 的 `/cases/<id>/assets/...`，前端不会再因为容器 id 找不到图。
+- `sniff()` 先看扩展名再看 PK 魔数，避免 XLSX 被误当 ZIP 展开。
+
+**2. 申报信息可以直接导文件**
+
+- 卡片头「导入文件」调 `POST /api/declaration/parse`（`{filename, media_type, bytes}`），支持 XLSX / CSV / TSV / JSON / TXT / MD；
+  PDF 与图片走视觉模型抽取。
+- 字段按《元数据字段字典》做中英别名映射（市场 / 类别 / 供电方式 / 申报型号 / 包装最长边 / `scenario.*`），
+  布尔词与 `_mm/_cm/_ml` 自动转类型；对不上的列放 `unmapped` 原样列出，不硬塞。
+- 前端只回填认得出来的框，其余合并进「材料观察（JSON）」，并在卡片底部写明「已导入 N 个字段（XLSX）」与未识别列。
+
+**3. 双模型：识图归识图，文本归文本**
+
+- `model_settings.py` 改成两档配置（`schema=model-profiles-1`）：`vision` 写 `OPENAI_*` / `O2_MODEL`，
+  `text` 写 `O2_TEXT_*`；文本档没配时 `inherited=true`，直接复用识图网关的地址与密钥。
+- 路由固定为「有图走视觉、纯文本走文本、文本没配回落视觉」：`call_json(profile, prompt, images)` 按有没有图决定，
+  不靠模型自己猜；理想中的「模型自己判断」没有做，因为多一次判断就多一次延迟和一次失败点。
+- 模型页拆成「模型路由」说明 + 「网关配置（识图模型）」+「文本模型」三张卡；选「跟随识图模型」时地址与密钥输入框置灰，
+  避免以为存了两份。页面顶部状态直接写「识图 就绪 · 文本 回落识图 / 就绪 / 未配」。
+- 两个档各自能做「测试连接」：视觉档要求回 `{"see_image":true}`，文本档要求回合法 JSON；调用都进 `var/model_usage.jsonl`。
+
+**4. 「本次启用插件」只留开关，不再列插件清单**
+
+- 去掉下面那排 chip（包括 `skill` 类型的那几个）——那里列的是内置连接器，不是本次可勾的评估插件，放着只会误导。
+- 现在卡片只有两个方框勾选（证据依据 / 结论质量）+ 一句「不勾 = 本次不参与」+ 一个「＋ 上传插件」。
+- 上传走弹窗：`manifest.json`（必填）+ 入口 `.py`（可选）→ `POST /api/plugins/upload`，落本机库；
+  要上架仍需去「插件市场」提交申请，由平台审。商家身份也保留这张卡（之前被整块隐藏，等于商家看不到自己在用什么插件）。
+
+**验证**：`ingest` 离线跑通「图片 + PDF + ZIP + txt」混合输入（6 张图，notes 正确）；
+XLSX / CSV / JSON 三种申报都能映射到字段且不误填；服务端 `/api/policy/audit` 用 ZIP + 手工事实返回
+`reject · applicable · requirement_not_met`（申报型号与包装型号不符，符合预期）；Playwright（系统 Chrome）
+跑过上传 ZIP、导入 XLSX、勾选切换、上传插件弹窗与模型页两档，0 pageerror；`node --check` 与 `py_compile` 通过。
+
+**边界**：Office 老格式 `.doc/.xls` 不收；扫描版 PDF 只按页转图，不做 OCR 文字层；12 张图的上限是成本护栏，
+要放宽改 `ingest.MAX_IMAGES`，但一批图会按规则条数重复识图，token 会线性涨。

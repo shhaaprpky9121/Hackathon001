@@ -204,7 +204,8 @@ def status():
             "rule": "材料里有图（图片 / PDF / 截图）→ 识图模型；纯文本（表格 / JSON / 说明）→ 文本模型",
             "fallback": "文本模型没配时，回落到识图网关的地址与密钥",
             "vision_ready": vision["configured"],
-            "text_ready": text["configured"],
+            "text_ready": text["configured"] and not text["inherited"],
+            "text_inherited": text["inherited"],
         },
     }
 

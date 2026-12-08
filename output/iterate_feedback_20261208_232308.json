@@ -1,0 +1,150 @@
+{
+ "generated_at": "2026-12-08T23:23:08",
+ "source": "cases/ 本机实时件",
+ "cases": 11,
+ "items": [
+  {
+   "rule_id": "B001",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料读取",
+   "seen_in_cases": 5,
+   "supply_hint": "重传可读的材料（原图或单页 PDF），再跑一次",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "B001",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "市场",
+   "seen_in_cases": 2,
+   "supply_hint": "在申报里填市场代码（如 US / EU）",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "B001",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "商品类别",
+   "seen_in_cases": 2,
+   "supply_hint": "在申报里填商品类别（如桌面灯 / 充电器）",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "B001",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "供电方式",
+   "seen_in_cases": 1,
+   "supply_hint": "在申报里填供电方式（如可充电 / 插电）",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R002",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料读取",
+   "seen_in_cases": 2,
+   "supply_hint": "重传可读的材料（原图或单页 PDF），再跑一次",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R003",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料读取",
+   "seen_in_cases": 2,
+   "supply_hint": "重传可读的材料（原图或单页 PDF），再跑一次",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R005",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料读取",
+   "seen_in_cases": 2,
+   "supply_hint": "重传可读的材料（原图或单页 PDF），再跑一次",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R006",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料读取",
+   "seen_in_cases": 2,
+   "supply_hint": "重传可读的材料（原图或单页 PDF），再跑一次",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R007",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料读取",
+   "seen_in_cases": 2,
+   "supply_hint": "重传可读的材料（原图或单页 PDF），再跑一次",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R010",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料读取",
+   "seen_in_cases": 2,
+   "supply_hint": "重传可读的材料（原图或单页 PDF），再跑一次",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R012",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料读取",
+   "seen_in_cases": 2,
+   "supply_hint": "重传可读的材料（原图或单页 PDF），再跑一次",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R013",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料读取",
+   "seen_in_cases": 2,
+   "supply_hint": "重传可读的材料（原图或单页 PDF），再跑一次",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R014",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料读取",
+   "seen_in_cases": 2,
+   "supply_hint": "重传可读的材料（原图或单页 PDF），再跑一次",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  }
+ ]
+}

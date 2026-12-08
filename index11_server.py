@@ -320,11 +320,34 @@ def run_infer(task, facts, workdir, evidence=None):
     return row
 
 
-def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_dir=None):
+def remap_evidence(evidence, materials):
+    """压缩包 / PDF 展开后材料编号会变：把指向容器的证据挂到展开后的第一页。
+
+    只改找不到对应材料的那些，能对上的原样保留；页码按实际渲染页回填。
+    """
+    known = {m["id"]: m for m in materials}
+    out = []
+    for item in evidence or []:
+        mid = str(item.get("material_id") or "")
+        page = int(item.get("page_index") or 1)
+        if mid not in known:
+            candidate = f"{mid}-p{page}"
+            if candidate not in known:
+                candidate = next((key for key in known if key.startswith(mid + "-")), mid)
+            if candidate in known:
+                mid = candidate
+                page = int(known[candidate].get("page_index") or 1)
+        out.append({**item, "material_id": mid, "page_index": page})
+    return out
+
+
+def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_dir=None,
+                    facts=None, evidence=None):
     """一次子进程跑多条规则：审核件要一张判定矩阵，不能一条条起进程。
 
     prefix 用来隔开同一次审核里的两轮文件；cache_dir 给第二轮一个独立观察缓存，
     这样“二次意见”才是真的第二次看图，而不是读回自己刚写的那份缓存。
+    facts 给定时不调模型，用商家录入/导入的事实做离线判定（--facts）。
     """
     inputs = workdir / f"{prefix}inputs.jsonl"
     inputs.write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in tasks),
@@ -334,6 +357,21 @@ def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_
     cmd = [sys.executable, "-B", str(POLICY / "app.py"), "infer",
            "--input", str(inputs), "--artifacts", str(ARTIFACTS),
            "--out", str(out), "--gaps", str(gaps_path)]
+    if facts:
+        uids = {t["audit_unit_id"] for t in tasks}
+        records = []
+        if uids & set(facts.keys()):
+            records = [{"audit_unit_id": uid, "facts": value,
+                        "evidence": evidence or []} for uid, value in facts.items()
+                       if uid in uids]
+        else:
+            records = [{"audit_unit_id": t["audit_unit_id"], "facts": facts,
+                        "evidence": evidence or []} for t in tasks]
+        facts_path = workdir / f"{prefix}facts.jsonl"
+        facts_path.write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records),
+            encoding="utf-8")
+        cmd += ["--facts", str(facts_path)]
     env = dict(os.environ)
     if case_id:
         env["O2_CASE_ID"] = case_id
@@ -532,6 +570,9 @@ def handle_case_audit(body):
                        "reason_code": row.get("reason_code"),
                        "reason": row.get("reason"),
                        "evidence": len(row.get("evidence") or []),
+                       # 前三条证据原文给页面直接用，省得为了看依据再拉一遍详情
+                       "evidence_facts": [str(e.get("fact"))[:200] for e in
+                                          (row.get("evidence") or []) if e.get("fact")][:3],
                        "self_check": row.get("self_check"),
                        "gap": row.get("gap")})
     return 200, {"ok": True, "case_id": case_id, "run_id": run_id,
@@ -807,8 +848,9 @@ def handle_audit(body):
     }
     attach_context(task, materials)
     facts = body.get("facts")
-    evidence = body.get("evidence") or []
-    rows, gaps, elapsed = run_infer_batch([task], workdir, case_id, run_id)
+    evidence = remap_evidence(body.get("evidence") or [], materials_in)
+    rows, gaps, elapsed = run_infer_batch([task], workdir, case_id, run_id,
+                                          facts=facts, evidence=evidence)
     if not rows:
         raise RuntimeError("infer 没有返回预测")
     row = rows[0]
