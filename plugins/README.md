@@ -130,7 +130,9 @@ python3 plugins/evaluate_cli.py --plugin all \
 2. 基线里没有答案的单元记为 `missing_in_baseline`，**不算修复**；
 3. `error` / `invalid` / 缺失都不算「正确」，按同一套指标口径判定；
 4. 判定对错复用 `o2.quality/metric_core.py`，与打分完全一致；
-   `o2.quality` 被移除时，比较能力自动降级为 `available: false`，其他插件不受影响。
+   比较由同一次质量插件调用完成。质量插件缺席、未选择或禁用时返回 `available: false`，其他插件仍可运行。
+
+可用 `--artifact-manifest` 和 `--baseline-artifact-manifest` 分别绑定两批预测实际使用的产物版本。只需评估证据时，可以传入空的参考 JSONL。
 
 ## 隔离怎么做的
 
@@ -142,7 +144,7 @@ python3 plugins/evaluate_cli.py --plugin all \
 `readonly_input_violated`。这四种都不许伪装成业务结论。
 
 **限制**：本运行器提供进程隔离与超时，**不提供容器级网络隔离**。
-官方口径也只要求前者。
+正式验收可由组织方通过只读挂载和无网络容器加强隔离。
 
 ## 测试
 
@@ -151,16 +153,14 @@ python3 plugins/tests/test_boundaries.py   # 54 项：九种边界 + 证据三�
 python3 plugins/tests/test_isolation.py    # 29 项：崩溃 / 超时 / 禁用 / 只读 / 版本入报告
 python3 plugins/tests/check_parity.py      # 300 组随机数据与官方 quality.py 对拍
 python3 plugins/tests/test_registry.py     # 14 项：插拔增删不改主流程、坏 manifest 隔离
-python3 plugins/tests/test_compare.py      # 16 项：修复 / 新增错误 / 未变化 / 版本不混算
+python3 plugins/tests/test_compare.py      # 修复 / 新增错误 / 未变化 / 版本不混算
+python3 plugins/tests/test_judge_regressions.py
 ```
-
-五套全绿才算这块完成。
 
 ## 接到产品界面
 
 `产品审核台/gen_report_data.py` 用四种开关组合各跑一次 CLI，压成 `report_data.js`；
-界面的「插件配置 → 运行评估」读它，按当前开关显示对应那份真实报告，
-并在下方展示版本比较的四个计数。
+界面的「插件配置 → 运行评估」读取预先生成的报告，按开关显示对应组合。命令行的 `--compare` 可独立验证版本比较。
 
 ```bash
 python3 产品审核台/gen_report_data.py   # 改了插件或预测后重跑
@@ -173,5 +173,4 @@ python3 产品审核台/gen_report_data.py   # 改了插件或预测后重跑
 
 **② 引用合法 ≠ 内容支持。** 证据插件先查「材料在不在、页码对不对、框合不合法」，
 再查「这段话材料里到底有没有」。前者是结构，后者是语义，分开出指标（L-FUNC-10）。
-位图没有文本层时诚实报 `grounded_rate = null`、`unverifiable` 计数——
-宁可报「无法核验」，也不虚报一条 grounded（L-FUNC-12）。
+位图可选用本地 Tesseract 核验框内完整事实。OCR 未启用或无法确认内容时，条目记入 `unverifiable_count`。若整批没有已核验条目，`grounded_rate` 为 `null`。详见[证据插件说明](o2.evidence/README.md)。

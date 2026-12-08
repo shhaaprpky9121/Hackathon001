@@ -20,9 +20,13 @@
 import argparse
 import hashlib
 import json
+import math
 import os
+import stat
 import sys
+import tempfile
 import time
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -31,104 +35,107 @@ import loader  # noqa: E402
 import runner  # noqa: E402
 
 
+def strict_json(text):
+    def pairs(items):
+        obj = {}
+        for key, value in items:
+            if key in obj:
+                raise ValueError(f"重复 JSON 键：{key}")
+            obj[key] = value
+        return obj
+
+    def invalid(value):
+        raise ValueError(f"非有限 JSON 常量：{value}")
+
+    return json.loads(text, object_pairs_hook=pairs, parse_constant=invalid)
+
+
 def read_jsonl(path):
     rows = []
-    with open(path, encoding="utf-8") as f:
-        for i, line in enumerate(f, 1):
-            line = line.strip()
-            if not line:
+    with open(path, "rb") as stream:
+        if os.fstat(stream.fileno()).st_size > 64 * 1024 * 1024:
+            raise ValueError(f"{Path(path).name} 超过 64 MiB")
+        line_number = 0
+        read_bytes = 0
+        while line := stream.readline(512 * 1024 + 3):
+            line_number += 1
+            read_bytes += len(line)
+            if read_bytes > 64 * 1024 * 1024:
+                raise ValueError(f"{Path(path).name} 超过 64 MiB")
+            content = line.removesuffix(b"\n").removesuffix(b"\r")
+            if len(content) > 512 * 1024:
+                raise ValueError(f"{Path(path).name} 单行超过 512 KiB")
+            if not content.strip():
                 continue
             try:
-                rows.append(json.loads(line))
-            except json.JSONDecodeError as e:
-                raise SystemExit(f"{path} 第 {i} 行不是合法 JSON：{e}")
+                rows.append(strict_json(content.decode("utf-8")))
+            except (ValueError, RecursionError) as error:
+                raise ValueError(f"{Path(path).name} 第 {line_number} 行：{error}") from error
+            if len(rows) > 100000:
+                raise ValueError(f"{Path(path).name} 超过 100000 条记录")
     return rows
 
 
+def artifact_versions(path):
+    data = strict_json(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
+        raise ValueError("产物清单缺少 entries")
+    versions = {}
+    for entry in data["entries"]:
+        names = ("rule_id", "rule_version", "artifact_version")
+        if not isinstance(entry, dict) or any(
+                not isinstance(entry.get(k), str) or not entry[k].strip() for k in names):
+            raise ValueError("产物清单含非法规则或版本")
+        key = f"{entry['rule_id']}@{entry['rule_version']}"
+        if key in versions:
+            raise ValueError(f"产物清单重复规则版本：{key}")
+        versions[key] = entry["artifact_version"]
+    return versions
+
+
 def sha256_file(path):
+    source = Path(path)
+    if source.is_symlink() or not stat.S_ISREG(source.stat().st_mode):
+        raise ValueError(f"{source.name} 必须是常规文件")
     h = hashlib.sha256()
-    with open(path, "rb") as f:
+    with source.open("rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
 
 
-# ---------------- 版本比较（L-FUNC-16） ----------------
-def _quality_metric():
-    """复用结论质量插件的指标口径，保证「修复/新增错误」的判定与打分完全一致。
-
-    o2.quality 被移除时返回 None：比较能力随之消失，但其他插件照常工作。
-    """
-    qdir = os.path.join(HERE, "o2.quality")
-    if not os.path.isfile(os.path.join(qdir, "metric_core.py")):
-        return None
-    if qdir not in sys.path:
-        sys.path.insert(0, qdir)
-    try:
-        import metric_core  # type: ignore
-        return metric_core
-    except Exception:
-        return None
-
-
-def _states(metric_core, inputs, outputs, references):
-    m = metric_core.metric(references, outputs, inputs)
-    correct = set(m["correct_ids"])
-    return {uid: ("correct" if uid in correct else m["outcomes"][uid])
-            for uid in m["outcomes"]}, m
-
-
 def compare(baseline_rows, inputs, outputs, references):
-    """按 audit_unit_id + 规则版本比两版输出；规则版本不混算。"""
-    mc = _quality_metric()
-    if mc is None:
-        return {"available": False,
-                "reason": "结论质量插件（o2.quality）不在，无法按同一口径判定对错"}
+    """Convenience entry point for isolated comparison outside the CLI."""
+    item = loader.registry()["plugins"].get("o2.quality")
+    if item is None:
+        return {"available": False, "reason": "找不到结论质量插件"}
+    context = {"schema_version": "1.3.1", "purpose": "offline_evaluation",
+               "baseline_outputs": baseline_rows}
+    report, meta = runner.run_plugin(item["entry"], inputs, outputs, references, context,
+                                    timeout=item["timeout"], plugin_dir=item["dir"], manifest=item["manifest"])
+    return report.get("comparison") or {
+        "available": False, "reason": meta.get("error_code") or "比较报告不可用"}
 
-    base_state, base_m = _states(mc, inputs, baseline_rows, references)
-    cur_state, _ = _states(mc, inputs, outputs, references)
 
-    ref_by_id = {r["audit_unit_id"]: r for r in references}
-    counts = {"fixed": 0, "new_error": 0, "unchanged": 0,
-              "changed_still_wrong": 0, "missing_in_baseline": 0}
-    groups, details = {}, []
-    for uid, r in ref_by_id.items():
-        key = "%s@%s" % (r["rule_id"], r["rule_version"])
-        before = base_state.get(uid, "missing")
-        after = cur_state.get(uid, "missing")
-        if before == "missing" and after == "missing":
-            change = "unchanged"
-        elif before == "missing":
-            # 基线没给出答案，不能算「修复」——单列为基线缺失
-            change = "missing_in_baseline"
-        elif before == "correct" and after == "correct":
-            change = "unchanged"
-        elif before != "correct" and after == "correct":
-            change = "fixed"
-        elif before == "correct" and after != "correct":
-            change = "new_error"
-        elif before == after:
-            change = "unchanged"
-        else:
-            change = "changed_still_wrong"
-        counts[change] += 1
-        g = groups.setdefault(key, {"fixed": 0, "new_error": 0,
-                                    "unchanged": 0, "changed_still_wrong": 0,
-                                    "missing_in_baseline": 0})
-        g[change] = g.get(change, 0) + 1
-        if change != "unchanged":
-            details.append({"audit_unit_id": uid, "rule_id": r["rule_id"],
-                            "rule_version": r["rule_version"],
-                            "before": before, "after": after, "change": change})
+def check_report_path(report_path, inputs):
+    output = Path(report_path).resolve()
+    for path in inputs:
+        source = Path(path).resolve()
+        if output == source or (output.exists() and source.exists() and output.samefile(source)):
+            raise ValueError("评估报告不能覆盖评估输入")
 
-    return {
-        "available": True,
-        "baseline_counts": {k: base_m[k] for k in
-                            ("all", "correct", "invalid", "missing", "error", "extraneous")},
-        "counts": counts,
-        "groups": groups,
-        "details": details,
-    }
+
+def write_report(path, report):
+    output = Path(path)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output.parent,
+                                     suffix=".tmp", delete=False) as stream:
+        tmp = Path(stream.name)
+        try:
+            json.dump(report, stream, ensure_ascii=False, allow_nan=False, indent=2)
+            stream.close()
+            tmp.replace(output)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 # ---------------- 主流程 ----------------
@@ -140,6 +147,10 @@ def main():
     ap.add_argument("--references")
     ap.add_argument("--out")
     ap.add_argument("--assets-root", help="materials.relative_path 的根目录")
+    ap.add_argument("--artifact-manifest", help="当前预测运行所用的 artifact_manifest.json")
+    ap.add_argument("--baseline-artifact-manifest", help="基线预测运行所用的 artifact_manifest.json")
+    ap.add_argument("--ocr", choices=("off", "tesseract"), default=os.getenv("O2_EVIDENCE_OCR", "off"))
+    ap.add_argument("--ocr-lang", default=os.getenv("O2_EVIDENCE_OCR_LANG", "eng"))
     ap.add_argument("--disable", default="", help="禁用的插件 ID，逗号分隔")
     ap.add_argument("--timeout", type=float, default=None, help="覆盖单次调用时限（秒）")
     ap.add_argument("--compare", help="与基线输出逐单元比较（L-FUNC-16）")
@@ -161,6 +172,13 @@ def main():
         if not getattr(args, k):
             ap.error("缺少 --%s" % k)
 
+    if args.timeout is not None and (not math.isfinite(args.timeout) or args.timeout <= 0):
+        ap.error("--timeout 必须为有限正数")
+    if args.baseline_artifact_manifest and not args.compare:
+        ap.error("--baseline-artifact-manifest 需要 --compare")
+    if args.ocr not in ("off", "tesseract"):
+        ap.error("O2_EVIDENCE_OCR 只支持 off 或 tesseract")
+
     # 短名兼容：五命令入口 policy/app.py 传的是 quality / evidence
     alias = {"quality": "o2.quality", "evidence": "o2.evidence"}
 
@@ -169,21 +187,31 @@ def main():
 
     wanted = list(found) if args.plugin == "all" else \
         [norm(s.strip()) for s in args.plugin.split(",") if s.strip()]
+    wanted = list(dict.fromkeys(wanted))
     disabled = {norm(s.strip()) for s in args.disable.split(",") if s.strip()}
     unknown = [p for p in wanted if p not in found]
     if unknown:
         raise SystemExit("未知插件：%s，可选：%s" % (unknown, list(found)))
 
     paths = {"inputs": args.inputs, "outputs": args.outputs, "references": args.references}
+    optional = {"baseline": args.compare, "artifact_manifest": args.artifact_manifest,
+                "baseline_artifact_manifest": args.baseline_artifact_manifest}
+    paths.update({key: value for key, value in optional.items() if value})
+    check_report_path(args.out, paths.values())
     before = {k: sha256_file(v) for k, v in paths.items()}
+    inputs, outputs, references = (read_jsonl(paths[k]) for k in ("inputs", "outputs", "references"))
 
-    inputs = read_jsonl(args.inputs)
-    outputs = read_jsonl(args.outputs)
-    references = read_jsonl(args.references)
-
-    context = {"schema_version": "1.3.1", "purpose": "offline_evaluation"}
-    if args.assets_root:
-        context["assets_root"] = os.path.abspath(args.assets_root)
+    assets_root = Path(args.assets_root).resolve() if args.assets_root else Path(args.inputs).resolve().parent
+    context = {"schema_version": "1.3.1", "purpose": "offline_evaluation",
+               "assets_root": str(assets_root), "ocr": args.ocr, "ocr_lang": args.ocr_lang}
+    run_comparison = args.compare and "o2.quality" in wanted and "o2.quality" not in disabled
+    quality_context = dict(context)
+    if args.artifact_manifest:
+        quality_context["artifact_versions"] = artifact_versions(args.artifact_manifest)
+    if run_comparison:
+        quality_context["baseline_outputs"] = read_jsonl(args.compare)
+        if args.baseline_artifact_manifest:
+            quality_context["baseline_artifact_versions"] = artifact_versions(args.baseline_artifact_manifest)
 
     reports, skipped = {}, {}
     t0 = time.monotonic()
@@ -194,12 +222,11 @@ def main():
             continue
         item = found[pid]
         timeout = args.timeout if args.timeout is not None else item["timeout"]
-        rep, meta = runner.run_plugin(item["entry"], inputs, outputs, references, context,
-                                      timeout=timeout, plugin_dir=item["dir"])
-        man = item["manifest"]
-        rep.setdefault("plugin_id", man["plugin_id"])
-        rep.setdefault("plugin_version", man["plugin_version"])
-        rep.setdefault("input_schema_version", man["input_schema_version"])
+        manifest = item["manifest"]
+        plugin_context = quality_context if pid == "o2.quality" else context
+        plugin_refs = references if "references" in manifest.get("reads", ["references"]) else []
+        rep, meta = runner.run_plugin(item["entry"], inputs, outputs, plugin_refs, plugin_context,
+                                      timeout=timeout, plugin_dir=item["dir"], manifest=manifest)
         reports[pid] = {"report": rep, "meta": meta}
 
     after = {k: sha256_file(v) for k, v in paths.items()}
@@ -234,15 +261,17 @@ def main():
     }
 
     if args.compare:
-        if not os.path.isfile(args.compare):
-            raise SystemExit("--compare 指向的文件不存在：%s" % args.compare)
-        baseline = read_jsonl(args.compare)
-        out["comparison"] = compare(baseline, inputs, outputs, references)
-        out["comparison"]["baseline_file"] = os.path.basename(args.compare)
-        out["comparison"]["baseline_sha256"] = sha256_file(args.compare)
+        quality = reports.get("o2.quality")
+        if quality:
+            comparison = quality["report"].pop("comparison", None) or {
+                "available": False, "reason": quality["meta"].get("error_code") or "比较报告不可用"}
+        else:
+            comparison = {"available": False, "reason": "结论质量插件缺席、未选择或已禁用"}
+        comparison.update(baseline_file=os.path.basename(args.compare),
+                          baseline_sha256=before["baseline"])
+        out["comparison"] = comparison
 
-    with open(args.out, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=2)
+    write_report(args.out, out)
 
     print(f"报告已写入 {args.out}")
     print(f"输入只读校验：{'通过' if out['inputs']['readonly_ok'] else '失败（输入被改动）'}")
@@ -267,4 +296,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RecursionError) as error:
+        sys.exit(f"评估输入或报告无效：{error}")

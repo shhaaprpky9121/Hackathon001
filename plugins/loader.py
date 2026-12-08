@@ -8,6 +8,7 @@
     reg = registry()          # {"o2.quality": {...}, "o2.evidence": {...}}
 """
 import json
+import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,9 +19,20 @@ REQUIRED = ("plugin_id", "plugin_version", "input_schema_version", "module", "fu
 def _read_manifest(path):
     with open(path, encoding="utf-8") as f:
         d = json.load(f)
-    missing = [k for k in REQUIRED if not d.get(k)]
-    if missing:
-        raise ValueError("%s 缺少字段：%s" % (path, ", ".join(missing)))
+    if not isinstance(d, dict):
+        raise ValueError("manifest 必须是 JSON 对象")
+    invalid = [k for k in REQUIRED if not isinstance(d.get(k), str) or not d[k].strip()]
+    if invalid:
+        raise ValueError("manifest 字段无效：" + ", ".join(invalid))
+    if not all(part.isidentifier() for part in d["module"].split(".")) or not d["function"].isidentifier():
+        raise ValueError("manifest 的模块或函数名无效")
+    reads = d.get("reads", [])
+    if not isinstance(reads, list) or any(not isinstance(v, str) for v in reads):
+        raise ValueError("manifest 的 reads 必须为字符串数组")
+    timeout = d.get("timeout_seconds")
+    if timeout is not None and (type(timeout) not in (int, float)
+                                or not math.isfinite(timeout) or timeout <= 0):
+        raise ValueError("timeout_seconds 必须为有限正数")
     return d
 
 
@@ -40,7 +52,7 @@ def registry(base=None):
             continue
         try:
             d = _read_manifest(man)
-        except (ValueError, json.JSONDecodeError) as e:
+        except (OSError, ValueError, OverflowError, RecursionError) as e:
             broken.append({"path": man, "error": str(e)})
             continue
         if d["plugin_id"] in reg:
