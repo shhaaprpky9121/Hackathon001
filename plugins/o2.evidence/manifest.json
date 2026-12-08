@@ -1,6 +1,6 @@
 {
   "plugin_id": "o2.evidence",
-  "plugin_version": "1.0.0",
+  "plugin_version": "1.1.0",
   "input_schema_version": "1.3.1",
   "module": "evidence_plugin",
   "function": "evaluate",
@@ -9,6 +9,6 @@
   "summary": "核验引用的材料、页码与坐标，并判断内容是否支持。",
   "capabilities": ["evidence_reference", "content_support"],
   "requires": {"python": ">=3.10", "packages": []},
-  "reads": ["inputs", "outputs", "references"],
+  "reads": ["inputs", "outputs"],
   "writes": ["report"]
 }
