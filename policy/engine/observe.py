@@ -181,7 +181,7 @@ def _read_material(item, input_dir):
     return data, mime
 
 
-def _write_usage(result, task, started, ok, error=None):
+def _write_usage(result, task, started, ok, error=None, model=None):
     """一笔识图调用的账：没有这段，用量页就永远只有“测试连通”的流水。"""
     path = os.environ.get("O2_USAGE_FILE")
     if not path:
@@ -190,7 +190,8 @@ def _write_usage(result, task, started, ok, error=None):
     entry = {
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "source": "observe",
-        "model": os.environ.get("O2_MODEL") or "",
+        "model": model or os.environ.get("O2_MODEL") or "",
+        "fallback": bool(model and model != os.environ.get("O2_MODEL")),
         "rule_id": task.get("rule_id"),
         "rule_version": task.get("rule_version"),
         "audit_unit_id": task.get("audit_unit_id"),
@@ -215,7 +216,26 @@ def _write_usage(result, task, started, ok, error=None):
 
 def material_image(item, input_dir):
     data, mime = _read_material(item, input_dir)
-    return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
+    edge = int(os.environ.get("O2_IMAGE_MAX_EDGE") or 0)
+    if edge and mime.startswith("image/"):
+        # 压缩只影响“送去模型的那份”，不影响指纹（指纹按原图字节算），
+        # 所以公开集的缓存回放不会被压过的图覆盖。
+        try:
+            import io
+
+            from PIL import Image
+            image = Image.open(io.BytesIO(data))
+            if max(image.size) > edge:
+                image.thumbnail((edge, edge), Image.LANCZOS)
+                if image.mode in ("RGBA", "P", "LA"):
+                    image = image.convert("RGB")
+                buffer = io.BytesIO()
+                image.save(buffer, "JPEG", quality=88)
+                return ("data:image/jpeg;base64,"
+                        + base64.b64encode(buffer.getvalue()).decode("ascii"))
+        except Exception:
+            pass  # 没有 Pillow 或图坏了，就按原图发
+    return "data:%s;base64,%s" % (mime, base64.b64encode(data).decode("ascii"))
 
 
 def _cache_dir():
@@ -345,38 +365,48 @@ def observe(task, policy, input_dir, model):
         content.append({"type": "text", "text": json.dumps(
             {key: material[key] for key in ("material_id", "page_index")}, ensure_ascii=False)})
         content.append({"type": "image_url", "image_url": {"url": material_image(material, input_dir)}})
-    body = {"model": model, "messages": [{"role": "user", "content": content}],
-            "temperature": 0, "max_tokens": 8192}
-    payload = json.dumps(body).encode("utf-8")
+    body_base = {"messages": [{"role": "user", "content": content}],
+                 "temperature": 0, "max_tokens": 8192}
+    # 轻模型优先：默认档（如 qwen3-vl-plus）够用且便宜；真调不动
+    # （鉴权/额度/不支持图片）才升到 O2_MODEL_FALLBACK 指定的更强模型。
+    models = [model]
+    fallback = os.environ.get("O2_MODEL_FALLBACK")
+    if fallback and fallback != model:
+        models.append(fallback)
     last_error = None
-    for _ in range(2):  # 解析失败重试一次，降低输出抖动带来的整条 error
-        request = urllib.request.Request(
-            os.environ["OPENAI_BASE_URL"].rstrip("/") + "/chat/completions",
-            data=payload,
-            headers={"Content-Type": "application/json",
-                     "Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "")},
-        )
-        started = time.time()
-        try:
-            # 超时可注入：批量审核不能让一条卡住的请求拖住整单
-            with urllib.request.urlopen(
-                    request, timeout=float(os.environ.get("O2_OBSERVE_TIMEOUT") or 300)) as response:
-                result = json.load(response)
-        except (OSError, ValueError) as err:
-            # 网关偶发 5xx/限流：退一下再试，别把一次抖动直接变成整条 error
-            _write_usage(None, task, started, False, type(err).__name__)
-            last_error = ObservationError("observation_gateway_failed")
-            time.sleep(2)
-            continue
-        try:
-            record = _extract_json(result["choices"][0]["message"]["content"])
-            if not isinstance(record, dict) or not isinstance(record.get("facts"), dict):
-                raise ValueError("invalid facts")
-        except (KeyError, IndexError, TypeError, ValueError):
-            last_error = ObservationError("observation_response_invalid")
-            continue
-        _write_usage(result, task, started, True)
-        record = _ensure_evidence(_sanitize(record, task), task)
-        _cache_store(key, _to_cache(record, task))
-        return locate.attach(record, task, input_dir, _read_material)
+    for attempt_model in models:
+        body = dict(body_base, model=attempt_model)
+        payload = json.dumps(body).encode("utf-8")
+        for _ in range(2):  # 解析失败重试一次，降低输出抖动带来的整条 error
+            request = urllib.request.Request(
+                os.environ["OPENAI_BASE_URL"].rstrip("/") + "/chat/completions",
+                data=payload,
+                headers={"Content-Type": "application/json",
+                         "Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "")},
+            )
+            started = time.time()
+            try:
+                # 超时可注入：批量审核不能让一条卡住的请求拖住整单
+                with urllib.request.urlopen(
+                        request,
+                        timeout=float(os.environ.get("O2_OBSERVE_TIMEOUT") or 300)) as response:
+                    result = json.load(response)
+            except (OSError, ValueError) as err:
+                # 网关偶发 5xx/限流：退一下再试，别把一次抖动直接变成整条 error
+                _write_usage(None, task, started, False, type(err).__name__, attempt_model)
+                last_error = ObservationError("observation_gateway_failed")
+                time.sleep(2)
+                continue
+            try:
+                record = _extract_json(result["choices"][0]["message"]["content"])
+                if not isinstance(record, dict) or not isinstance(record.get("facts"), dict):
+                    raise ValueError("invalid facts")
+            except (KeyError, IndexError, TypeError, ValueError):
+                _write_usage(None, task, started, False, "response_invalid", attempt_model)
+                last_error = ObservationError("observation_response_invalid")
+                continue
+            _write_usage(result, task, started, True, attempt_model)
+            record = _ensure_evidence(_sanitize(record, task), task)
+            _cache_store(key, _to_cache(record, task))
+            return locate.attach(record, task, input_dir, _read_material)
     raise last_error

@@ -1,0 +1,95 @@
+{
+ "generated_at": "2026-12-08T21:42:31",
+ "source": "cases/ 本机实时件",
+ "cases": 9,
+ "items": [
+  {
+   "rule_id": "B001",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "市场",
+   "seen_in_cases": 4,
+   "supply_hint": "在申报里填市场代码（如 US / EU）",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "B001",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "商品类别",
+   "seen_in_cases": 4,
+   "supply_hint": "在申报里填商品类别（如桌面灯 / 充电器）",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "B001",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "供电方式",
+   "seen_in_cases": 2,
+   "supply_hint": "在申报里填供电方式（如可充电 / 插电）",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R002",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "实拍图覆盖全部指定检查面",
+   "seen_in_cases": 1,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R003",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "印刷页码完整覆盖 1 至 N",
+   "seen_in_cases": 1,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R006",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "存在模拟实拍来源",
+   "seen_in_cases": 1,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R006",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "实拍可关联到目标批次号及序列号",
+   "seen_in_cases": 1,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R014",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "文件日期",
+   "seen_in_cases": 1,
+   "supply_hint": "补交能看清相关日期的证明文件整页",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  }
+ ]
+}

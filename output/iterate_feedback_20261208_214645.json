@@ -1,0 +1,161 @@
+{
+ "generated_at": "2026-12-08T21:46:45",
+ "source": "cases/ 本机实时件",
+ "cases": 14,
+ "items": [
+  {
+   "rule_id": "B001",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "市场",
+   "seen_in_cases": 8,
+   "supply_hint": "在申报里填市场代码（如 US / EU）",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "B001",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "商品类别",
+   "seen_in_cases": 8,
+   "supply_hint": "在申报里填商品类别（如桌面灯 / 充电器）",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "B001",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "供电方式",
+   "seen_in_cases": 4,
+   "supply_hint": "在申报里填供电方式（如可充电 / 插电）",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R002",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "实拍图覆盖全部指定检查面",
+   "seen_in_cases": 2,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R006",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "存在模拟实拍来源",
+   "seen_in_cases": 2,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R006",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "实拍可关联到目标批次号及序列号",
+   "seen_in_cases": 2,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R023",
+   "rule_version": null,
+   "kind": "rule_gap",
+   "missing_item": "切线不穿过型号",
+   "seen_in_cases": 1,
+   "supply_hint": "规则原文未定义这一情形，补材料也判不了；按口径如实记 ambiguous，不自补阈值，等规则负责人给口径",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R023",
+   "rule_version": null,
+   "kind": "rule_gap",
+   "missing_item": "切线不穿过材料编号",
+   "seen_in_cases": 1,
+   "supply_hint": "规则原文未定义这一情形，补材料也判不了；按口径如实记 ambiguous，不自补阈值，等规则负责人给口径",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R030",
+   "rule_version": null,
+   "kind": "rule_gap",
+   "missing_item": "标志与文字高度之比不少于 1.5",
+   "seen_in_cases": 1,
+   "supply_hint": "规则原文未定义这一情形，补材料也判不了；按口径如实记 ambiguous，不自补阈值，等规则负责人给口径",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R003",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "印刷页码完整覆盖 1 至 N",
+   "seen_in_cases": 1,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R007",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "包装型号",
+   "seen_in_cases": 1,
+   "supply_hint": "补一张包装型号的清晰特写，并说明它印在哪张标签上",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R014",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "文件日期",
+   "seen_in_cases": 1,
+   "supply_hint": "补交能看清相关日期的证明文件整页",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R021",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "四边完整性",
+   "seen_in_cases": 1,
+   "supply_hint": "补一张未裁切、四边完整可见的商品主面实拍",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R024",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "练习标志中心在上半区（含中线）",
+   "seen_in_cases": 1,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  }
+ ]
+}

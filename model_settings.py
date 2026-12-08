@@ -23,17 +23,25 @@ _ENV_AT_IMPORT = {k: bool(os.environ.get(k)) for k in
 # 预设网关：选一个就自动填 base_url + model，和 agent 里切模型一样。
 # 只收真实支持图像的模型；mock 单独放在最后并明确标注“不识别图片”。
 PRESETS = [
+    {"id": "dashscope_qwen_flash", "label": "阿里云百炼 · 千问 flash（经济首选）", "kind": "real",
+     "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen3.8-omni-flash",
+     "fallback_model": "qwen3.8-max-0902",
+     "note": "默认档：单图约 1–3s，公开集 64 条实测 62/64（quality 0.978）；真调不动才升 max 兜底"},
+    {"id": "dashscope_qwen_max", "label": "阿里云百炼 · 千问 max（旗舰兜底）", "kind": "real",
+     "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen3.8-max-0902",
+     "fallback_model": "",
+     "note": "更贵更慢，只在 flash 报错/额度不足时用；不要当默认"},
     {"id": "openai_gpt4o", "label": "OpenAI · gpt-4o", "kind": "real",
      "base_url": "https://api.openai.com/v1", "model": "gpt-4o",
+     "fallback_model": "",
      "note": "官方多模态，小字识别稳，按 token 计费"},
-    {"id": "dashscope_qwen_vl", "label": "阿里云百炼 · qwen-vl-max", "kind": "real",
-     "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen-vl-max",
-     "note": "OpenAI 兼容模式，国内访问快"},
     {"id": "custom", "label": "自定义网关", "kind": "custom",
      "base_url": "", "model": "",
+     "fallback_model": "",
      "note": "自建 vLLM 或其它 OpenAI 兼容视觉模型；火山方舟用 api/v3 + 推理接入点 ID"},
     {"id": "mock_local", "label": "本地模拟（仅演示，不识别图片）", "kind": "mock",
      "base_url": "http://127.0.0.1:8899/v1", "model": "mock-vision",
+     "fallback_model": "",
      "note": "固定回一句 ok；缓存未命中时整条 error，不能用于评测"},
 ]
 
@@ -85,7 +93,7 @@ def apply():
     """把本地文件里的值写进进程环境，供 engine / 子进程直接读取。"""
     cfg = load()
     for env_name, key in (("OPENAI_BASE_URL", "base_url"), ("OPENAI_API_KEY", "api_key"),
-                          ("O2_MODEL", "model")):
+                          ("O2_MODEL", "model"), ("O2_MODEL_FALLBACK", "fallback_model")):
         value = str(cfg.get(key) or "").strip()
         if value and not os.environ.get(env_name):
             os.environ[env_name] = value
@@ -109,6 +117,7 @@ def status():
         "kind": _kind(base, model),
         "preset": _preset_of(base, model),
         "presets": PRESETS,
+        "fallback_model": os.environ.get("O2_MODEL_FALLBACK") or load().get("fallback_model") or "",
         "key_tail": _mask(key),
         "key_source": "env" if _ENV_AT_IMPORT["OPENAI_API_KEY"] else ("file" if load().get("api_key") else ""),
         "file_exists": CONFIG_FILE.is_file(),
@@ -140,6 +149,12 @@ def save(payload):
         cfg["api_key"] = key
         if not _ENV_AT_IMPORT["OPENAI_API_KEY"]:
             os.environ["OPENAI_API_KEY"] = key
+    # 兜底档：默认模型报错（鉴权/额度/不支持图片）时才升档，不是一上来就用贵的
+    fallback = str(payload.get("fallback_model")
+                   or (preset.get("fallback_model") if preset else "") or "").strip()
+    if preset or payload.get("fallback_model") is not None or "fallback_model" in payload:
+        cfg["fallback_model"] = fallback
+        os.environ["O2_MODEL_FALLBACK"] = fallback
     if payload.get("clear_key"):
         cfg.pop("api_key", None)
         if not _ENV_AT_IMPORT["OPENAI_API_KEY"]:
@@ -170,14 +185,15 @@ def test(timeout=60):
     if not model:
         raise RuntimeError("model_not_configured：先填模型名")
     model_api = _policy_module("model_api")
-    # 1x1 像素的合法 PNG：只要模型真收到图并调用视觉通道就能答对
+    # 32x32 纯色 PNG：1x1 会被部分网关判成非法图（400），32 像素够大仍能验证视觉通道
     probe = ("data:image/png;base64,"
-             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+             "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAOklEQVR4nO3RQREAQAjDwHJq8K8H"
+             "MSchfPhlBZSZUNOdS+90PR5Y8AfIRMhEyETIRMhEyETIRMhEyETIRMhEIR/E3QFsTAhh9AAAAABJRU5ErkJggg==")
     body = {
         "model": model,
         "messages": [{"role": "user", "content": [
             {"type": "text",
-             "text": "这是一张 1x1 图片。只返回 JSON：{\"see_image\": true}，不要解释、不要代码围栏。"},
+             "text": "这是一张 32x32 的小图。只返回 JSON：{\"see_image\": true}，不要解释、不要代码围栏。"},
             {"type": "image_url", "image_url": {"url": probe}},
         ]}],
         "temperature": 0,
@@ -206,7 +222,7 @@ def test(timeout=60):
                                 "status": status, "source": "test",
                                 "latency_ms": int((time.time() - t0) * 1000),
                                 "error": type(err).__name__, "error_detail": detail})
-        raise
+        raise RuntimeError(f"gateway_http_{status}：{detail}" if status else f"gateway_unreachable：{detail}")
     prompt_tokens, completion_tokens, total_tokens = model_api._usage_of(obj)
     latency = int((time.time() - t0) * 1000)
     text = str(((obj.get("choices") or [{}])[0].get("message") or {}).get("content") or "")

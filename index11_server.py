@@ -298,13 +298,17 @@ def run_infer(task, facts, workdir, evidence=None):
     return row
 
 
-def run_infer_batch(tasks, workdir, case_id=None, run_id=None):
-    """一次子进程跑多条规则：审核件要一张判定矩阵，不能一条条起进程。"""
-    inputs = workdir / "inputs.jsonl"
+def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_dir=None):
+    """一次子进程跑多条规则：审核件要一张判定矩阵，不能一条条起进程。
+
+    prefix 用来隔开同一次审核里的两轮文件；cache_dir 给第二轮一个独立观察缓存，
+    这样“二次意见”才是真的第二次看图，而不是读回自己刚写的那份缓存。
+    """
+    inputs = workdir / f"{prefix}inputs.jsonl"
     inputs.write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in tasks),
                       encoding="utf-8")
-    out = workdir / "out.jsonl"
-    gaps_path = workdir / "gaps.jsonl"
+    out = workdir / f"{prefix}out.jsonl"
+    gaps_path = workdir / f"{prefix}gaps.jsonl"
     cmd = [sys.executable, "-B", str(POLICY / "app.py"), "infer",
            "--input", str(inputs), "--artifacts", str(ARTIFACTS),
            "--out", str(out), "--gaps", str(gaps_path)]
@@ -319,6 +323,9 @@ def run_infer_batch(tasks, workdir, case_id=None, run_id=None):
     env.setdefault("O2_USAGE_FILE", str(ROOT / "var" / "model_usage.jsonl"))
     # 单次识图超时收紧：不能让一条卡住的请求把整单拖到 900s 上限
     env.setdefault("O2_OBSERVE_TIMEOUT", "60")
+    if cache_dir is not None:
+        # 独立观察缓存：二次意见不许复用第一轮的观察结果
+        env["O2_OBSERVE_CACHE"] = str(cache_dir)
     started = time.time()
     proc = subprocess.run(cmd, cwd=str(POLICY), capture_output=True, text=True,
                           timeout=900, env=env)
@@ -445,10 +452,56 @@ def handle_case_audit(body):
     for row in rows:
         key = f"{row.get('rule_id')}@{row.get('rule_version')}"
         per_rule[key] = row
-    gap_by_rule = [g for g in gaps]
+    # 二次意见：同一批图再独立看一遍，两次标签不一致就不许给结论，降级待补证。
+    # 这治的是“同一件复跑会翻”，比提速更要紧；单条审核不做，保持 0.1s 的体验。
+    self_check = {"enabled": False, "checked": 0, "unstable": 0, "ms": 0}
+    strict = bool(body.get("strict", False)) and len(tasks) > 1
+    if strict:
+        second_dir = workdir / "obs_pass2"
+        rows2, _gaps2, elapsed2 = run_infer_batch(
+            tasks, workdir, case_id, run_id, prefix="pass2-", cache_dir=second_dir)
+        second = {}
+        for row in rows2:
+            second[f"{row.get('rule_id')}@{row.get('rule_version')}"] = row
+        unstable = 0
+        for key, row in per_rule.items():
+            other = second.get(key)
+            first_label = row.get("label")
+            second_label = (other or {}).get("label")
+            agree = first_label == second_label
+            row["self_check"] = {"pass1": first_label, "pass2": second_label, "agree": agree}
+            if agree:
+                continue
+            if first_label not in ("pass", "reject"):
+                # 只复核“已经给了定论”的条目：本来 ambiguous / 没读出事实的，
+                # 不需要再打一次脸，保持原判与原因。
+                continue
+            unstable += 1
+            row["label"] = "ambiguous"
+            row["reason_code"] = "observation_unstable"
+            row["reason"] = (f"两次独立识图结论不一致（{first_label} / {second_label}），"
+                             "证据不足以直接判定")
+            per_rule[key] = row
+            rid, ver = key.split("@")
+            gaps.append({"audit_unit_id": row.get("audit_unit_id"),
+                         "rule_id": rid, "rule_version": ver, "label": "ambiguous",
+                         "gap": {"kind": "evidence_gap", "rule": f"{rid} v{ver}",
+                                 "can_resolve": True,
+                                 "missing": [{"item": "两次独立识图的结论不一致",
+                                              "label": "两次独立识图的结论不一致",
+                                              "supply": "补一张更清晰、能覆盖该字段的近景，或转人工复核"}],
+                                 "rule_clause": "同一件同一批图两次观察给出的标签不同，证据不足以直接判定。",
+                                 "question": f"{rid} v{ver} 两次独立识图给出不同结论（"
+                                             f"{first_label} / {second_label}），需要更清晰的证据或人工复核。"}})
+        self_check = {"enabled": True, "checked": len(per_rule),
+                      "unstable": unstable, "ms": elapsed2}
+    gaps = [g for g in gaps if isinstance(g, dict)]
+    gap_by_rule = gaps
     usage = _usage_for(run_id)
-    case = case_store.add_run(case_id, run_id, rows, per_rule, gap_by_rule,
-                              MANIFEST.get("observe_mode"), elapsed, usage)
+    # 落盘的预测要与矩阵里看到的同一条：降级过的行也要写进 prediction.jsonl
+    merged_rows = [per_rule.get(f"{r.get('rule_id')}@{r.get('rule_version')}", r) for r in rows]
+    case = case_store.add_run(case_id, run_id, merged_rows, per_rule, gap_by_rule,
+                              MANIFEST.get("observe_mode"), elapsed + self_check["ms"], usage)
     matrix = []
     for key in keys:
         row = per_rule.get(key) or {}
@@ -457,11 +510,13 @@ def handle_case_audit(body):
                        "reason_code": row.get("reason_code"),
                        "reason": row.get("reason"),
                        "evidence": len(row.get("evidence") or []),
+                       "self_check": row.get("self_check"),
                        "gap": row.get("gap")})
     return 200, {"ok": True, "case_id": case_id, "run_id": run_id,
                  "status": case.get("status"), "matrix": matrix, "routed": routed,
-                 "coverage": coverage,
-                 "gaps": gap_by_rule, "usage": usage, "ms": elapsed,
+                 "coverage": coverage, "self_check": self_check,
+                 "gaps": gap_by_rule, "usage": usage,
+                 "ms": elapsed + self_check["ms"],
                  "observe_mode": MANIFEST.get("observe_mode")}
 
 
