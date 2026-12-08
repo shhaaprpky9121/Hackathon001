@@ -96,11 +96,35 @@ def usage_summary(days=7):
             day_agg["total"] += total; day_agg["calls"] += 1
             if not rec.get("ok"):
                 day_agg["failed"] += 1
+    by_rule, by_case = {}, {}
+    for rec in records:
+        rid = rec.get("rule_id") or "未标注"
+        row = by_rule.setdefault(rid, {"rule_id": rid, "calls": 0, "total": 0,
+                                       "latency_ms": 0, "failed": 0})
+        row["calls"] += 1
+        row["total"] += int(rec.get("total_tokens") or 0)
+        row["latency_ms"] += int(rec.get("latency_ms") or 0)
+        if not rec.get("ok"):
+            row["failed"] += 1
+        case_id = rec.get("case_id")
+        if case_id:
+            item = by_case.setdefault(case_id, {"case_id": case_id, "calls": 0, "total": 0,
+                                                "latency_ms": 0, "rules": set()})
+            item["calls"] += 1
+            item["total"] += int(rec.get("total_tokens") or 0)
+            item["latency_ms"] += int(rec.get("latency_ms") or 0)
+            item["rules"].add(rid)
+    case_rows = [{"case_id": v["case_id"], "calls": v["calls"], "total": v["total"],
+                  "latency_ms": v["latency_ms"], "rules": len(v["rules"])}
+                 for v in sorted(by_case.values(), key=lambda v: -v["total"])]
+    rule_rows = sorted(by_rule.values(), key=lambda v: -v["total"])
     return {
         "today": day_agg,
         "total": agg,
         "days": [by_day[k] for k in sorted(by_day)],
         "recent": list(reversed(records[-20:])),
+        "by_rule": rule_rows[:20],
+        "by_case": case_rows[:20],
     }
 
 

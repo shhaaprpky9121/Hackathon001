@@ -23,3 +23,13 @@ def healthy(inputs, outputs, references, context):
     return {"plugin_id": "probe.healthy", "plugin_version": "1.0",
             "input_schema_version": "1.3.1",
             "metrics": {"accuracy": 0.5}, "diagnostics": [], "errors": []}
+
+
+def invalid(inputs, outputs, references, context):
+    return {"metrics": [], "errors": []}
+
+
+def invalid_number(inputs, outputs, references, context):
+    report = healthy(inputs, outputs, references, context)
+    report["metrics"]["accuracy"] = float("nan")
+    return report

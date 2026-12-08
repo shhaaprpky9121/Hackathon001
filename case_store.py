@@ -163,7 +163,7 @@ def add_run(case_id, run_id, rows, per_rule, gaps, observe_mode, ms, usage=None)
     for key, row in per_rule.items():
         verdicts[key] = {k: row.get(k) for k in
                          ("label", "applicability", "reason_code", "reason",
-                          "evidence", "artifact_version", "trace_id")}
+                          "evidence", "artifact_version", "trace_id", "latency_ms")}
     run = {"run_id": run_id, "at": _now(), "rules": sorted(per_rule),
            "verdicts": verdicts, "gaps": gaps or [],
            "observe_mode": observe_mode, "ms": ms,
@@ -219,6 +219,37 @@ def list_cases(status=None, rule=None, day=None, limit=200):
         if len(items) >= limit:
             break
     return items
+
+
+def flat_rows():
+    """把每张审核件的“最近一次判定”摊平成看板能吃的行，口径与公开集复盘一致。"""
+    rows = []
+    for summary in list_cases(limit=2000):
+        try:
+            case, _home = load(summary["case_id"])
+        except KeyError:
+            continue
+        run = case.get("latest") or {}
+        gap_by_key = {}
+        for gap in case.get("gaps") or []:
+            key = "%s@%s" % (gap.get("rule_id"), gap.get("rule_version"))
+            gap_by_key[key] = gap.get("gap")
+        for key, verdict in (run.get("verdicts") or {}).items():
+            rule_id, _, version = key.partition("@")
+            rows.append({
+                "case_id": case["case_id"],
+                "rule_id": rule_id,
+                "rule_version": version,
+                "label": verdict.get("label"),
+                "applicability": verdict.get("applicability"),
+                "reason_code": verdict.get("reason_code"),
+                "reason": verdict.get("reason"),
+                "latency_ms": verdict.get("latency_ms") or run.get("ms") or 0,
+                "ts": run.get("at"),
+                "gap": gap_by_key.get(key),
+                "kind": "case",
+            })
+    return rows
 
 
 def stats(today=None):
@@ -296,4 +327,26 @@ def link_assets(case_id, workdir):
             os.link(src, target)
         except OSError:
             shutil.copy2(src, target)
+    return case
+
+
+def close_case(case_id, note=None):
+    """商家点结案：状态落库，不是只在页面上灰掉。"""
+    case, home = load(case_id)
+    case["status"] = "closed"
+    case["closed_at"] = _now()
+    case.setdefault("history", []).append(
+        {"at": case["closed_at"], "event": "closed", "detail": note or "商家结案"})
+    save(case, home)
+    return case
+
+
+def reopen_case(case_id, note=None):
+    """重新打开：按手上还有没有未解缺口，回到 needs_evidence / audited。"""
+    case, home = load(case_id)
+    case["status"] = "needs_evidence" if case.get("gaps") else "audited"
+    case.pop("closed_at", None)
+    case.setdefault("history", []).append(
+        {"at": _now(), "event": "reopened", "detail": note or "商家重新打开"})
+    save(case, home)
     return case

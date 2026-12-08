@@ -181,6 +181,38 @@ def _read_material(item, input_dir):
     return data, mime
 
 
+def _write_usage(result, task, started, ok, error=None):
+    """一笔识图调用的账：没有这段，用量页就永远只有“测试连通”的流水。"""
+    path = os.environ.get("O2_USAGE_FILE")
+    if not path:
+        return
+    usage = (result or {}).get("usage") or {}
+    entry = {
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "source": "observe",
+        "model": os.environ.get("O2_MODEL") or "",
+        "rule_id": task.get("rule_id"),
+        "rule_version": task.get("rule_version"),
+        "audit_unit_id": task.get("audit_unit_id"),
+        "case_id": os.environ.get("O2_CASE_ID"),
+        "run_id": os.environ.get("O2_RUN_ID"),
+        "prompt_tokens": int(usage.get("prompt_tokens") or 0),
+        "completion_tokens": int(usage.get("completion_tokens") or 0),
+        "total_tokens": int(usage.get("total_tokens") or 0),
+        "images": len(task.get("materials") or []),
+        "latency_ms": int((time.time() - started) * 1000),
+        "ok": bool(ok),
+    }
+    if error:
+        entry["error"] = error
+    try:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 def material_image(item, input_dir):
     data, mime = _read_material(item, input_dir)
     return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
@@ -324,11 +356,15 @@ def observe(task, policy, input_dir, model):
             headers={"Content-Type": "application/json",
                      "Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "")},
         )
+        started = time.time()
         try:
-            with urllib.request.urlopen(request, timeout=300) as response:
+            # 超时可注入：批量审核不能让一条卡住的请求拖住整单
+            with urllib.request.urlopen(
+                    request, timeout=float(os.environ.get("O2_OBSERVE_TIMEOUT") or 300)) as response:
                 result = json.load(response)
         except (OSError, ValueError) as err:
             # 网关偶发 5xx/限流：退一下再试，别把一次抖动直接变成整条 error
+            _write_usage(None, task, started, False, type(err).__name__)
             last_error = ObservationError("observation_gateway_failed")
             time.sleep(2)
             continue
@@ -339,6 +375,7 @@ def observe(task, policy, input_dir, model):
         except (KeyError, IndexError, TypeError, ValueError):
             last_error = ObservationError("observation_response_invalid")
             continue
+        _write_usage(result, task, started, True)
         record = _ensure_evidence(_sanitize(record, task), task)
         _cache_store(key, _to_cache(record, task))
         return locate.attach(record, task, input_dir, _read_material)

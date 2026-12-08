@@ -19,11 +19,14 @@ ROOT = Path(__file__).resolve().parent
 def _case_gaps(case):
     """一次 run 的 gap 可能是按规则给的，也可能挂在 case.gaps 上，统一成 {rule: [miss]}。"""
     groups = {}
-    for gap in case.get("gaps") or []:
-        rid = gap.get("rule_id") or str(gap.get("rule") or "").split(" v")[0].split("@")[0]
+    for record in case.get("gaps") or []:
+        inner = record.get("gap") or record
+        rid = (record.get("rule_id")
+               or str(inner.get("rule") or "").split(" v")[0].split("@")[0])
         if not rid:
             continue
-        groups.setdefault(rid, []).append(gap)
+        slot = groups.setdefault(rid, {"label": record.get("label"), "gaps": []})
+        slot["gaps"].append(inner)
     return groups
 
 
@@ -42,15 +45,15 @@ def aggregate(role="platform", limit=2000):
             continue
         total_gap += 1
         flat = []
-        for rid, gaps in groups.items():
+        for rid, pack in groups.items():
+            gaps = pack["gaps"]
             slot = rules.setdefault(rid, {
                 "rule_id": rid, "title": "", "cases": 0, "ambiguous": 0, "unknown": 0,
                 "evidence_gap": 0, "rule_gap": 0, "items": {},
             })
             slot["cases"] += 1
-            verdict = verdicts.get(rid) or (latest.get("verdicts") or {}).get(
-                next((k for k in verdicts if k.split("@")[0] == rid), ""), {})
-            if verdict.get("label") == "ambiguous":
+            verdict = verdicts.get(next((k for k in verdicts if k.split("@")[0] == rid), ""), {})
+            if pack.get("label") == "ambiguous" or verdict.get("label") == "ambiguous":
                 slot["ambiguous"] += 1
             if verdict.get("applicability") == "unknown":
                 slot["unknown"] += 1

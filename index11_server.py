@@ -183,12 +183,19 @@ def handle_evaluate(body):
         if not on:
             disabled.append(norm)
 
-    out = ROOT / "output" / "runs" / ("插件评测_实时_%s.json" % time.strftime("%Y%m%d_%H%M%S"))
+    out = ROOT / "output" / "runs" / ("插件评测_实时_%s_%s.json"
+                                      % (time.strftime("%Y%m%d_%H%M%S"), uuid.uuid4().hex[:12]))
     cmd = [sys.executable, "-B", str(ROOT / "plugins" / "evaluate_cli.py"),
            "--plugin", "all",
            "--inputs", str(spec["inputs"]), "--outputs", str(outputs),
            "--references", str(spec["references"]), "--out", str(out),
            "--assets-root", str(spec["assets_root"])]
+    manifest = ROOT / "artifacts" / "artifact_manifest.json"
+    bundle = ROOT / "artifacts" / "engine" / "policy.json"
+    if manifest.is_file():
+        cmd += ["--artifact-manifest", str(manifest)]
+    if bundle.is_file():
+        cmd += ["--policy-bundle", str(bundle)]
     if disabled:
         cmd += ["--disable", ",".join(disabled)]
     started = time.time()
@@ -200,6 +207,18 @@ def handle_evaluate(body):
                      "stderr": (proc.stderr or proc.stdout or "").strip()[-800:]}
     report = json.loads(out.read_text(encoding="utf-8"))
     disabled_report = report.get("disabled") or {}
+    runs = report.get("plugins") or {}
+    invocations = {pid: 0 for pid in report.get("summary", {})}
+    for pid, run in runs.items():
+        invocations[pid] = int(((run.get("meta") or {}).get("invocations")) or 0)
+    for pid, skip in disabled_report.items():
+        invocations[pid] = int((skip or {}).get("invocations") or 0)
+    warnings = [e.get("code") for item in (report.get("summary") or {}).values()
+                for e in item.get("errors") or []]
+    for run in runs.values():
+        code = (run.get("meta") or {}).get("error_code")
+        if code:
+            warnings.append(code)
     return 200, {
         "ok": True,
         "batch": {"id": name, "label": spec["label"],
@@ -209,11 +228,10 @@ def handle_evaluate(body):
         "report_file": str(out.relative_to(ROOT)),
         "report": report,
         # 每个插件本轮被调了几次：禁用的记 0，不假装跑过
-        "invocations": {pid: (0 if pid in disabled_report else 1)
-                        for pid in report.get("summary", {})},
-        "disabled": {pid: v.get("reason") for pid, v in disabled_report.items()},
-        "warnings": [e.get("code") for item in (report.get("summary") or {}).values()
-                     for e in item.get("errors") or []],
+        "invocations": invocations,
+        "disabled": {pid: (v or {}).get("reason") for pid, v in disabled_report.items()},
+        "unavailable": [pid for pid in PLUGIN_IDS if pid not in runs and pid not in disabled_report],
+        "warnings": [w for w in warnings if w],
     }
 
 
@@ -295,6 +313,12 @@ def run_infer_batch(tasks, workdir, case_id=None, run_id=None):
         env["O2_CASE_ID"] = case_id
     if run_id:
         env["O2_RUN_ID"] = run_id
+    # 一张审核件的几十条规则共用同一批图片：观察并发取，判定顺序不变
+    env.setdefault("O2_OBSERVE_CONCURRENCY", "8")
+    # 让引擎把每次识图的用量记进同一本账，才能回答“这次审核花了多少”
+    env.setdefault("O2_USAGE_FILE", str(ROOT / "var" / "model_usage.jsonl"))
+    # 单次识图超时收紧：不能让一条卡住的请求把整单拖到 900s 上限
+    env.setdefault("O2_OBSERVE_TIMEOUT", "60")
     started = time.time()
     proc = subprocess.run(cmd, cwd=str(POLICY), capture_output=True, text=True,
                           timeout=900, env=env)
@@ -392,6 +416,17 @@ def handle_case_audit(body):
     if not keys:
         return 400, {"ok": False, "error": "没有适用规则：申报条件不全或没有匹配条款",
                      "routes": routed}
+    # 默认只跑“首发包”：B001 + 通用规则前若干条。通用规则对任何商品都 applicable，
+    # 一次把 62 条全跑等于一张图重复识图几十次，钱和时间都不该这么花。
+    # 要全量矩阵显式传 all=true，返回里会标明截断。
+    all_rules = bool(body.get("all"))
+    coverage = {"applicable": len(keys), "ran": len(keys), "truncated": False}
+    if not requested and not all_rules and len(keys) > 12:
+        base = [k for k in keys if k.startswith("B001")]
+        rest = sorted(k for k in keys if not k.startswith("B001"))
+        keys = (base[-1:] if base else []) + rest[:12 - (1 if base else 0)]
+        coverage.update({"ran": len(keys), "truncated": True,
+                         "note": "默认只跑首发 12 条（B001 + 通用包装规则），全量请传 all=true"})
     run_id = "R-" + time.strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:4]
     workdir = case_store.run_dir(case_id, run_id)
     case = case_store.link_assets(case_id, workdir)
@@ -425,6 +460,7 @@ def handle_case_audit(body):
                        "gap": row.get("gap")})
     return 200, {"ok": True, "case_id": case_id, "run_id": run_id,
                  "status": case.get("status"), "matrix": matrix, "routed": routed,
+                 "coverage": coverage,
                  "gaps": gap_by_rule, "usage": usage, "ms": elapsed,
                  "observe_mode": MANIFEST.get("observe_mode")}
 
@@ -702,6 +738,21 @@ def handle_audit(body):
         if materials_in:
             case_store.append_materials(case_id, materials_in)
             case, home = case_store.load(case_id)
+        # 补证重审时商家可能补齐了申报字段：以最新一次申报为准，件号不变
+        changed = False
+        if isinstance(body.get("metadata"), dict):
+            for k, v in body["metadata"].items():
+                if v is not None and case["declaration"].get(k) != v:
+                    case["declaration"][k] = v
+                    changed = True
+        if body.get("review_date"):
+            case["review_date"] = body["review_date"]
+            changed = True
+        if changed:
+            case.setdefault("history", []).append(
+                {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "declaration_updated",
+                 "detail": "补证时更新申报字段"})
+            case_store.save(case, home)
     else:
         case = case_store.new_case(body.get("metadata"), body.get("review_date"),
                                    materials_in, source=body.get("source") or "merchant")
@@ -831,7 +882,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, {"ok": False, "error": str(err)[:400]})
         if path == "/api/metrics":
             try:
-                return self._send(200, dashboard.metrics())
+                payload = dashboard.metrics()
+                # 审核台审完的件立刻流进看板：口径与公开集复盘同一套
+                try:
+                    live_rows = case_store.flat_rows()
+                    if live_rows:
+                        payload["live"] = dashboard._live_payload(live_rows)
+                except Exception:
+                    payload["live"] = {"ok": False}
+                return self._send(200, payload)
             except Exception as err:
                 return self._send(500, {"ok": False, "error": str(err)[:600]})
         if path == "/api/model/usage":
@@ -974,6 +1033,20 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as err:
                     code, payload = 500, {"ok": False, "error": str(err)[:600]}
                 return self._send(code, payload)
+            if rest.endswith("/close"):
+                case_id = rest[:-len("/close")]
+                try:
+                    case_store.close_case(case_id, body.get("note"))
+                    return self._send(200, {"ok": True, "case": case_store.detail(case_id)})
+                except KeyError as err:
+                    return self._send(404, {"ok": False, "error": str(err)[:200]})
+            if rest.endswith("/reopen"):
+                case_id = rest[:-len("/reopen")]
+                try:
+                    case_store.reopen_case(case_id, body.get("note"))
+                    return self._send(200, {"ok": True, "case": case_store.detail(case_id)})
+                except KeyError as err:
+                    return self._send(404, {"ok": False, "error": str(err)[:200]})
             if rest.endswith("/rerun"):
                 case_id = rest[:-len("/rerun")]
                 try:

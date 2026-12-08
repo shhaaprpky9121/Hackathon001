@@ -128,14 +128,25 @@ def _live_rows(limit=200):
             rid = gap.get("rule_id") or str(gap.get("rule") or "").split("@")[0]
             gaps_by_rule.setdefault(rid, []).append(gap)
         per_ms = (run.get("ms") or 0) / max(1, len(verdicts))
+        tokens_est = ((run.get("usage") or {}).get("tokens") or 0) / max(1, len(verdicts))
         for key, verdict in verdicts.items():
             rid, _, version = key.partition("@")
+            pack = gaps_by_rule.get(rid) or []
+            missing, kind, can_resolve = [], None, False
+            for record in pack:
+                inner = record.get("gap") or record
+                missing.extend(inner.get("missing") or [])
+                kind = inner.get("kind") or kind
+                can_resolve = can_resolve or bool(inner.get("can_resolve"))
             rows.append({
                 "case_id": case["case_id"], "rule_id": rid, "rule_version": version,
                 "label": verdict.get("label"), "applicability": verdict.get("applicability"),
                 "reason_code": verdict.get("reason_code"), "reason": verdict.get("reason"),
-                "latency_ms": per_ms, "ts": run.get("at"),
-                "gaps": gaps_by_rule.get(rid) or [],
+                "latency_ms": per_ms, "tokens_est": round(tokens_est), "ts": run.get("at"),
+                "gap": ({"kind": kind, "missing": missing, "can_resolve": can_resolve}
+                        if missing else None),
+                "gaps": [{"item": m.get("label") or m.get("item"), "supply": m.get("supply")}
+                         for m in missing],
                 "kind": "single",
             })
     return rows
@@ -152,11 +163,13 @@ def _live_payload(rows):
     for r in rows:
         rid = str(r.get("rule_id") or "?")
         slot = per_rule.setdefault(rid, {"rule_id": rid, "title": r.get("title") or "",
-                                         "total": 0, "reject": 0, "pass": 0, "ambiguous": 0})
+                                         "total": 0, "reject": 0, "pass": 0, "ambiguous": 0,
+                                         "tokens_est": 0})
         slot["total"] += 1
         key = str(r.get("label"))
         if key in ("reject", "pass", "ambiguous"):
             slot[key] += 1
+        slot["tokens_est"] += int(r.get("tokens_est") or 0)
         reasons[str(r.get("reason_code") or "?")] += 1
 
     gap_rows = [r for r in rows if (r.get("gap") or {}).get("missing")]
@@ -177,7 +190,7 @@ def _live_payload(rows):
             "live": True, "cases": len(rows),
             "measured_at": (rows[0].get("ts") if rows else None),
             "model": "本机审核（缓存/在线混合）",
-            "units": len(rows), "demo_batch": False,
+            "units": len(rows), "demo_batch": False,"usage_estimated": True,
         },
         "total": len(rows),
         "labels": {k: labels.get(k, 0) for k in ("pass", "reject", "ambiguous", "null")},

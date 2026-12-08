@@ -48,7 +48,34 @@ def run(artifacts, input_path, facts_path, output_path, gaps_path=None):
             gap_call = True
 
     predictions = []
-    for task in read_rows(input_path, missing_ok=False):
+    tasks = list(read_rows(input_path, missing_ok=False))
+    # 批量审核（一张审核件×多条规则）时，识图是最贵的一步：并发取观察，判定仍串行。
+    # 评测 CLI 不设这个变量，默认 1，行为与原来完全一致。
+    prefetched = {}
+    try:
+        concurrency = int(os.environ.get("O2_OBSERVE_CONCURRENCY") or 1)
+    except ValueError:
+        concurrency = 1
+    if facts_by_id is None and concurrency > 1 and len(tasks) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _observe_one(task):
+            rule_id = task["rule_id"]
+            policy = policies[f"{rule_id}@{task['rule_version']}"]
+            if (rule_id == "R059" and task["metadata"].get("declared_color_name")
+                    in ("蓝色", "蓝盒", "蓝色练习盒")):
+                return {"facts": {}}
+            return observe(task, policy, input_path.parent, config.get("model"))
+
+        with ThreadPoolExecutor(max_workers=min(concurrency, len(tasks))) as pool:
+            futures = {pool.submit(_observe_one, task): task["audit_unit_id"] for task in tasks}
+            for future, uid in futures.items():
+                try:
+                    prefetched[uid] = (future.result(), None)
+                except Exception as err:  # 单条失败只影响这一条，交给下面的循环如实报错
+                    prefetched[uid] = (None, err)
+
+    for task in tasks:
         started = time.monotonic()
         uid, rid, ver = (task[k] for k in ("audit_unit_id", "rule_id", "rule_version"))
         policy = policies[f"{rid}@{ver}"]
@@ -63,6 +90,10 @@ def run(artifacts, input_path, facts_path, output_path, gaps_path=None):
                 record = facts_by_id.get(uid)
                 if record is None:
                     raise ObservationError("facts_missing")
+            elif uid in prefetched:
+                record, prefetch_error = prefetched[uid]
+                if prefetch_error is not None:
+                    raise prefetch_error
             else:
                 # The official R059 blue declaration is sufficient on its own.
                 if (rid == "R059" and task["metadata"].get("declared_color_name")
