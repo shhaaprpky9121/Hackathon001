@@ -3456,19 +3456,14 @@ const ROLES = {
   merchant: {
     label: "商家 · 卖家", home: "desk",
     groups: [
-      {id:"work", t:"提审", c:"#4f46e5", cs:"#eef0ff", items:[
+      {id:"work", t:"我的件", c:"#4f46e5", cs:"#eef0ff", items:[
         {v:"desk", t:"提交审核"},
-        {v:"mycases", t:"提交记录", n:()=> (CASE_DB ? CASE_DB.length : ""), id:"n-my"},
-        {v:"diff", t:"版本对比"}
+        {v:"mycases", t:"我的审核件", n:()=> (CASE_DB ? CASE_DB.length : ""), id:"n-my"},
+        {v:"diff", t:"新规影响"}
       ]},
-      {id:"insight", t:"洞察", c:"#0e9f6e", cs:"#e8f7f1", items:[
-        {v:"charts", t:"数据看板"},
-        {v:"model", t:"模型与用量"}
-      ]},
-      {id:"govern", t:"治理", c:"#525866", cs:"#f1f3f7", items:[
-        {v:"gaps", t:"缺口账本"},
+      {id:"govern", t:"我的规则", c:"#525866", cs:"#f1f3f7", items:[
+        {v:"gaps", t:"我的缺口"},
         {v:"rules", t:"规则要求", n:()=> D && D.rules ? D.rules.length : "", id:"n-rules-m"},
-        {v:"build", t:"构建任务", id:"n-build-m"},
         {v:"market", t:"插件市场", n:()=> MARKET ? (MARKET.local || MARKET.platform || []).length : "", id:"n-plug-m"}
       ]}
     ]
@@ -3834,7 +3829,7 @@ function renderMBatch(){
           <th style="width:34px;padding:10px 8px"></th>
           <th align="left">件号</th><th align="left">规则</th><th align="left">材料</th>
           <th align="left">结论</th><th align="left">理由 / 下一步</th><th align="right">耗时</th></tr></thead>
-        <tbody>${rows.map(c => {
+        <tbody>${rows.slice(0, 10).map(c => {
           const st = statusOf(c), w = mbWord(st), [cn, cls] = w;
           return `<tr data-id="${esc(c.id)}" style="border-top:1px solid var(--line2)">
             <td style="padding:9px 8px;text-align:center"><input type="checkbox" class="mb-ck" value="${esc(c.id)}" ${MB_KEEP.has(c.id) ? "checked" : ""}></td>
@@ -3846,6 +3841,7 @@ function renderMBatch(){
             <td class="note" style="padding:9px 8px" data-role="mb-why">${esc(caseWhy(c))}</td>
             <td class="note" style="padding:9px 8px;text-align:right" data-role="mb-ms">${c.ms ? c.ms + " ms" : "—"}</td></tr>`;
         }).join("")}</tbody></table></div>
+      ${rows.length > 10 ? `<div class="note" style="margin-top:8px">只列前 10 件（共 ${rows.length} 件）；全选会勾全部，想逐件看全去${ROLE === "merchant" ? "「提交记录」" : "「审核详情」"}。</div>` : ""}
       <div class="note" style="margin-top:12px">勾选后点「重跑勾选的件」，按每件自己的申报条件重新路由规则；结论会写回件里，和「提交记录」看到的一致。</div>`;
     $("#mb-run").onclick = runMBatch;
     const allBtn = $("#mb-all");
@@ -4614,7 +4610,9 @@ async function loadGaps(){
   if (!host) return;
   host.innerHTML = '<div class="card"><div class="note">正在读账本…</div></div>';
   try {
-    const r = await fetch("/api/gaps");
+    const qs = new URLSearchParams({role: ROLE || "platform"});
+    if (ROLE === "merchant") { qs.set("owner", MERCHANT_ID); qs.set("include_test", "0"); }
+    const r = await fetch("/api/gaps?" + qs.toString());
     GAPS_DATA = await r.json();
     paintGaps();
   } catch (e) {
