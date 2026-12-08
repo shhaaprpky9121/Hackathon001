@@ -159,8 +159,9 @@ python3 plugins/tests/test_judge_regressions.py
 
 ## 接到产品界面
 
-`产品审核台/gen_report_data.py` 用四种开关组合各跑一次 CLI，压成 `report_data.js`；
-界面的「插件配置 → 运行评估」读取预先生成的报告，按开关显示对应组合。命令行的 `--compare` 可独立验证版本比较。
+运行 `python3 index11_server.py` 后，在审核台打开「插件配置」。开关会保存到当前浏览器。点击「运行评估（实时）」会把当前开关发送到 `/api/policy/evaluate`。页面显示服务端实际加载的版本、该轮的调用次数和可下载报告。关闭的插件不执行，两个开关都关闭时两者调用次数均为零。
+
+「查看离线报告」从 `report_data.js` 读取对应组合，因此打开本地 HTML 时也可查看。`产品审核台/gen_report_data.py` 可重新生成这些快照。命令行的 `--compare` 可独立验证版本比较。
 
 ```bash
 python3 产品审核台/gen_report_data.py   # 改了插件或预测后重跑
