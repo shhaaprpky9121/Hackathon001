@@ -5,9 +5,11 @@
     python3 index11_server.py              # 默认 127.0.0.1:8770
     python3 index11_server.py --port 9000
 
-页面只用两个接口（其余都是静态文件）：
+页面使用以下接口：
     GET  /api/policy/builds    62 条规则版本的产物清单 + 每条 policy 的 SHA-256
     POST /api/policy/audit     材料（base64）+ 申报信息（可选事实）→ 一条完整预测
+    GET  /api/policy/batches   可评估批次与已安装插件
+    POST /api/policy/evaluate  按页面开关运行插件并返回实际调用记录
 
 设计边界：识图只在服务端发生，页面不碰模型密钥。没有密钥时自动回放仓库里的
 观察缓存（公开集 64 单元都能命中），结论与在线识图一致。
@@ -17,6 +19,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,9 +29,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from plugins.loader import registry as plugin_registry
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE
 POLICY = ROOT / "policy"
+PLUGINS = ROOT / "plugins"
 MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 
 
@@ -110,63 +116,86 @@ PLUGIN_ALIAS = {"quality": "o2.quality", "evidence": "o2.evidence"}
 
 
 def newest_outputs(prefix):
-    runs = sorted((ROOT / "output" / "runs").glob(prefix + "*.jsonl"),
-                  key=lambda p: p.stat().st_mtime)
-    return runs[-1] if runs else None
+    def order(path):
+        date = re.search(r"_([0-9]{8})$", path.stem)
+        return (date.group(1) if date else "", path.stat().st_mtime_ns, path.name)
+
+    runs = (p for p in (ROOT / "output" / "runs").glob(prefix + "*.jsonl") if p.is_file())
+    return max(runs, key=order, default=None)
+
+
+def panel_plugins():
+    found = plugin_registry(PLUGINS)["plugins"]
+    return {
+        pid: {key: found[pid]["manifest"][key]
+              for key in ("plugin_id", "plugin_version", "input_schema_version")}
+        for pid in PLUGIN_IDS if pid in found
+    }
 
 
 def handle_evaluate(body):
-    """实时跑评估：前端给批次和插件开关，这里调现成的 evaluate_cli.py。"""
-    name = body.get("batch") or "public"
-    spec = BATCHES.get(name)
+    """Run the two panel plugins in the existing isolated evaluator."""
+    if not isinstance(body, dict):
+        return 400, {"ok": False, "error": "评估请求必须是对象"}
+    name = body.get("batch", "public")
+    spec = BATCHES.get(name) if isinstance(name, str) else None
     if not spec:
-        return 400, {"ok": False, "error": "没有这个批次：%s" % name,
-                     "batches": [{"id": k, "label": v["label"]} for k, v in BATCHES.items()]}
+        return 400, {"ok": False, "error": "没有这个评估批次"}
     outputs = newest_outputs(spec["outputs_prefix"])
-    if outputs is None:
-        return 400, {"ok": False, "error": "该批次还没有跑测结果（output/runs 里没有 %s*.jsonl）"
-                                               % spec["outputs_prefix"]}
+    if outputs is None or not all(spec[key].is_file() for key in ("inputs", "references")):
+        return 400, {"ok": False, "error": "该批次缺少任务、预测或参考答案"}
 
-    wanted = body.get("plugins") or {}
-    disabled = []
-    for pid, on in wanted.items():
+    wanted = body.get("plugins", {})
+    if not isinstance(wanted, dict):
+        return 400, {"ok": False, "error": "插件开关必须是对象"}
+    switches = {}
+    for pid, enabled in wanted.items():
         norm = PLUGIN_ALIAS.get(pid, pid)
-        if norm not in PLUGIN_IDS:
-            return 400, {"ok": False, "error": "未知插件：%s" % pid}
-        if not on:
-            disabled.append(norm)
+        if norm not in PLUGIN_IDS or norm in switches or type(enabled) is not bool:
+            return 400, {"ok": False, "error": f"无效的插件开关：{pid}"}
+        switches[norm] = enabled
 
-    out = ROOT / "output" / "runs" / ("插件评测_实时_%s.json" % time.strftime("%Y%m%d_%H%M%S"))
-    cmd = [sys.executable, "-B", str(ROOT / "plugins" / "evaluate_cli.py"),
-           "--plugin", "all",
+    installed = panel_plugins()
+    if not installed:
+        return 503, {"ok": False, "error": "评估服务未找到结论质量或证据依据插件"}
+    disabled = {pid: "disabled_by_caller" for pid in PLUGIN_IDS if switches.get(pid) is False}
+    unavailable = [pid for pid in PLUGIN_IDS if pid not in installed and pid not in disabled]
+
+    # Timestamp for humans, UUID to prevent concurrent requests sharing an output file.
+    out = ROOT / "output" / "runs" / f"插件评测_实时_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:12]}.json"
+    cmd = [sys.executable, "-B", str(PLUGINS / "evaluate_cli.py"),
+           "--plugin", ",".join(installed),
            "--inputs", str(spec["inputs"]), "--outputs", str(outputs),
            "--references", str(spec["references"]), "--out", str(out),
            "--assets-root", str(spec["assets_root"])]
     if disabled:
         cmd += ["--disable", ",".join(disabled)]
-    started = time.time()
-    proc = subprocess.run(cmd, cwd=str(ROOT / "plugins"), capture_output=True, text=True,
-                          timeout=600)
-    duration_ms = round((time.time() - started) * 1000, 1)
+    started = time.monotonic()
+    try:
+        proc = subprocess.run(cmd, cwd=PLUGINS, capture_output=True, text=True, timeout=180)
+    except subprocess.TimeoutExpired:
+        return 504, {"ok": False, "error": "评估服务等待超时，可以重试"}
+    duration_ms = round((time.monotonic() - started) * 1000, 1)
     if proc.returncode != 0 or not out.is_file():
-        return 500, {"ok": False, "error": "评估失败", "duration_ms": duration_ms,
-                     "stderr": (proc.stderr or proc.stdout or "").strip()[-800:]}
+        detail = (proc.stderr or proc.stdout or "").strip()[-800:]
+        return 500, {"ok": False, "error": f"评估失败：{detail}" if detail else "评估失败"}
     report = json.loads(out.read_text(encoding="utf-8"))
-    disabled_report = report.get("disabled") or {}
+    invocations = dict.fromkeys(PLUGIN_IDS, 0)
+    invocations.update({pid: run["meta"]["invocations"] for pid, run in report["plugins"].items()})
+    invocations.update({pid: skip["invocations"] for pid, skip in report["disabled"].items()})
     return 200, {
         "ok": True,
         "batch": {"id": name, "label": spec["label"],
                   "inputs": spec["inputs"].name, "outputs": outputs.name,
-                  "units": (report.get("inputs") or {}).get("counts", {}).get("inputs")},
+                  "units": report["inputs"]["counts"]["inputs"]},
         "duration_ms": duration_ms,
         "report_file": str(out.relative_to(ROOT)),
         "report": report,
-        # 每个插件本轮被调了几次：禁用的记 0，不假装跑过
-        "invocations": {pid: (0 if pid in disabled_report else 1)
-                        for pid in report.get("summary", {})},
-        "disabled": {pid: v.get("reason") for pid, v in disabled_report.items()},
-        "warnings": [e.get("code") for item in (report.get("summary") or {}).values()
-                     for e in item.get("errors") or []],
+        "invocations": invocations,
+        "disabled": disabled,
+        "unavailable": unavailable,
+        "warnings": [e.get("code") for item in report["summary"].values()
+                     for e in item.get("errors", [])],
     }
 
 
@@ -297,11 +326,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/policy/builds":
             return self._send(200, build_manifest())
         if path == "/api/policy/batches":
-            return self._send(200, {"ok": True, "batches": [
-                {"id": k, "label": v["label"],
-                 "outputs": (newest_outputs(v["outputs_prefix"]) or {}).name
-                 if newest_outputs(v["outputs_prefix"]) else None}
-                for k, v in BATCHES.items()]})
+            batches = []
+            for name, spec in BATCHES.items():
+                outputs = newest_outputs(spec["outputs_prefix"])
+                batches.append({"id": name, "label": spec["label"],
+                                "outputs": outputs.name if outputs else None})
+            return self._send(200, {"ok": True, "batches": batches, "plugins": panel_plugins()})
         return self._static(path)
 
     def do_POST(self):
