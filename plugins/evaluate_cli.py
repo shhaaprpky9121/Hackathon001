@@ -139,6 +139,7 @@ def main():
     ap.add_argument("--outputs")
     ap.add_argument("--references")
     ap.add_argument("--out")
+    ap.add_argument("--ocr-cache", default="", help="图片文字层目录（默认 policy/.ocr_cache）")
     ap.add_argument("--assets-root", help="materials.relative_path 的根目录")
     ap.add_argument("--disable", default="", help="禁用的插件 ID，逗号分隔")
     ap.add_argument("--timeout", type=float, default=None, help="覆盖单次调用时限（秒）")
@@ -184,6 +185,10 @@ def main():
     context = {"schema_version": "1.3.1", "purpose": "offline_evaluation"}
     if args.assets_root:
         context["assets_root"] = os.path.abspath(args.assets_root)
+    # 图片文字层（可选）：给了就让证据插件按文字层核验内容，没给就只能 unverifiable
+    ocr = getattr(args, "ocr_cache", "") or os.environ.get("O2_OCR_CACHE")
+    if ocr:
+        context["ocr_root"] = os.path.abspath(ocr)
 
     reports, skipped = {}, {}
     t0 = time.monotonic()

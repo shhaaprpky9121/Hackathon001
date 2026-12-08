@@ -1,10 +1,13 @@
 """Execute frozen policies with gateway observations or optional local facts."""
 import argparse
 import json
+import os
 import sys
 import time
 import uuid
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
 
 
 def error_result(code, reason):
@@ -12,10 +15,13 @@ def error_result(code, reason):
             "reason_code": code, "error_code": code, "reason": reason}
 
 
-def run(artifacts, input_path, facts_path, output_path):
+def run(artifacts, input_path, facts_path, output_path, gaps_path=None):
     engine = artifacts / "engine"
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(engine.resolve()))
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    import gaps as gaps_mod
     from contracts import nonempty, prediction_errors, read_rows
     from decide import decide as decide_b001
     from generic import decide as decide_generic
@@ -35,6 +41,12 @@ def run(artifacts, input_path, facts_path, output_path):
                 raise ValueError(f"事实记录重复：{uid}")
             facts_by_id[uid] = record
 
+    gap_rows = []
+    gap_call = None
+    if gaps_path is not None and os.environ.get("O2_GAP_PHRASE") == "1":
+        if os.environ.get("OPENAI_BASE_URL") and config.get("model"):
+            gap_call = True
+
     predictions = []
     for task in read_rows(input_path, missing_ok=False):
         started = time.monotonic()
@@ -44,6 +56,7 @@ def run(artifacts, input_path, facts_path, output_path):
         if policy["artifact"]["version"] != version:
             raise ValueError(f"产物版本与清单不一致：{rid}@{ver}")
         evidence = []
+        facts = {}
         decide = decide_b001 if rid == "B001" else decide_generic
         try:
             if facts_by_id is not None:
@@ -87,7 +100,21 @@ def run(artifacts, input_path, facts_path, output_path):
         if errors:
             prediction.update(error_result(errors[0], "审核结果未通过公开输出校验"), evidence=[])
         predictions.append(prediction)
+        if gaps_path is not None and (prediction["label"] == "ambiguous"
+                                      or prediction["execution_status"] == "error"):
+            gap = gaps_mod.explain(task, policy, facts, result)
+            if gap is not None:
+                if gap_call:
+                    gap = gaps_mod.phrase_with_model(
+                        gap, policy, config.get("model"))
+                gap_rows.append({"audit_unit_id": uid, "rule_id": rid,
+                                 "rule_version": ver, "label": prediction["label"],
+                                 "gap": gap})
 
+    if gaps_path is not None:
+        gaps_path.parent.mkdir(parents=True, exist_ok=True)
+        gaps_path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n"
+                                     for row in gap_rows), encoding="utf-8")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text("".join(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n"
                                    for row in predictions), encoding="utf-8")
@@ -99,5 +126,6 @@ if __name__ == "__main__":
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--facts", type=Path)
     parser.add_argument("--out", "--output", dest="output", type=Path, required=True)
+    parser.add_argument("--gaps", type=Path, default=None)
     args = parser.parse_args()
-    run(args.artifacts, args.input, args.facts, args.output)
+    run(args.artifacts, args.input, args.facts, args.output, args.gaps)

@@ -822,15 +822,13 @@
      "test": {
       "if": [
        {
-        "eq": [
-         "$facts.main_field_obscured",
-         true
+        "flag": [
+         "$facts.main_field_obscured"
         ]
        },
        {
-        "eq": [
-         "$facts.unobscured_same_field",
-         true
+        "flag": [
+         "$facts.unobscured_same_field"
         ]
        },
        true

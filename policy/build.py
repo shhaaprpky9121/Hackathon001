@@ -16,7 +16,10 @@
 import argparse
 import hashlib
 import json
+import os
 import shutil
+import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -42,7 +45,76 @@ def file_digest(p):
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
-def build(out_dir, rules_path=None, config_path=None):
+def _load_engine_decide():
+    """行为闸要用引擎自己的判定器，不能另写一套。"""
+    sys.dont_write_bytecode = True
+    engine = str((SRC / "engine").resolve())
+    if engine not in sys.path:
+        sys.path.insert(0, engine)
+    from generic import decide as decide_generic
+    return decide_generic
+
+
+def compile_policies(policies, config, mode, only=None, fixture=None,
+                     allow_contract_change=False):
+    """build 期模型编译。返回报告 dict；apply 时已替换 policies 里的 policy_params。"""
+    import compile_policy as cp
+
+    model = os.environ.get("O2_MODEL") or config.get("model")
+    general = config.get("general")
+    supplement = config.get("supplement")
+    fixture_rows = cp.loads_fixture(fixture) if fixture else None
+    decide = _load_engine_decide() if fixture_rows else None
+
+    keys = sorted(policies)
+    if only:
+        wanted = {k.strip() for k in only.split(",") if k.strip()}
+        keys = [k for k in keys if k in wanted or k.split("@")[0] in wanted]
+        missing = wanted - {k for k in keys} - {k.split("@")[0] for k in keys}
+        if missing:
+            raise ValueError("--compile-rules 里有不存在的规则：" + ",".join(sorted(missing)))
+    # B001 走专用 decide，参数结构不同，不参与模型编译
+    keys = [k for k in keys if not k.startswith("B001@")]
+
+    items, applied, blocked = [], 0, 0
+    for key in keys:
+        entry = policies[key]
+        reference = entry["policy_params"]
+        item = cp.compile_rule(entry, reference, model, general, supplement)
+        ok, reason = cp.gate_decisions(item, fixture_rows, decide, allow_contract_change)
+        item["gate"] = {"passed": ok, "reason": reason}
+        item["applied"] = bool(ok and mode == "apply")
+        if item["applied"]:
+            entry["policy_params"] = item["candidate"]
+            applied += 1
+        elif not ok:
+            blocked += 1
+        item.pop("reference_params", None)
+        items.append(item)
+
+    report = {
+        "schema_version": "compile-report-1.0",
+        "mode": mode,
+        "model": model or None,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "rules_considered": len(keys),
+        "summary": {
+            "static_pass": sum(1 for i in items if not i["static_errors"]),
+            "gate_pass": sum(1 for i in items if i["gate"]["passed"]),
+            "applied": applied,
+            "blocked": blocked,
+            "behaviour_verified": sum(1 for i in items
+                                      if i["behaviour"]["status"] == "verified"),
+            "source": {s: sum(1 for i in items if i["source"] == s)
+                       for s in ("model", "cache", "error")},
+        },
+        "items": items,
+    }
+    return report
+
+
+def build(out_dir, rules_path=None, config_path=None, compile_mode="off",
+          compile_rules=None, compile_fixture=None, allow_contract_change=False):
     out = Path(out_dir)
     eng = out / "engine"
     if eng.resolve() == (SRC / "engine").resolve():
@@ -100,6 +172,13 @@ def build(out_dir, rules_path=None, config_path=None):
         policies[key]["sop"] = rule["sop"]
         policies[key]["build_policy"] = catalog["build_policy"]
         policies[key]["source_quotes"] = rule["source_quotes"]
+    if compile_mode not in ("off", "shadow", "apply"):
+        raise ValueError("compile_mode 只能是 off / shadow / apply")
+    compile_report = None
+    if compile_mode != "off":
+        compile_report = compile_policies(
+            policies, config, compile_mode, compile_rules, compile_fixture,
+            allow_contract_change)
     # 文本规则供模型读取；manifest 仅声明已有执行器的版本。
     (eng / "sop_catalog.json").write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
     (eng / "policy.json").write_text(
@@ -144,6 +223,11 @@ def build(out_dir, rules_path=None, config_path=None):
         shutil.rmtree(box_dst)
     if box_src.is_dir() and any(box_src.glob("*.json")):
         shutil.copytree(box_src, box_dst)
+
+    # 编译报告放在产物根目录，不进 engine/：shadow 模式下产物摘要与 off 完全一致
+    if compile_report is not None:
+        (out / "compile_report.json").write_text(
+            json.dumps(compile_report, ensure_ascii=False, indent=1), encoding="utf-8")
     return manifest
 
 
@@ -153,13 +237,20 @@ if __name__ == "__main__":
     parser.add_argument("--rules", type=Path)
     parser.add_argument("--config", type=Path)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--compile", dest="compile_mode", default="off",
+                        choices=["off", "shadow", "apply"])
+    parser.add_argument("--compile-rules", default=None)
+    parser.add_argument("--compile-facts", type=Path, default=None)
+    parser.add_argument("--allow-contract-change", action="store_true")
     args = parser.parse_args()
     if args.out is None and (args.rules or args.config):
         parser.error("--rules 和 --config 须与 --out 一起使用")
     if args.out is not None and (args.legacy_out or not args.rules or not args.config):
         parser.error("评测构建须同时提供 --rules、--config 和 --out")
     out = args.out or args.legacy_out or HERE / "build_out"
-    m = build(out, args.rules, args.config)
+    m = build(out, args.rules, args.config, compile_mode=args.compile_mode,
+              compile_rules=args.compile_rules, compile_fixture=args.compile_facts,
+              allow_contract_change=args.allow_contract_change)
     print("产物目录:", out)
     print("规则条目:", len(m["entries"]))
     for e in m["entries"]:

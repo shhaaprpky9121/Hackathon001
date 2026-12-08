@@ -101,9 +101,17 @@ def serials_unique(serials):
 
 
 def normalize_unit(pair, units):
-    if not isinstance(pair, list) or len(pair) != 2:
-        raise TypeError("expected [value, unit]")
-    value, unit = pair
+    """Quantity in a declared unit, normalised through the shared unit table.
+
+    识图模型两种写法都见过：``["0.75", "kg"]`` 与 ``{"value": "0.75", "unit": "kg"}``。
+    两种都接受，避免同一原子能力在不同规则里各写一份解析。
+    """
+    if isinstance(pair, dict):
+        value, unit = pair.get("value"), pair.get("unit")
+    elif isinstance(pair, list) and len(pair) == 2:
+        value, unit = pair
+    else:
+        raise TypeError("expected [value, unit] or {value, unit}")
     if value is None or unit is None:
         return None
     return number(value) * number(units[text(unit)])
@@ -210,7 +218,7 @@ OPS = {
 }
 
 
-CONTROL_OPS = {"and", "or", "not", "if", "known", "fallback", "absent", "valid_unit", "literal"}
+CONTROL_OPS = {"and", "or", "not", "if", "known", "fallback", "absent", "valid_unit", "literal", "flag"}
 
 
 def evaluate(expression, data):
@@ -247,6 +255,19 @@ def evaluate(expression, data):
         return values[1] if values[0] is None else values[0]
     if op == "absent":
         return values[0] is ABSENT
+    if op == "flag":
+        # 事实的布尔语义：direct bool 直接用；{exists: bool} 这类对象取 exists。
+        # 同一条事实可能写成 bool 或带定位信息的对象，判定层统一收口，
+        # 不必每份 policy 各写一次 .exists 路径。
+        value = values[0]
+        if value is ABSENT:
+            return False
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, dict):
+            flag = value.get("exists")
+            return flag if isinstance(flag, bool) else None
+        return None
     if op == "valid_unit":
         quantity, units = values
         if quantity is None:

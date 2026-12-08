@@ -1,0 +1,7 @@
+{
+ "image_sha256": "c4c619d5ee843361c6cdce163e3eb406c71829fc8bc9df314a4e897b8de9c883",
+ "text": "证明文件 / 正面    档案 283573\na → EDU-268\nb → EDU-753\n运输记录 220397    批次备注 K28\n练习资料 · 请以指定规则和申报条件核验",
+ "model": "deepseek-flash",
+ "source": "vision_transcribe",
+ "image": "f0002c08d30e465eb0fca6fa399aace9d.png"
+}

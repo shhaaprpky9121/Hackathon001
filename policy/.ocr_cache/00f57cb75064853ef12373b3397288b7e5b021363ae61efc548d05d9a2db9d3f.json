@@ -1,0 +1,7 @@
+{
+ "image_sha256": "00f57cb75064853ef12373b3397288b7e5b021363ae61efc548d05d9a2db9d3f",
+ "text": "证明文件 / 正面\n档案 667895\n签发日：2029-01-01\n有效起始日：2029-01-01\n有效截止日：2029-12-31\n运输记录 463099 批次备注 K0\n练习资料 · 请以指定规则和申报条件核验",
+ "model": "deepseek-flash",
+ "source": "vision_transcribe",
+ "image": "f6f39f4016f177d12abdff98101ad8de2.png"
+}

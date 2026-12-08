@@ -17,7 +17,7 @@ SHEIN AI 创新挑战赛 · 运营赛道 · **O2「AI 商品审核官」** 参�
 | `规则台账_62行判定口径补全.xlsx` | **核心工作簿**：62 条规则版本的判定口径、SOP、版本差异、陷阱用例、复核签收、初审记录 | A 主笔，全员用 |
 | `index11.html` + `index11_server.py` | **正式前端**：审核 / 审核详情 / 版本对比 / 插件配置 / 规则管理 / 构建任务 / SOP 七视图；服务提供 `/api/health`、`/api/policy/builds`、`/api/policy/audit` | 唯一维护 |
 | `产品审核台/` | 不带界面：`gen_data.py` / `gen_report_data.py` 两个数据生成脚本 + `assets/` 材料图（旧 `index.html`、`server.py`、`data.js` 已删） | 数据侧 |
-| `policy/` | **审核引擎主目录**：62 条 policy + 识图（`engine/observe.py`）+ 五命令入口 `app.py` + `test_policies.py` | 唯一维护 |
+| `policy/` | **审核引擎主目录**：62 条 policy + 识图（`engine/observe.py`）+ 五命令入口 `app.py` + 编译期模型解释（`compile_policy.py`）+ 缺证追问（`gaps.py`）+ 三套测试 | 唯一维护 |
 | `artifacts/` | **可执行产物**（入库）：`engine/policy.json` 62 版、`artifact_manifest.json` 哈希清单、`.observe_cache/` 64 条真实识图结果 | 由 `build` 生成 |
 | `plugins/` | 两个独立插件包：`o2.quality`（结论质量）、`o2.evidence`（证据依据），放目录即生效、移走即退出；详见 `plugins/README.md` | 唯一维护 |
 | `tools/package.py` | 打提交包（`dist/O2_提交包.zip`，`dist/` 不入库） | — |
@@ -54,6 +54,16 @@ export O2_MODEL=deepseek-flash
 export O2_OBSERVE_CACHE=off
 python3 index11_server.py
 ```
+
+> **评测前必须先跑体检，这是会直接归零的一项**：公开集那 64 条之所以全对，是因为识图走了
+> `artifacts/.observe_cache` 回放；隐藏评测集换图后必然命中不到缓存，没有网关就会变成
+> `facts_unavailable`，基础质量 20 分（16 质量 + 4 对照）直接为 0。一条命令查三件事：
+>
+> ```bash
+> python3 policy/check_artifacts.py     # 62 版是否齐 / engine 摘要是否被手改 / 缓存覆盖几成 / 网关配没配
+> python3 policy/check_gateway.py      # 配了网关时，再验一遍小字识别准不准
+> ```
+
 
 **重算前端数据**（从公开开发集重新生成 `index11-data.js`，依赖资料包）：
 
@@ -154,7 +164,7 @@ python3 -B app.py evaluate --plugin quality \
 
 ---
 
-## 六、当前进度（2026-12-07）
+## 六、当前进度（2026-12-08）
 
 | 模块 | 状态 |
 | --- | --- |
@@ -164,7 +174,9 @@ python3 -B app.py evaluate --plugin quality \
 | SOP 骨架 62 版 × 6 步 | 已生成，判断内容指针引用台账 |
 | 台账审核流程 11 阶段 | 已定义（`09_台账审核流程`） |
 | 初审 R021–R040 | 已完成（`10_初审_R021-R040`）：必改 3、建议改 8、通过 9 |
-| 真实识图端到端 | 已跑通：DeepSeek `deepseek-flash`，公开集 64 单元**单轮 0 error，Q = 0.9556**（见 `output/O2_端到端识图实测_DeepSeek.md`） |
+| 真实识图端到端 | 已跑通：DeepSeek `deepseek-flash`，公开集 64 单元**0 error；产物重建后 64/64 全对（A = U = Q = 1.000）**，旧跑测 61/64（Q 0.9556）保留可对比 |
+| 证据定位与核验 | 证据带框 116/223（52.0%，原 2.2%）；图片文字层 79/91 张转写成功，核验覆盖 0.507、核验过支持率 1.000；上传审核在临时文件删除前跑 `o2.evidence` |
+| 实时评估接口 | `POST /api/policy/evaluate`：插件市场页「运行评估（实时）」按当前开关跑一遍 `evaluate_cli.py`，交付包解压后无密钥可用（约 0.2–1 s） |
 | 观察缓存 | 64 条真实识图结果入库，`build` 会复制进产物；清空密钥后 64/64 条结论与在线轮完全一致 |
 | 正式前端（`index11.html` + `index11_server.py`） | 唯一前端：七视图可用，审核页端到端跑通（缓存命中，pass/reject 与参考一致），详情页可「只看不一致 3 条」，评估页展示本引擎真实 A/U/Q；旧内部调试台已删除 |
 | 插件化 | 已完成：`o2.quality` + `o2.evidence` 两个独立包 + 自动注册 + 版本比较，113 项测试全绿；真实报告见 `output/plugin_report.json`（Q=0.9556） |
@@ -172,3 +184,168 @@ python3 -B app.py evaluate --plugin quality \
 | 演示录屏 | 未录：已备一键演示入口 + 3 分钟分镜（`output/演示脚本.md`）与 3 张截图 |
 | 标注输出（annotate） | 真实网关跑通公开标注样例 3/3（status+value+label 一致，bbox 平均 IoU 0.745）；组织方 42 个隐藏目标未拿到，无法自评正式成绩 |
 | 回归测试（2026-12-07） | 12 项全过：官方自检、205 断言、公开集 Q=0.9556、回放 64/64 一致、B001 22/22、R059/R060 12/12、台账原文 62/62、插件 81 项 + 300 轮对拍。见 `output/O2_回归测试_2026-12-07.md` |
+| 模型编译（build 期） | 新增：`build --compile shadow/apply` 让模型读规则原文产出 `policy_params`，过结构闸/阈值闸/行为闸；默认 `off`，产物摘要逐字节不变。见 `policy/compile_policy.py` |
+| 缺证追问（ambiguous） | 新增：`infer --gaps` 输出侧车（不进 13 字段契约），把 ambiguous 变成「还差什么、补什么能解开」，审核台结果卡已渲染；R059/R060 这类语义缺口单独标 `rule_gap`。见 `policy/gaps.py` |
+| 回归（2026-12-08） | 默认 build 摘要与 `artifacts/` 一致；公开集 64 单元 label/applicability/reason 与入库基线逐条相同；205 断言、插件 113 项、官方自检全过；新增 `test_compile.py`、`test_gaps.py` |
+| 数据看板（2026-12-08） | 新增：平台看「规则在怎么拦人」，商家看「我被谁拦、补什么」；数字由 `dashboard.py` 从 64 单元实测现算（结论/规则/原因码/缺口/耗时），页面不写死；`test_dashboard.py` 10 项自洽断言 |
+
+---
+
+## 七、两项 AI native 改造（2026-12-08）
+
+原来的分工是「模型只把图变成事实，人把规则读成参数」，模型是可以拔掉的插件。这两项改造把
+规则的**解释权**和**不确定性**从人手里移到系统里，五命令签名、13 字段、红线全部不动。
+
+**1. build 期模型编译（`policy/compile_policy.py`）**
+
+```bash
+cd policy
+python3 -B app.py build --rules ../O2_AI商品审核官_资料包/04_最小对接样例/rules.jsonl \
+  --config ../O2_AI商品审核官_资料包/04_最小对接样例/config.json \
+  --out ../artifacts --compile shadow            # 只出报告，产物不变
+python3 -B app.py build ... --compile apply --compile-rules R022   # 过闸才替换单条
+```
+
+产出 `产物根/compile_report.json`：每条规则的模型候选参数、与手写版的键级差异、
+`unsupported`（模型拒绝自补的缺口）、三道闸门结论。闸门含义：
+
+- **结构闸**：判定器类型、必需键、DSL 算子、`$facts` 引用必须合法；
+- **阈值闸**：候选里每个数字都要在规则原文/SOP 里逐字找到，找不到就是「自补」，直接拦；
+- **行为闸**：给 `--compile-facts`（每行 `{rule_id, rule_version, metadata, facts}`）时，
+  用同一批事实把候选与手写版各判一遍，结论不同就拦；没给 fixture 就标 `unverified_behaviour`，不假装验过；
+- **契约闸**：候选改了 `facts` 字段表会让观察缓存指纹失效，默认拒绝 apply，需 `--allow-contract-change`。
+
+模型响应有 `.compile_cache/`（按提示词摘要+模型名），同一提示词不重复调；无网关时降级为
+`source=error` 并在报告里写明，build 不崩、产物不变。
+
+**2. ambiguous → 缺证追问（`policy/gaps.py`）**
+
+```bash
+python3 -B app.py infer --input ... --artifacts ../artifacts --out /tmp/pred.jsonl --gaps /tmp/gaps.jsonl
+```
+
+追问从引擎自己的判定轨迹（S02/S03/S05、`_debug.unknown`）派生，**不重判、不改 label**：
+
+- 追问是侧车文件，13 字段预测一个都没多；
+- 证据缺口（补拍/补件/补申报字段）`can_resolve=true`；规则缺口（原文未定义）`can_resolve=false`，
+  不假装补材料能解；
+- 想改措辞可设 `O2_GAP_PHRASE=1` + 网关，模型只重写 question 与 supply，字段和结论不动，
+  失败自动退回引擎原文（`phrasing_source` 如实记录 `model` / `engine`）。
+
+服务端 `/api/policy/audit` 会把 gap 一起返回，审核台结论卡多一块「缺证追问」；
+`index11.html` 需重启服务才能看到（页面本身不用改端口）。
+
+**还没做的**：审核详情（批量回放视图）没有接 gap（静态 `index11-data.js` 里没有 facts）；
+真实模型编译结果需要 `OPENAI_BASE_URL`/`OPENAI_API_KEY` 才能生成，当前只验证了链条本身。
+
+---
+
+## 八、双身份与插件市场外壳（2026-12-08，P0）
+
+把「规则审核台」拆成两个入口，共用同一套引擎与同一份规则原文，只是看得见的页面不同。
+
+**入口与切换**
+
+- 首次进入弹身份卡（`#role-modal`），也可 `?role=platform|merchant` 直连；选择写 `localStorage.o2.role`。
+- 左上身份胶囊随时切换：**不刷新页面、不丢当前上下文**；若当前页该身份没有，就跳到这个身份上次待的页并提示。
+- 每个身份各自记「上次在哪页」，`ROLES` 是唯一配置源（`nav` / `views` / `home`），不复制两套页面。
+
+| 页面 | 平台 | 商家 |
+| --- | --- | --- |
+| 审核台（desk） | 可进（抽检视角） | 主入口（自助过审） |
+| 审核详情（64 单元对比参考答案） | 独有 | 不展示 |
+| 版本对比（diff） | 变更评估 | 「新规对我影响」 |
+| 插件市场（market） | 独有（管上下架） | 独有（装本地、申请上架） |
+| 规则管理 / 构建任务 / Policy | 独有 | 不展示 |
+| SOP | 治理口径 | 申报口径 |
+
+**插件市场（P0 外壳，不执行插件代码）**
+
+- 双注册表：平台 `registry/platform.json`，商家 `registry/tenants/<tenant>/registry.json`；两边**能改但不联动**——商家停用某个插件，平台库里那条仍 `enabled: true`（已实测）。
+- 上传：商家侧选 `manifest.json`（+ 可选入口文件），服务端做声明校验后落到
+  `registry/tenants/<tenant>/uploads/<plugin>/<version>/`，默认 `local_only`，只在本机生效。
+- 校验项：`plugin_id` 命名空间小写、`kind ∈ plugin/connector/skill`、semver、权限白名单、
+  `writes/outputs` 不得出现 `label` / `applicability` / `policy_params`（红线）、plugin 必须声明 `entry: module:function`。
+- 申请上架：本地条目转 `pending` 并写入平台申请队列；平台在「上架申请」里通过/驳回（可填理由），
+  通过才并入平台库并标「商家上架」。
+- 演示：`一键载入示例插件` → 卡片出现「申请上架」→ 切平台 → 上架申请 → 通过。
+- 审核台的「本次启用插件」只是会话胶囊，明示 *P0 插件不参与判定*。
+
+**接口**（`index11_server.py`，除 registry 查询外均 POST）
+
+```
+GET  /api/registry?role=platform|merchant
+POST /api/registry/toggle   {plugin_id, enabled, role}
+POST /api/plugins/upload    {manifest, files[]}
+POST /api/plugins/apply     {plugin_id}
+POST /api/plugins/review    {plugin_id, decision: listed|rejected, reason?}
+POST /api/registry/remove   {plugin_id}
+```
+
+`registry/` 是生成物（首次请求自动 `ensure()` 建目录），已加入 `.gitignore`；想从干净状态演示就删掉它。
+前端看不到新接口时，先重启服务：`python3 -B index11_server.py --port 8770`。
+
+## 九、模型配置与 token 用量（2026-12-08）
+
+识图网关不再只能在启动前写环境变量：平台身份多了「模型与用量」页，配完即生效，不用重启。
+
+**配置**
+
+- 页面字段：Base URL、模型名、API Key；保存写到 `config.local.json`（`0600`，已进 `.gitignore`），
+  进程内同步 `os.environ`，`engine` 子进程直接继承。
+- 环境变量优先：容器里注入了 `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `O2_MODEL` 时，页面保存只落本地文件，
+  `status` 里 `key_source=env`、`from_env=true`，不会覆盖组织方的注入。
+- 密钥只回尾号（`****abcd`），页面与接口都不回全量；「清除密钥」只删本地文件，退回观察缓存。
+
+**用量**
+
+- 每次真实调用（识图、`--gaps` 措辞改写、`--compile` 编译、测试连接）都写一行到
+  `var/model_usage.jsonl`：时间、模型、host、prompt/completion/total tokens、图片数、耗时、成败与错误类型。
+  缓存回放不产生记录，所以没配网关时用量是 0，这是真实状态而不是漏记。
+- 页面按本地日期算：今日 tokens（拆输入/输出）、今日请求、累计 tokens、失败率、近 7 日柱状图、
+  最近 20 笔明细；「清空用量记录」只删账本。
+- 可下钻：点「今日请求 / 累计 tokens / 累计失败」任意一张卡会切筛选并描边（今日 / 全部 / 只看失败）；
+  点表格任意一行弹出该次调用的完整记录（时间、来源、网关、模型、成败、HTTP 状态、耗时、
+  输入/输出/合计 tokens、附图数）；失败行额外显示红色错误块（错误类型 + HTTP 码 + 网关原文
+  截断 300 字）与原始 JSON。只看失败时先给「失败分布」：按错误类型聚合次数、最近时间、HTTP 状态。
+- 注意：`max_tokens=4096` 是上限，不等于实际消耗；账本记的是网关返回的 `usage` 字段。
+
+**接口**
+
+```
+GET  /api/model             配置状态（密钥尾号）+ 用量汇总
+POST /api/model/config      {base_url, model, api_key} / {clear_key:true}
+POST /api/model/test        发一次最小请求，返回延迟、回复与本次 tokens
+GET  /api/model/usage?filter=all|today|failed  最近 200 条明细（倒序，供下钻）
+POST /api/model/usage/clear 清空本地账本
+```
+
+---
+
+## 十、数据看板（2026-12-08）
+
+同一个视图、两套切法，都从 64 单元实测现算，不是两套假数据。
+
+| | 平台（治理视角） | 商家（自助视角） |
+| --- | --- | --- |
+| 关注 | 规则在怎么拦人、卡在哪 | 我这批过几个、被谁拦、补什么 |
+| 主图 | 结论堆叠条 + 与参考答案一致率 | 通过率环（35.9%） |
+| 规则 | 命中 Top 8（驳回/待补/通过三段） | 我被哪条规则拦（只算驳回） |
+| 原因 | 原因码分布（绿=规则不适用直接通过） | 驳回原因 → 该改什么 |
+| 缺口 | 证据 9 / 规则 2，规则缺口标「等口径」 | 待补清单：补哪一件、补什么、几条 |
+| 其他 | 耗时分布（中位 9.7s / P90 20.3s）、数据口径卡 | 演示批次标注、规则缺口提示 |
+
+口径与边界：
+
+- 数据源固定为 `output/runs/公开集64单元_deepseek-flash_预测.jsonl` + `audit_gold.jsonl` +
+  `公开集64单元_gaps.jsonl`（`infer --gaps` 侧车，11 条）+ `artifacts/engine/policy.json` 的规则标题；
+  文件缺失就显示空态，不补假数；
+- 页面标注这是**公开开发集复盘**、不是平台全量流水；商家侧是同一批数据的商家视角，接真实店铺后换流水；
+- 缺口条目按「规则 + 缺项」合并计数（同一规则 3.0/3.1 版本不拆开），避免清单里同一件事重复出现；
+- 聚合在 `dashboard.py`，按文件 mtime 缓存；接口 `GET /api/metrics`，前端 `renderCharts()` 按角色渲染；
+- 三段都可点：平台点堆叠条或图例、商家点环或图例，下钻到该结论的单元明细（单元 ID / 规则 / 理由，
+  平台额外标「参考结论」不一致，商家标「补什么」）。
+
+自测：`python3 -B test_dashboard.py`（10 项：分布合计、分桶合计、缺口分类、标题回落、无 NaN 等）。
+
+**还没做的**：真实店铺流水与按天趋势（需要多批次数据）；看板暂不含插件启用对结论的影响（P0 插件不参与判定）。

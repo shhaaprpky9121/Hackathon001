@@ -60,8 +60,15 @@ ours, run_meta = {}, None
 if RUNS.is_dir():
     cand = sorted(RUNS.glob("公开集64单元_*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
     cand = [p for p in cand if "评分" not in p.name]
-    if cand:
-        src = cand[0]
+    # 只认「跑满整个批次」的那份：调试时留下的局部跑测（gaps 之类）单元数不够，不能当前端依据
+    want = len(inputs)
+    src = None
+    for p in cand:
+        rows = load_jsonl(str(p))
+        if len({r.get("audit_unit_id") for r in rows}) == want:
+            src = p
+            break
+    if src:
         ours = {r["audit_unit_id"]: r for r in load_jsonl(str(src))}
         run_meta = {"file": src.name, "units": len(ours),
                     "mtime": __import__("datetime").datetime.fromtimestamp(src.stat().st_mtime).strftime("%Y-%m-%d %H:%M")}

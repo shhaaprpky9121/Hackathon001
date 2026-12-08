@@ -6,15 +6,18 @@
 <title>O2 商品审核台</title>
 <style>
 :root{
-  --ink:#0b0b0b; --paper:#ffffff; --mist:#f7f7f7; --line:#e8e8e8; --line2:#d9d9d9;
-  --muted:#8a8a8a; --muted2:#5f5f5f; --accent:#0b0b0b;
-  --pass:#363636; --reject:#0b0b0b; --amb:#5f5f5f;
+  --ink:#0e1116; --paper:#ffffff; --bg:#f4f5f8; --mist:#f1f3f7; --line:#e4e7ed; --line2:#cfd5df;
+  --muted:#8a90a0; --muted2:#4c5364; --accent:#4f46e5; --accent-soft:#eef0ff;
+  --pass:#0e9f6e; --pass-soft:#e8f7f1; --reject:#d92d20; --reject-soft:#fdecea;
+  --amb:#b54708; --amb-soft:#fef4e6;
+  --shadow:0 1px 2px rgba(14,17,22,.04), 0 8px 24px rgba(14,17,22,.05);
+  --r:10px;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
 body{
   font-family:-apple-system,"Helvetica Neue","PingFang SC","Hiragino Sans GB",sans-serif;
-  font-size:13.5px; line-height:1.6; color:var(--ink); background:var(--paper);
+  font-size:14px; line-height:1.65; color:var(--ink); background:var(--bg);
   -webkit-font-smoothing:antialiased;
 }
 .app{display:flex;min-height:100vh}
@@ -254,33 +257,481 @@ tr:hover td{background:#fcfcfc}
   .duo{grid-template-columns:1fr}
 }
 
+/* 角色与插件市场 */
+.role-chip{display:flex;align-items:center;gap:7px;margin:-10px 24px 16px;padding:5px 9px;border:1px solid var(--line2);font-size:11.5px;color:var(--muted2);background:none;height:auto;cursor:pointer}
+.role-chip:hover{background:var(--mist);color:var(--ink)}
+.role-chip i{width:6px;height:6px;border-radius:50%;background:var(--ink);display:block;flex:0 0 6px}
+.overlay{position:fixed;inset:0;background:rgba(255,255,255,.93);display:flex;align-items:center;justify-content:center;z-index:60}
+.overlay.hide{display:none}
+.role-box{width:min(680px,92vw);border:1px solid var(--ink);background:var(--paper);padding:32px 32px 20px}
+.eyebrow{font-size:10.5px;letter-spacing:.14em;color:var(--muted)}
+.role-box h2{font-size:20px;margin:10px 0 6px;font-weight:600;letter-spacing:-.01em}
+.role-sub{color:var(--muted2);font-size:12.5px;max-width:520px}
+.role-choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 16px}
+.role-card{border:1px solid var(--line2);padding:16px;text-align:left;height:auto;background:var(--paper);cursor:pointer;white-space:normal;display:block}
+.role-card:hover{border-color:var(--ink);background:var(--mist);color:var(--ink)}
+.role-card b{font-size:14px;display:block;letter-spacing:.01em}
+.role-card .who{font-size:11px;color:var(--muted);margin:2px 0 9px}
+.role-card ul{margin:0;padding-left:15px;font-size:11.5px;color:var(--muted2);line-height:1.8}
+.role-foot{font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:11px;display:flex;gap:10px}
+.pop{position:absolute;z-index:70;border:1px solid var(--ink);background:var(--paper);padding:5px;width:196px}
+.pop button{display:flex;align-items:center;width:100%;text-align:left;border:0;height:32px;font-size:12px;color:var(--ink)}
+.pop button:hover{background:var(--mist);color:var(--ink)}
+.pop i{width:5px;height:5px;background:var(--ink);border-radius:50%;display:inline-block;margin-right:8px}
+.pop .now{margin-left:auto;font-size:10px;color:var(--muted)}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tabs button{border:0;border-bottom:2px solid transparent;background:none;height:36px;padding:0 15px;color:var(--muted2)}
+.tabs button.on{border-bottom-color:var(--ink);color:var(--ink);font-weight:500}
+.tabs button:hover{background:none;color:var(--ink)}
+.tabs .n{font-size:10.5px;color:var(--muted);margin-left:5px}
+.mkt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(266px,1fr));gap:12px;margin-bottom:14px}
+.mkt{border:1px solid var(--line);padding:14px 14px 12px;display:flex;flex-direction:column;gap:6px;background:var(--paper)}
+.mkt.off{opacity:.55}
+.mkt-hd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.mkt-hd b{font-size:13px}
+.tag{font-size:10px;letter-spacing:.05em;border:1px solid var(--line2);padding:1px 5px;color:var(--muted2)}
+.tag.plat{border-color:var(--ink);color:var(--ink)}
+.tag.local{border-style:dashed}
+.mkt-s{font-size:11.5px;color:var(--muted2);min-height:34px}
+.mkt-meta{font-size:10.5px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;word-break:break-all;line-height:1.5}
+.mkt-row{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}
+.mkt-row button{flex:0 0 auto}
+.mkt-row .growx{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 0 14px}
+.kpi{border:1px solid var(--line);padding:12px 14px;background:#fff}
+.kpi .l{font-size:11px;color:var(--muted2);margin-bottom:6px}
+.kpi .v{font-size:21px;letter-spacing:-.02em}
+.kpi .s{font-size:11px;color:var(--muted);margin-top:4px}
+#m-bars{display:flex;align-items:flex-end;gap:10px;height:auto;padding:6px 2px 0;
+  border:0;overflow:visible;background:none;border-radius:0}
+#m-bars .bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+  gap:6px;height:auto}
+#m-bars .bt{height:72px;width:100%;background:transparent;border-bottom:1px solid var(--line2,#e9e9e6);display:flex;align-items:flex-end;justify-content:center}
+#m-bars .bar i{width:9px;background:var(--ink);min-height:2px;display:block;border-radius:2px 2px 0 0}
+#m-bars .bar i.zero{background:var(--line2)}
+#m-bars .bar u{font-size:10.5px;color:var(--muted);text-decoration:none;line-height:1}
+.chip.c-fail{color:#a33;border-color:#d8b0b0;background:#fdf5f5}
+.kpi.click{cursor:pointer}
+.kpi.click:hover{border-color:var(--ink2)}
+.kpi.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+#m-table tr.urow{cursor:pointer}
+#m-table tr.urow:hover{background:var(--mist)}
+.ugrid{display:grid;grid-template-columns:96px 1fr;gap:6px 14px;font-size:13px;line-height:1.6}
+.ugrid .k{color:var(--muted2)}
+.ugrid .v{font-family:ui-monospace,Menlo,monospace;word-break:break-all}
+.uerr{border-left:3px solid #b33;background:#fdf6f6;padding:10px 12px;margin-top:12px;font-size:12px;line-height:1.6}
+.uerr pre{white-space:pre-wrap;word-break:break-all;margin:6px 0 0;font-size:11.5px}
+.swb{border:1px solid var(--line2);height:24px;padding:0 8px;font-size:10.5px;background:none;color:var(--muted2);cursor:pointer;white-space:nowrap}
+.swb:hover{background:var(--mist);color:var(--ink)}
+.swb.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.swb.on:hover{background:var(--ink2);color:#fff}
+.mchips{display:flex;flex-wrap:wrap;gap:6px}
+.mchip{border:1px solid var(--line2);height:26px;padding:0 9px;font-size:11px;background:none;color:var(--ink)}
+.mchip:hover{background:var(--mist);color:var(--ink)}
+.mchip.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.mchip.on:hover{background:#2b2b2b;color:#fff}
+
+/* ===== v2 视觉：从「文档」到「产品控制台」 ===== */
+aside{width:248px;flex:0 0 248px;background:var(--paper);padding:24px 0 18px;box-shadow:1px 0 0 var(--line);border-right:0}
+aside .brand{padding:0 20px 22px}
+aside .brand b{font-size:24px;font-weight:700;letter-spacing:-.03em}
+aside .brand span{font-size:12px;letter-spacing:.06em}
+.sec-label{padding:20px 20px 8px;font-size:10.5px;color:#a0a6b4;letter-spacing:.12em;font-weight:600}
+.nav{margin:2px 12px;padding:9px 12px;border:0;border-radius:8px;font-size:13.5px;color:var(--muted2);gap:8px}
+.nav:hover{background:#f5f6fa;color:var(--ink)}
+.nav.on{background:var(--accent-soft);color:var(--accent);font-weight:600;border:0}
+.nav.on:hover{background:#e6e9ff}
+.nav b{margin-left:auto;font-size:11px;color:var(--muted);background:var(--mist);padding:1px 7px;border-radius:999px;min-width:22px;text-align:center}
+.nav.on b{color:var(--accent);background:#dfe3ff}
+.role-chip{margin:-4px 14px 14px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:#f7f8fc;font-size:12px;color:var(--ink);font-weight:500;width:calc(100% - 28px);justify-content:flex-start}
+.role-chip:hover{background:#fff;border-color:var(--line2);color:var(--ink)}
+.role-chip i{width:7px;height:7px;flex:0 0 7px;background:var(--accent)}
+
+main{padding:36px 48px 96px;max-width:1420px}
+.page-hd{margin-bottom:26px}
+h1{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.2}
+.sub{font-size:13.5px;color:var(--muted);margin-top:8px;max-width:720px}
+.card{border:1px solid var(--line);border-radius:var(--r);background:var(--paper);padding:20px 22px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card-hd{margin-bottom:16px;align-items:center}
+.card-hd .ttl{font-size:13.5px;font-weight:600;color:var(--ink);letter-spacing:0}
+.card-hd .note{font-size:11.5px}
+.note{font-size:12px;color:var(--muted);line-height:1.65}
+
+button{height:38px;padding:0 16px;border:1px solid var(--line2);border-radius:8px;font-size:13px;font-weight:500;letter-spacing:0;background:var(--paper);color:var(--ink);transition:background .15s,border-color .15s,box-shadow .15s,transform .1s}
+button:hover{background:var(--ink);border-color:var(--ink);color:#fff}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:0 4px 12px rgba(14,17,22,.18)}
+button.primary:hover{background:#242a36;border-color:#242a36}
+button.sm{height:30px;padding:0 11px;font-size:12px;border-radius:7px}
+button.lg{height:50px;padding:0 34px;border-radius:10px;font-size:14.5px;font-weight:600;letter-spacing:.02em;background:var(--accent);border-color:var(--accent);box-shadow:0 10px 24px rgba(79,70,229,.28)}
+button.lg:hover{background:#4338ca;border-color:#4338ca}
+input[type=text],input[type=date],input[type=number],select,textarea{height:38px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe;font-size:13.5px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.12);background:#fff}
+input::placeholder{color:#b3b9c6}
+select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%238a90a0' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 12px;padding-right:32px}
+
+table{font-size:13px}
+th{padding:11px 12px;background:#f8f9fc;border-bottom:1px solid var(--line);font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--muted2);text-transform:none}
+td{padding:12px;border-bottom:1px solid #eef0f5}
+tbody tr:nth-child(even) td{background:#fbfcfe}
+tr:hover td{background:#f5f7ff}
+.mono{font-size:12px;color:var(--muted2)}
+
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;border:1px solid transparent;font-size:11.5px;line-height:1.5;letter-spacing:0;font-weight:500}
+.c-pass{color:var(--pass);background:var(--pass-soft)}
+.c-reject{color:var(--reject);background:var(--reject-soft)}
+.c-bad{color:#fff;background:var(--reject);font-weight:600}
+.c-amb{color:var(--amb);background:var(--amb-soft)}
+.c-wait{color:var(--muted2);background:var(--mist)}
+.c-run{color:var(--accent);background:var(--accent-soft)}
+
+.kpis{display:grid;gap:12px;background:none;border:0;margin-bottom:16px}
+.kpi{border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:var(--shadow);background:var(--paper)}
+.kpi .l{font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+.kpi .v{font-size:32px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin-top:8px}
+
+.steps{display:flex;gap:8px;border:0;margin-bottom:22px;flex-wrap:wrap}
+.step{margin:0;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:var(--paper);display:flex;align-items:center;gap:8px;cursor:default}
+.step .n{font-size:11px;color:var(--muted);background:var(--mist);border-radius:999px;padding:1px 7px;margin:0}
+.step .t{font-size:13px;color:var(--muted2)}
+.step.on{background:var(--ink);border-color:var(--ink)}
+.step.on .t{color:#fff;font-weight:600}
+.step.on .n{background:rgba(255,255,255,.18);color:#fff}
+
+.desk{gap:16px}
+.fld label{font-size:12px;color:var(--muted2);margin-bottom:6px;font-weight:500}
+.grp-label{font-size:11px;color:var(--muted);letter-spacing:.06em;margin:16px 0 10px}
+.drop{border:1.5px dashed var(--line2);border-radius:12px;padding:34px 16px;background:#fbfcff;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop .big{font-size:26px;font-weight:300;color:var(--accent)}
+.drop .m{font-size:13px;font-weight:500;margin-top:8px}
+.drop .s{font-size:11.5px}
+.banner{border-left:3px solid var(--line2);font-size:12px;color:var(--muted2)}
+.res-empty{border:1.5px dashed var(--line2);border-radius:14px;background:#fbfcff;padding:78px 24px;color:var(--muted);font-size:13px;line-height:2}
+
+.verdict{border:1px solid var(--line);border-left:5px solid var(--ink);border-radius:14px;padding:22px 24px;box-shadow:var(--shadow);background:var(--paper)}
+.verdict.pass{border-left-color:var(--pass);background:linear-gradient(180deg,#f2fbf7, #ffffff 70%)}
+.verdict.reject{border-left-color:var(--reject);background:linear-gradient(180deg,#fef4f2, #ffffff 70%)}
+.verdict.ambiguous{border-left-color:var(--amb);background:linear-gradient(180deg,#fff9ef, #ffffff 70%)}
+.verdict.error{border-left-color:var(--muted)}
+.verdict .vl{font-size:11px;letter-spacing:.1em;color:var(--muted);font-weight:600}
+.verdict .vv{font-size:34px;font-weight:800;letter-spacing:-.035em;margin-top:8px;line-height:1.15}
+.verdict.pass .vv{color:var(--pass)}
+.verdict.reject .vv{color:var(--reject)}
+.verdict.ambiguous .vv{color:var(--amb)}
+.verdict.error .vv{color:var(--muted2)}
+.verdict .vv span{font-size:15px;font-weight:500;color:var(--muted2);letter-spacing:0}
+.verdict .vs{font-size:13px;color:var(--muted2);margin-top:12px;line-height:1.75}
+.kmeta{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:none;border:0;border-top:0;margin-top:10px}
+.kmeta .m{background:#f8f9fc;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kmeta .m .l{font-size:10.5px;color:var(--muted);letter-spacing:.05em}
+.kmeta .m .v{font-size:12px;margin-top:4px}
+.trace{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.trace .tr{padding:11px 14px;border-bottom:1px solid #eef0f5}
+.trace .tr:hover{background:#fbfcfe}
+
+.list{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;max-height:calc(100vh - 150px)}
+.list .it{padding:12px 15px;border-bottom:1px solid #eef0f5}
+.list .it:hover{background:#f8f9fc}
+.list .it.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.list .it .t{font-size:13px}
+.list .it .m{font-size:11px}
+.stage{border-radius:10px}
+.ev{border:1px solid var(--line);border-radius:9px;background:#fff;font-size:12.5px}
+.ev:hover{border-color:var(--line2);background:#fbfcfe}
+.quote{border-left:3px solid var(--accent);border-radius:0 10px 10px 0;background:#f7f8fc;font-size:12.5px}
+.chain{border-radius:10px;border:1px solid var(--line);overflow:hidden;gap:1px;background:var(--line)}
+.chain .c{padding:11px 14px}
+.chain .c.ok{background:var(--pass-soft)}
+
+.vd{border:1px solid var(--line);border-left:5px solid var(--ink);border-radius:12px;padding:20px 22px;background:var(--paper);box-shadow:var(--shadow)}
+.vd.pass{border-left-color:var(--pass);background:linear-gradient(180deg,#f2fbf7,#fff 70%)}
+.vd.reject{border-left-color:var(--reject);background:linear-gradient(180deg,#fef4f2,#fff 70%)}
+.vd.ambiguous{border-left-color:var(--amb);background:linear-gradient(180deg,#fff9ef,#fff 70%)}
+.vd.wait{border-left-color:var(--line2);background:#fbfcfe}
+.vd .vv{font-size:36px;font-weight:800}
+.vd .vl{font-size:11px;letter-spacing:.08em}
+.rq{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;background:#fff;box-shadow:0 1px 2px rgba(14,17,22,.03)}
+.rq-hd{font-size:11px;letter-spacing:.07em}
+.rq-tx{font-size:13.5px;line-height:1.9}
+.rq-tx .thr{background:#fff3c4;border-radius:3px}
+.fig{border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.fig-hd{font-size:12px}
+.seg{border:0;border-radius:999px;background:var(--mist);padding:3px;gap:2px}
+.seg button{border:0;border-radius:999px;padding:6px 15px;font-size:12.5px;color:var(--muted2)}
+.seg button.on{background:var(--ink);color:#fff}
+
+.tabs{display:inline-flex;gap:4px;border:0;background:var(--mist);border-radius:11px;padding:4px;margin-bottom:18px}
+.tabs button{height:34px;border:0;border-radius:8px;padding:0 16px;font-size:12.5px;color:var(--muted2);background:none}
+.tabs button:hover{background:none;color:var(--ink)}
+.tabs button.on{background:var(--paper);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(14,17,22,.1)}
+.tabs .n{font-size:10.5px;color:var(--muted);margin-left:5px}
+
+.mkt-grid{gap:14px}
+.mkt{border:1px solid var(--line);border-radius:12px;padding:18px 18px 14px;background:var(--paper);box-shadow:0 1px 2px rgba(14,17,22,.03);transition:.15s}
+.mkt:hover{border-color:#c9cfdf;box-shadow:0 12px 28px rgba(14,17,22,.09)}
+.mkt.off{opacity:.55}
+.mkt-hd b{font-size:15px;font-weight:650}
+.mkt-s{font-size:12.5px;color:var(--muted2);min-height:40px;line-height:1.65}
+.mkt-meta{font-size:11px;color:var(--muted);line-height:1.6}
+.tag{font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid transparent;background:var(--mist);color:var(--muted2);letter-spacing:.04em}
+.tag.plat{background:#eceef4;color:var(--ink);border-color:transparent}
+.tag.local{background:var(--accent-soft);color:var(--accent);border:0}
+.swb{height:28px;padding:0 10px;font-size:11.5px;border-radius:8px;border:1px solid var(--line2)}
+.mchips{gap:6px}
+.mchip{height:30px;padding:0 11px;font-size:12px;border-radius:999px;border:1px solid var(--line2);background:#fff}
+.mchip:hover{background:var(--mist);border-color:var(--line2);color:var(--ink)}
+.mchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.mchip.on:hover{background:#4338ca;color:#fff}
+
+.overlay{background:rgba(14,17,22,.42);backdrop-filter:blur(6px)}
+.role-box{width:min(780px,92vw);border:0;border-radius:18px;padding:38px 40px 24px;box-shadow:0 30px 80px rgba(14,17,22,.28)}
+.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--accent);font-weight:600}
+.role-box h2{font-size:30px;font-weight:700;letter-spacing:-.03em;margin:12px 0 8px}
+.role-sub{font-size:14px;color:var(--muted2);max-width:560px;line-height:1.7}
+.role-choices{gap:14px;margin:26px 0 18px}
+.role-card{padding:22px;border:1px solid var(--line);border-radius:14px;background:#fff;transition:.18s;white-space:normal}
+.role-card:hover{border-color:var(--accent);background:#fff;box-shadow:0 14px 34px rgba(79,70,229,.14);transform:translateY(-2px);color:var(--ink)}
+.role-card b{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.role-card .who{font-size:12px;color:var(--muted);margin:4px 0 12px}
+.role-card ul{font-size:12.5px;color:var(--muted2);line-height:1.9;padding-left:16px}
+.role-foot{font-size:11.5px;border-top:1px solid var(--line);padding-top:12px}
+.pop{border:1px solid var(--line);border-radius:12px;padding:6px;width:214px;box-shadow:0 16px 40px rgba(14,17,22,.18)}
+.pop button{border-radius:8px;height:36px;padding:0 10px}
+.pop .now{font-size:10.5px;color:var(--accent);font-weight:600}
+
+.toast{border-radius:999px;padding:12px 24px;font-size:13px;box-shadow:0 14px 34px rgba(0,0,0,.28);background:#0e1116}
+.guide-mask{background:rgba(14,17,22,.5);backdrop-filter:blur(4px)}
+.guide-card{border-radius:16px;box-shadow:0 30px 70px rgba(14,17,22,.3)}
+.guide-card h3{font-size:20px;font-weight:700}
+.guide-item .gn{border:1px solid var(--line2);border-radius:8px;color:var(--accent);font-weight:600}
+.policy-json{border-radius:9px;background:var(--mist);font-size:12px}
+.th{border-radius:999px;padding:2px 8px;border-color:transparent;background:var(--mist)}
+.bars i{background:var(--accent)}
+#d-service a{color:var(--accent)}
+@media(max-width:1080px){
+  aside{box-shadow:none;border-bottom:1px solid var(--line)}
+  .role-chip{width:auto;margin:0 12px}
+  .nav{margin:0 4px;border-radius:0}
+}
+
+/* v2 细节补丁 */
+.card-hd .ttl{font-size:14.5px}
+.seg{background:#fff;border:1px solid var(--line);box-shadow:0 1px 2px rgba(14,17,22,.03)}
+.seg button{padding:8px 16px}
+.seg button.on{box-shadow:0 2px 6px rgba(14,17,22,.18)}
+#d-service{display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:5px 11px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:11.5px;color:var(--muted2)}
+#d-service::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pass)}
+#d-artifact{border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:#f8f9fc;color:var(--muted2);font-size:11px}
+.res-empty{position:relative;padding:96px 24px 84px}
+.res-empty::before{content:"";display:block;width:48px;height:48px;border:1.5px dashed var(--line2);border-radius:50%;margin:0 auto 18px}
+.policy-card{padding:0}
+.policy-card summary{padding:16px 20px;display:block;font-size:13.5px;border-radius:var(--r)}
+.policy-card summary:hover{background:#f8f9fc}
+.policy-card[open] summary{border-bottom:1px solid var(--line);background:#f8f9fc}
+
+.role-card{position:relative}
+.role-card::after{content:"进入 →";position:absolute;right:20px;top:22px;font-size:12px;color:var(--muted);transition:.15s}
+.role-card:hover::after{color:var(--accent);transform:translateX(2px)}
+.role-box{padding-bottom:22px}
+.role-foot{margin-top:14px}
+.drop:hover,.drop.over{border-color:var(--accent);background:#f4f5ff}
+
+/* ---------- 数据看板 ---------- */
+.vz-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.vz-span2{grid-column:1 / -1}
+.vz-sbar{display:flex;height:26px;border:1px solid var(--line);overflow:hidden;margin:8px 0 12px;background:var(--paper)}
+.vz-sbar i{display:block;height:100%}
+.vz-leg{display:flex;gap:18px;flex-wrap:wrap;font-size:11.5px;color:var(--muted2)}
+.vz-leg span{display:inline-flex;align-items:center;gap:6px}
+.vz-leg b{width:9px;height:9px;display:inline-block}
+.vz-hrow{display:grid;grid-template-columns:92px minmax(0,1fr) 52px;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.vz-hrow:first-child{border-top:0}
+.vz-hname{font-size:11.5px;font-family:ui-monospace,Menlo,monospace;color:var(--ink)}
+.vz-htxt{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vz-htrack{height:14px;background:var(--mist);display:flex;overflow:hidden}
+.vz-htrack i{display:block;height:100%}
+.vz-hnum{font-size:12px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted2)}
+.vz-cols{display:flex;gap:12px;align-items:flex-end;height:112px;margin-top:6px}
+.vz-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%}
+.vz-col i{display:block;width:100%;background:var(--ink);min-height:2px}
+.vz-col .n{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.vz-col .l{font-size:10.5px;color:var(--muted);white-space:nowrap}
+.vz-hero{display:grid;grid-template-columns:160px minmax(0,1fr);gap:26px;align-items:center}
+.vz-donut{width:146px;height:146px;border-radius:50%;position:relative}
+.vz-donut::after{content:"";position:absolute;inset:17px;background:var(--paper);border-radius:50%}
+.vz-donut .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1}
+.vz-donut .mid b{font-size:26px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1}
+.vz-donut .mid em{font-style:normal;font-size:10.5px;color:var(--muted);letter-spacing:.06em}
+.vz-legend2{display:grid;gap:8px}
+.vz-legend2 div{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;font-size:12.5px}
+.vz-legend2 b{width:9px;height:9px;display:block}
+.vz-legend2 .n{font-variant-numeric:tabular-nums;color:var(--muted2)}
+.vz-actions{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted2);line-height:1.8}
+.vz-actions b{font-weight:600;color:var(--ink)}
+.vz-gapitem{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:baseline}
+.vz-gapitem:first-of-type{border-top:0}
+.vz-gapitem .r{font-size:10.5px;font-family:ui-monospace,Menlo,monospace;flex:0 0 auto;color:var(--muted2)}
+.vz-gapitem .t{font-size:11.5px;flex:1;min-width:0}
+.vz-gapitem .c{font-size:11px;color:var(--muted);flex:0 0 auto}
+.vz-big{display:flex;gap:26px;margin:2px 0 12px}
+.vz-big div b{font-size:26px;font-weight:600;letter-spacing:-.03em;display:block;line-height:1.1;font-variant-numeric:tabular-nums}
+.vz-big div span{font-size:10.5px;color:var(--muted);letter-spacing:.05em}
+@media (max-width:1080px){.vz-grid{grid-template-columns:1fr}.vz-hero{grid-template-columns:1fr}}
+
+input[type=file]{height:40px;padding:4px 6px 4px 8px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe;font-size:12px;color:var(--muted2);width:100%}
+input[type=file]::file-selector-button{height:28px;margin-right:10px;padding:0 12px;border:1px solid var(--line2);border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+input[type=file]::file-selector-button:hover{background:var(--mist)}
+
+input[type=password],input[type=search]{height:38px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe;font-size:13.5px;width:100%}
+input[type=password]:focus,input[type=search]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.12);background:#fff}
+.err{display:inline-block;font-size:12px;color:var(--reject);background:var(--reject-soft);border-radius:999px;padding:5px 12px;line-height:1.4}
+.bars{height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.bars i{background:var(--accent);border-radius:999px}
+
+.policy-card summary{position:relative;padding-right:44px}
+.policy-card summary::after{content:"›";position:absolute;right:22px;top:50%;transform:translateY(-50%);font-size:18px;line-height:1;color:var(--muted)}
+.policy-card summary:hover::after{color:var(--accent)}
+.policy-card summary b{font-weight:650}
+
+/* 侧栏二级分类 */
+.nav-group{margin:0 12px 9px}
+.nav-parent{display:flex;align-items:center;gap:8px;width:100%;height:auto;border:0;background:none;padding:7px 9px;border-radius:8px;font-size:13px;font-weight:650;letter-spacing:0;color:var(--ink);text-align:left;cursor:pointer;box-shadow:none}
+.nav-parent:hover{background:#f5f6fa;border:0;color:var(--ink)}
+.nav-parent .gd{width:7px;height:7px;border-radius:2px;background:var(--g);flex:0 0 7px;opacity:.9}
+.nav-parent .chev{margin-left:auto;font-size:11px;color:var(--muted);transition:transform .18s;display:block}
+.nav-parent.open .chev{transform:rotate(90deg)}
+.nav-kids{position:relative;margin:2px 0 0 4px;padding:3px 0 3px 12px}
+.nav-kids::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:2px;background:var(--g);opacity:.25;border-radius:2px}
+.nav.sub{margin:1px 0;padding:7px 9px 7px 9px;border:0;border-radius:7px;font-size:12.5px;color:var(--muted2);gap:7px}
+.nav.sub i{display:block;width:5px;height:5px;border-radius:50%;background:var(--g);opacity:.45;flex:0 0 5px}
+.nav.sub:hover{background:#f5f6fa;color:var(--ink)}
+.nav.sub.on{background:var(--gs);color:var(--g);font-weight:600}
+.nav.sub.on i{opacity:1}
+.nav.sub b{background:#fff;color:var(--muted2)}
+.nav.sub.on b{background:#fff;color:var(--g)}
+@media(max-width:1080px){
+  .nav-group{margin:0}
+  .nav-parent{display:none}
+  .nav-kids, .nav-kids.hide{display:flex!important;padding:0;margin:0}
+  .nav-kids::before{display:none}
+  .nav.sub{margin:0;border-radius:0;padding:12px 16px}
+}
+
+.nav-parent{font-size:14px;font-weight:700;padding:8px 9px}
+.nav-parent .gd{width:8px;height:8px;flex:0 0 8px;border-radius:3px}
+.nav-parent .chev{font-size:12px}
+.nav-group{margin-bottom:12px}
+.nav.sub{font-size:12.5px;padding:7px 9px}
+
+@media (max-width:1080px){
+  .app{display:block}
+  aside{position:static;width:auto;flex:none;height:auto;flex-direction:row;align-items:center;overflow-x:auto;padding:0;border-right:0;border-bottom:1px solid var(--line);box-shadow:none;background:#fff}
+  aside .brand,aside .foot{display:none}
+  #nav-list{display:flex;align-items:center;width:100%;overflow-x:auto}
+  .nav-group{flex:0 0 auto;margin:0}
+  .nav-parent{display:none}
+  .nav-kids,.nav-kids.hide{display:flex!important;padding:0;margin:0}
+  .nav-kids::before{display:none}
+  .nav.sub{margin:0;border-radius:0;padding:12px 14px;white-space:nowrap;font-size:12.5px}
+  .nav.sub.on{background:#fff;box-shadow:inset 0 -2px 0 var(--g)}
+  .role-chip{width:auto;flex:0 0 auto;margin:0 10px}
+  main{padding:24px 20px 60px;max-width:none}
+  .desk,.split{grid-template-columns:1fr}
+  #d-result{position:static}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .steps{overflow-x:auto;flex-wrap:nowrap}
+}
+
+/* 侧栏折叠 */
+.brand-row{display:flex;align-items:flex-start;gap:8px;padding:0 12px 18px 20px}
+.brand-row .brand{padding:0}
+.fold-btn{width:30px;height:30px;flex:0 0 auto;margin-left:auto;padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--muted2);display:flex;align-items:center;justify-content:center;box-shadow:none}
+.fold-btn:hover{background:var(--mist);color:var(--ink);border-color:var(--line2)}
+.fold-fab{position:fixed;left:16px;top:18px;z-index:80;width:38px;height:38px;padding:0;border-radius:10px;background:#fff;border:1px solid var(--line);box-shadow:0 6px 18px rgba(14,17,22,.14);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.fold-fab:hover{background:#fff;border-color:var(--line2);color:var(--ink);box-shadow:0 8px 22px rgba(14,17,22,.18)}
+body.nav-folded aside{width:0;flex-basis:0;padding:0;overflow:hidden;box-shadow:none;border:0}
+body.nav-folded main{padding-left:78px}
+@media (max-width:1080px){
+  body.nav-folded aside{display:none}
+  body.nav-folded main{padding:62px 20px 60px}
+  .fold-fab{left:12px;top:12px;width:36px;height:36px}
+}
+
+.vz-donut2{position:relative;width:152px;height:152px}
+.vz-donut2 svg{display:block;width:100%;height:100%}
+.vz-donut2 path.seg{cursor:pointer;transition:opacity .15s}
+.vz-donut2 path.seg:hover{opacity:.78}
+.vz-donut2 .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.vz-donut2 .mid b{font-size:26px;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.vz-donut2 .mid em{font-style:normal;font-size:10.5px;color:var(--muted);letter-spacing:.06em}
+.vz-legend2 div.click{cursor:pointer}
+.vz-legend2 div.click:hover{background:var(--mist)}
+.vz-legend2 .go{font-size:10px;color:var(--muted);letter-spacing:.04em}
+.vz-drill{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}
+.vz-drill-host{border:1px solid var(--line);background:var(--paper);box-shadow:var(--shadow)}
+.vz-drill-host:empty{display:none;border:0;box-shadow:none}
+.vz-drill-host .vz-drill{border-top:0;margin-top:0;padding:16px 20px}
+.vz-drill-hd{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+.vz-drill-hd .ttl{font-size:12px;letter-spacing:.06em}
+.vz-drill-row{display:grid;grid-template-columns:88px 78px minmax(0,1fr);gap:12px;align-items:start;padding:8px 0;border-top:1px solid var(--line);font-size:11.5px}
+.vz-drill-row:first-of-type{border-top:0}
+.vz-drill-list{max-height:360px;overflow:auto;padding-right:4px}
+.vz-drill-row .u{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--muted2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vz-drill-row .r{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--muted2)}
+.vz-drill-row .w{line-height:1.65;color:var(--muted2)}
+.vz-drill-row .w b{color:var(--ink);font-weight:500}
+.vz-drill-row .supply{display:block;margin-top:2px;color:var(--amb)}
 </style>
 </head>
 <body>
 <div class="app">
-  <aside>
-    <div class="brand"><b>O2</b><span>商品审核台</span></div>
-    <div class="nav on" data-v="desk">审核</div>
-    <div class="nav" data-v="detail">审核详情 <b class="gray">64</b></div>
-    <div class="nav" data-v="diff">版本对比 <b class="gray">4</b></div>
-    <div class="nav" data-v="plugin">插件配置 <b class="gray" id="n-plug">2</b></div>
-    <div class="sec-label">规则与构建</div>
-    <div class="nav" data-v="rules">规则管理 <b class="gray" id="n-rules">62</b></div>
-    <div class="nav" data-v="build">构建任务 <b id="n-build">0</b></div>
-    <div class="nav" data-v="sop">SOP 与 Policy <b class="gray" id="n-policies">62</b></div>
+  <div class="overlay hide" id="role-modal">
+    <div class="role-box">
+      <div class="eyebrow">SHEIN · O2 商品审核官</div>
+      <h2>你以哪个身份进入？</h2>
+      <div class="role-sub">两侧共用同一套审核引擎与同一份规则原文，看到的页面不一样：平台治理规则，商家自助过审。</div>
+      <div class="role-choices">
+        <button class="role-card" data-role="platform">
+          <b>我是平台</b><div class="who">SHEIN 审核运营</div>
+          <ul><li>规则接入、版本与构建产物</li><li>质量评估与插件上下架</li><li>缺口账本、版本影响评估</li></ul>
+        </button>
+        <button class="role-card" data-role="merchant">
+          <b>我是商家</b><div class="who">入驻卖家</div>
+          <ul><li>提交商品送审、查看结论与证据</li><li>按缺口补材料，只重跑受影响的一条</li><li>装自己的本地插件，申请上架</li></ul>
+        </button>
+      </div>
+      <div class="role-foot"><span>演示视角，数据本机保存</span><span>选完可在左上角随时切换</span></div>
+    </div>
+  </div>
+  <aside id="aside">
+    <div class="brand-row">
+      <div class="brand"><b>O2</b><span>商品审核台</span></div>
+      <button class="fold-btn" type="button" onclick="toggleAside()" title="折叠侧栏" aria-label="折叠侧栏">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3.5L4.5 7l4 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <button class="role-chip" id="role-chip" onclick="openRolePop(event)">
+      <i></i><span id="role-name">选择身份</span>
+    </button>
+    <div id="nav-list"></div>
     <div class="foot"><span class="aside-guide" onclick="startGuide(true)">使用说明</span></div>
   </aside>
+
+  <button class="fold-fab hide" type="button" id="fold-fab" onclick="toggleAside()" title="展开侧栏" aria-label="展开侧栏">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M3 8h10M3 11.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+  </button>
 
   <main>
     <section id="view-desk">
       <div class="page-hd">
-        <h1>审核</h1>
-        <div class="sub">选择规则版本，提交申报和材料，查看审核结论与证据。</div>
+        <h1 id="d-title">审核</h1>
+        <div class="sub" id="d-sub">选择规则版本，提交申报和材料，查看审核结论与证据。</div>
         <div id="d-service" class="note" role="status"></div>
       </div>
 
       <div class="steps">
-        <div class="step on" data-step="1"><span class="n">01</span><span class="t">规则版本</span></div>
+        <div class="step on" data-step="1"><span class="n">01</span><span class="t" id="d-step1">规则版本</span></div>
         <div class="step" data-step="2"><span class="n">02</span><span class="t">材料</span></div>
         <div class="step" data-step="3"><span class="n">03</span><span class="t">申报信息</span></div>
         <div class="step" data-step="4"><span class="n">04</span><span class="t">结论</span></div>
@@ -361,6 +812,11 @@ tr:hover td{background:#fcfcfc}
             <div id="d-auto-note" class="note hide"></div>
           </div>
 
+          <div class="card">
+            <div class="card-hd"><span class="ttl">本次启用插件</span><span class="note" id="sess-note">不勾 = 本次不参与</span></div>
+            <div class="mchips" id="d-plugins"><span class="note">插件市场加载后可选</span></div>
+          </div>
+
           <div class="run-row">
             <button class="primary lg" id="d-run">开始审核</button>
           </div>
@@ -371,6 +827,100 @@ tr:hover td{background:#fcfcfc}
         </div>
       </div>
     </section>
+
+    <section id="view-market" class="hide">
+      <div class="page-hd">
+        <h1>插件市场</h1>
+        <div class="sub" id="mkt-sub">平台库与我的本地库分开：能改的只有自己的那一份。</div>
+      </div>
+      <div class="tabs" id="mkt-tabs">
+        <button data-kind="plugin" class="on">插件<span class="n" id="n-k-plugin"></span></button>
+        <button data-kind="connector">连接器<span class="n" id="n-k-connector"></span></button>
+        <button data-kind="skill">技能<span class="n" id="n-k-skill"></span></button>
+      </div>
+      <div class="note" id="mkt-scope" style="margin-bottom:14px"></div>
+      <div class="mkt-grid" id="mkt-grid"></div>
+      <div id="mkt-extra"></div>
+
+      <div class="card" style="margin-top:22px">
+        <div class="card-hd"><span class="ttl">质量评估</span>
+          <span class="note">两个插件都只读产物、不参与审核；开关不同，报告不同</span></div>
+        <div class="row" style="margin-bottom:12px;gap:10px">
+          <button class="primary" id="btn-eval">运行评估（实时）</button>
+          <button class="sm" id="btn-eval-offline">查看离线报告</button>
+          <span class="grow"></span>
+          <span class="note" id="eval-batch">批次：公开开发集 64 单元</span>
+        </div>
+        <div class="note" style="margin-bottom:14px;color:#8a8a8a">
+          实时评估会把当前开关传给本地服务，在隔离进程里跑一遍 evaluate_cli.py，报告落 output/runs/；
+          离线报告是事先跑好的同一口径结果，用来对比「开关不同会差多少」。
+        </div>
+        <div id="eval-out"></div>
+      </div>
+    </section>
+
+    <section id="view-charts" class="hide">
+      <div class="page-hd">
+        <h1>数据看板</h1>
+        <div class="sub" id="charts-sub"></div>
+      </div>
+      <div id="charts-body"></div>
+    </section>
+
+    <section id="view-model" class="hide">
+      <div class="page-hd">
+        <h1>模型与用量</h1>
+        <div class="sub">识图走 OpenAI 兼容网关。密钥只存在服务端和本地配置文件，页面里只看尾号。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><span class="ttl">网关配置</span><span class="note" id="m-state">—</span></div>
+        <div class="fld"><label for="m-preset">模型</label>
+          <select id="m-preset" onchange="pickPreset()"></select>
+          <div class="note" id="m-preset-note" style="margin-top:6px">选一个预设会同时填好地址与模型名；也可以选“自定义”自己填。</div>
+        </div>
+        <div class="two" style="margin-top:10px">
+          <div class="fld"><label for="m-base">Base URL</label>
+            <input id="m-base" type="text" placeholder="https://api.openai.com/v1"></div>
+          <div class="fld"><label for="m-model">模型名</label>
+            <input id="m-model" type="text" placeholder="gpt-4o"></div>
+        </div>
+        <div class="two" style="margin-top:10px">
+          <div class="fld"><label for="m-key">API Key</label>
+            <input id="m-key" type="password" autocomplete="off" placeholder=""></div>
+          <div class="fld"><label>&nbsp;</label>
+            <div class="row">
+              <button class="primary" onclick="saveModel()">保存配置</button>
+              <button onclick="testModel()">测试连接</button>
+              <button onclick="clearModelKey()">清除密钥</button>
+            </div></div>
+        </div>
+        <div class="note" id="m-out" style="margin-top:10px">未配置时自动回放观察缓存，结论与在线识图一致。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><span class="ttl">Token 用量</span><span class="note" id="m-scope">按本地日期统计 · 只记服务端真实调用</span></div>
+        <div class="kpis" id="m-kpis"></div>
+        <div class="row" id="m-filter" style="margin:2px 0 10px"></div>
+        <div id="m-bars"></div>
+        <div id="m-table" style="margin-top:12px"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="sm" onclick="clearUsage()">清空用量记录</button>
+          <span class="note">只删本地账本，不动产物与观察缓存</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="overlay hide" id="usage-modal">
+      <div class="role-box" style="max-width:640px">
+        <div class="eyebrow">模型调用明细</div>
+        <h3 id="u-title" style="font-size:19px;margin:6px 0 12px"></h3>
+        <div id="u-body"></div>
+        <div class="row" style="margin-top:14px;justify-content:flex-end">
+          <button onclick="closeUsage()">关闭</button>
+        </div>
+      </div>
+    </div>
 
     <section id="view-sop" class="hide">
       <div class="page-hd">
@@ -475,29 +1025,6 @@ tr:hover td{background:#fcfcfc}
       <div id="diff-body"></div>
     </section>
 
-    <section id="view-plugin" class="hide">
-      <div class="page-hd">
-        <h1>插件配置</h1>
-        <div class="sub">插件只读产物、不参与审核；禁用后调用次数为 0。</div>
-      </div>
-      <div class="row" style="align-items:stretch;gap:12px">
-        <div class="card grow" id="plug-a"></div>
-        <div class="card grow" id="plug-b"></div>
-      </div>
-      <div class="card">
-        <div class="row" style="margin-bottom:16px;gap:10px">
-          <button class="primary" id="btn-eval">运行评估（实时）</button>
-          <button class="sm" id="btn-eval-offline">查看离线报告</button>
-          <span class="grow"></span>
-          <span class="note" id="eval-batch">批次：公开开发集 64 单元</span>
-        </div>
-        <div class="note" style="margin-bottom:14px;color:var(--muted2)">
-          实时评估会把当前插件开关传给本地服务，在隔离进程里跑一遍 evaluate_cli.py，报告落到 output/runs/；
-          离线报告是事先跑好的同一口径结果，用来对比“开关不同会差多少”。
-        </div>
-        <div id="eval-out"></div>
-      </div>
-    </section>
   </main>
 </div>
 <div class="toast" id="toast"></div>
@@ -614,8 +1141,10 @@ async function loadManifest(){
         throw new Error("产物清单摘要校验失败");
       runtime.manifest = data;
       runtime.automatic = data.automatic;
-      const mode = {gateway: "在线识图", cache: "观察缓存回放（无密钥也能跑公开样本）", none: "未接识图，只能手工录入事实"}[data.observe_mode] || "未接识图";
-      $("#d-service").textContent = `本地审核服务已连接 · ${mode} · 产物 ${keys.length} 条`;
+      runtime.mode = data.observe_mode;
+      const mode = {gateway: "在线识图", gateway_mock: "模拟识图（网关不识别图片 · 结果不可信）", cache: "观察缓存回放（无密钥也能跑公开样本）", none: "未接识图，只能手工录入事实"}[data.observe_mode] || "未接识图";
+      $("#d-service").innerHTML = `本地审核服务已连接 · ${esc(mode)} · 产物 ${keys.length} 条` +
+        (ROLE === "platform" ? '　<a href="#" onclick="go(\'model\');return false">配置模型</a>' : "");
       // 服务端能自动提取时，默认就选"从图片提取"，别让人以为还得手填
       if (data.automatic && $("#d-mode") && $("#d-mode").value === "manual") {
         $("#d-mode").value = "auto"; syncMode();
@@ -765,14 +1294,21 @@ function downloadPreds(){
 }
 
 /* ---------- 导航 ---------- */
-const VIEWS = ["desk","sop","rules","build","detail","diff","plugin"];
+const VIEWS = ["desk","sop","rules","build","detail","diff","market","model","charts"];
 function go(v){
+  if (ROLE && !ROLES[ROLE].views.includes(v)) v = ROLES[ROLE].home;
+  CUR = v;
+  const g = ROLE ? groupOf(v) : null;
+  if (g && !NAV_OPEN.has(g.id)) { NAV_OPEN.add(g.id); renderNav(); }
+  if (ROLE) localStorage.setItem(VIEW_KEY + ROLE, v);
   document.querySelectorAll(".nav").forEach(x => x.classList.toggle("on", x.dataset.v === v));
   VIEWS.forEach(k => $("#view-" + k).classList.toggle("hide", k !== v));
   if (v === "build") renderBuild();
   if (v === "detail" && !$("#detail-body").dataset.done) pickUnit(D.units[0].uid);
   if (v === "diff") renderDiff();
-  if (v === "plugin") renderPlugin();
+  if (v === "market") renderMarket();
+  if (v === "charts") renderCharts();
+  if (v === "model") renderModel();
   if (v === "sop") renderSop();
 }
 document.querySelectorAll(".nav").forEach(n => n.onclick = () => go(n.dataset.v));
@@ -785,7 +1321,7 @@ function renderRules(){
     <td class="mono">${r.id}</td><td class="mono">${r.version}</td><td>${esc(r.family)}</td><td>${esc(r.title)}</td>
     <td><span class="chip c-pass">${S.built[key(r.id,r.version)] ? "已加载" : "已接入"}</span></td>
     <td><button class="sm" onclick="chooseRule('${r.id}','${r.version}')">审核</button></td></tr>`).join("");
-  $("#n-build").textContent = String(Object.keys(S.built).length);
+  setBadge("n-build", Object.keys(S.built).length);
   $("#imp-state").textContent = `已载入 ${D.rules.length} 个规则版本`;
 }
 $("#q-rules").oninput = renderRules;
@@ -1093,13 +1629,14 @@ const PLUG = [
   { k:"b", id:"o2.evidence", ver:"1.0.0", name:"证据依据插件", desc:"核验引用的材料、页码与坐标，并判断内容是否支持。" }
 ];
 function renderPlugin(){
+  if (!$("#plug-a")) return;
   $("#plug-a").innerHTML = plugHtml(PLUG[0]);
   $("#plug-b").innerHTML = plugHtml(PLUG[1]);
   document.querySelectorAll(".sw").forEach(el => el.onclick = () => {
     const k = el.dataset.k; S.plugins[k] = !S.plugins[k]; save(); renderPlugin();
     toast(S.plugins[k] ? "插件已启用" : "插件已禁用，调用次数归 0");
   });
-  $("#n-plug").textContent = String(Object.values(S.plugins).filter(Boolean).length);
+  setBadge("n-plug", Object.values(S.plugins).filter(Boolean).length);
 }
 function plugHtml(p){
   const on = S.plugins[p.k];
@@ -1116,7 +1653,7 @@ const METRIC_NAME = {
   reference_validity_rate:"引用有效率", verification_coverage:"核验覆盖率",
   grounded_rate:"已核验证据支持率", bbox_coverage:"证据带框率"
 };
-const EVAL_SOURCE = {gateway:"在线识图",cache:"观察缓存回放",none:"未接识图"};
+const EVAL_SOURCE = {gateway:"在线识图",gateway_mock:"模拟识图",cache:"观察缓存回放",none:"未接识图"};
 const rate3 = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
 const plain = v => (v === null || v === undefined) ? "—" : v;
 const kvRows = rows => `<table><tbody>${rows.map(([k,v,note]) =>
@@ -1146,7 +1683,7 @@ function evalBody(rep, meta){
       ["证据条目", plain(eKeys.evidence_total)],
       [METRIC_NAME.reference_validity_rate, rate3(eKeys.reference_validity_rate), "材料存在、页码在范围、坐标合法"],
       [METRIC_NAME.verification_coverage, rate3(eKeys.verification_coverage),
-        "核验过的证据 / 全部证据；位图没有文本层，要 OCR 或视觉模型才能核验"],
+        "核验过的证据 / 全部证据；图片靠事先转写的文字层比对编号、日期"],
       [METRIC_NAME.grounded_rate, rate3(eKeys.grounded_rate), "只对核验过的那部分下结论，没核验过就留空"],
       [METRIC_NAME.bbox_coverage, rate3(eKeys.bbox_coverage), "证据带框的比例；框是定位出来的，不是编的"],
       ["无法核验 unverifiable", plain(eKeys.unverifiable_count)],
@@ -1156,8 +1693,8 @@ function evalBody(rep, meta){
     ])}
     <div class="note" style="margin-top:8px;color:#8a8a8a">
       核验覆盖率和已核验证据支持率是两个分母：前者看“验了多少”，后者看“验过的里面有多少站得住”。
-      本轮纯图片材料没有文本层，核验覆盖率 ${rate3(eKeys.verification_coverage)}，所以支持率显示 “—”，
-      不是 0 分——接上 OCR/视觉模型后这两个数才有意义。
+      能逐字核对的是编号、型号、日期这类硬字面；像「同一标签」「未见作废章」这种判断型结论，
+      图上没有可直接对的字，一律记 unverifiable，也不计入支持率的分母。
     </div>`
     : '<div class="note">证据依据插件未启用：本轮 0 次调用，没有报告。</div>';
 
@@ -1172,14 +1709,24 @@ function evalBody(rep, meta){
     ${foot}`;
 }
 
+/* 插件开没开，以插件市场那排开关为准（平台侧改启用，商家侧改本地副本） */
+function marketOn(pid){
+  if (!MARKET) return true;
+  const p = (MARKET.platform || []).find(x => x.plugin_id === pid);
+  if (!p) return true;
+  if (ROLE === "merchant") return p.local_enabled !== false;
+  return !!p.enabled;
+}
+
 /* 实时：把开关传给本地服务，跑一次真的 */
 $("#btn-eval").onclick = async () => {
   const out = $("#eval-out"), btn = $("#btn-eval");
   btn.disabled = true; const label = btn.textContent; btn.textContent = "评估中…";
   out.innerHTML = '<div class="note">正在隔离进程里跑 evaluate_cli.py（公开集 64 单元）…</div>';
   try {
+    if (!MARKET) await fetchRegistry();
     const data = await policyPost("evaluate", {batch: "public",
-      plugins: {"o2.quality": Boolean(S.plugins.a), "o2.evidence": Boolean(S.plugins.b)}});
+      plugins: {"o2.quality": marketOn("o2.quality"), "o2.evidence": marketOn("o2.evidence")}});
     const inv = data.invocations || {};
     const warns = (data.warnings || []).filter(Boolean);
     const head = `<div class="note" style="margin-bottom:6px">批次：<b>${esc(data.batch.label)}</b>　
@@ -1200,7 +1747,7 @@ $("#btn-eval").onclick = async () => {
 $("#btn-eval-offline").onclick = () => {
   const R = window.EVAL_REPORTS, out = $("#eval-out");
   if (!R) { out.innerHTML = '<div class="note">当前未载入离线报告（report_data.js）。</div>'; return; }
-  const combo = (S.plugins.a ? "1" : "0") + (S.plugins.b ? "1" : "0");
+  const combo = (marketOn("o2.quality") ? "1" : "0") + (marketOn("o2.evidence") ? "1" : "0");
   const rep = R[({"11":"full","10":"no_evidence","01":"no_quality","00":"none"})[combo]];
   const src = R._source || {};
   const head = `<div class="note" style="margin-bottom:6px">评测对象：<b>${esc(src.label || "未标注来源")}</b>　｜　
@@ -1311,9 +1858,12 @@ function syncMode(){
   const manual = $("#d-mode").value === "manual";
   $("#d-manual").classList.toggle("hide",!manual);
   $("#d-auto-note").classList.toggle("hide",manual);
-  $("#d-auto-note").textContent = runtime.automatic
-    ? "将使用已配置的模型从提交的图片提取证据。"
-    : "图片提取需要在本地审核服务中配置模型和网关。也可以切回手工录入。";
+  $("#d-auto-note").textContent = {
+    gateway: "将使用已配置的视觉模型从提交的图片提取证据。",
+    cache: "当前走观察缓存回放：公开集样本能跑通，新图不会命中，需要配置模型。",
+    gateway_mock: "当前网关只回固定文本、不识别图片：自动提取会整条失败。去「模型与用量」换成真实视觉模型，或切回手工录入。",
+    none: "图片提取需要在本地审核服务中配置模型和网关。也可以切回手工录入。",
+  }[runtime.mode] || "图片提取需要在本地审核服务中配置模型和网关。也可以切回手工录入。";
   renderThumbs();
 }
 function initDesk(){
@@ -1458,6 +2008,20 @@ async function runDesk(){
     button.textContent = "开始审核";
   }
 }
+function renderGap(gap){
+  if (!gap) return "";
+  const ruleGap = gap.kind === "rule_gap";
+  const can = gap.can_resolve ? "补上就能出结论" : "补材料也解不开";
+  const items = (gap.missing || []).map(m =>
+    `<li style="margin:3px 0"><b>${esc(m.label || m.item)}</b> — ${esc(m.supply)}</li>`).join("");
+  return `<div class="card" style="margin-top:12px;border-left:3px solid var(--amb)">
+    <div class="card-hd"><span class="ttl">缺证追问</span>
+      <span class="note">${ruleGap ? "规则缺口" : "证据缺口"} · ${can} · 依据${gap.phrasing_source === "model" ? "模型改写" : "引擎判定轨迹"}</span></div>
+    <div style="font-size:14px;line-height:1.65">${esc(gap.question)}</div>
+    ${items ? `<ol class="note" style="margin:8px 0 0;padding-left:18px">${items}</ol>` : ""}
+    ${gap.rule_clause ? `<div class="note" style="margin-top:8px;color:#8a8a8a">原文条款：${esc(gap.rule_clause)}</div>` : ""}
+  </div>`;
+}
 function renderDeskResult(result,artifact,photos,manual){
   const title = {pass:"通过",reject:"不通过",ambiguous:"待补充 / 不确定"}[result.label] || "执行错误";
   const evidence = result.evidence.map(item => {
@@ -1474,18 +2038,36 @@ function renderDeskResult(result,artifact,photos,manual){
       <div class="vv">${esc(result.label || "error")}　<span style="font-size:15px">${title}</span></div>
       <div class="vs">${esc(result.reason)}</div>
     </div>
-    <div class="note" style="margin:8px 0 0">识图来源：${esc({gateway:"在线识图",cache:"观察缓存回放",none:"未接识图（手工事实）"}[result.observe_mode] || result.observe_mode || "—")}　｜　引擎判定 ${result.latency_ms != null ? Number(result.latency_ms).toFixed(1) : "—"} ms　｜　服务往返 ${result.server_ms != null ? (Number(result.server_ms)/1000).toFixed(2) : "—"} s</div>
+    <div class="note" style="margin:8px 0 0">识图来源：${esc({gateway:"在线识图",gateway_mock:"模拟识图（不识别图片）",cache:"观察缓存回放",none:"未接识图（手工事实）"}[result.observe_mode] || result.observe_mode || "—")}　｜　引擎判定 ${result.latency_ms != null ? Number(result.latency_ms).toFixed(1) : "—"} ms　｜　服务往返 ${result.server_ms != null ? (Number(result.server_ms)/1000).toFixed(2) : "—"} s</div>
+    ${renderEvidenceCheck(result.evidence_check)}
     <div class="kmeta">
-      <div class="m"><div class="l">适用性</div><div class="v mono">${esc(result.applicability || "—")}</div></div>
+      <div class="m"><div class="l">${ROLE === "merchant" ? "是否适用" : "适用性"}</div><div class="v mono">${esc(result.applicability || "—")}</div></div>
       <div class="m"><div class="l">原因代码</div><div class="v mono">${esc(result.error_code || result.reason_code)}</div></div>
-      <div class="m"><div class="l">产物版本</div><div class="v mono">${esc(result.artifact_version)}</div></div>
-      <div class="m"><div class="l">产物摘要</div><div class="v mono">${esc(artifact.sha256.slice(0,20))}…</div></div>
+      <div class="m"><div class="l">${ROLE === "merchant" ? "规则版本" : "产物版本"}</div><div class="v mono">${esc(result.artifact_version)}</div></div>
+      ${ROLE === "merchant" ? "" : `<div class="m"><div class="l">产物摘要</div><div class="v mono">${esc(artifact.sha256.slice(0,20))}…</div></div>`}
     </div>
+    ${renderGap(result.gap)}
     <div class="card" style="margin-top:12px">
       <div class="card-hd"><span class="ttl">证据</span><span class="note">${manual ? "手工事实" : "图片提取"}</span></div>
       ${evidence || '<div class="note">此结论没有附带图像证据。</div>'}
-      <div class="row" style="margin-top:12px"><button class="primary" onclick="exportOne()">导出 predictions.jsonl</button></div>
+      <div class="row" style="margin-top:12px">${ROLE === "merchant"
+        ? '<span class="note">按上方「缺证追问」补拍/补件后可原样重跑；预测文件只对平台侧开放。</span>'
+        : '<button class="primary" onclick="exportOne()">导出 predictions.jsonl</button>'}</div>
     </div>`;
+}
+function renderEvidenceCheck(chk){
+  if (!chk) return "";
+  if (!chk.ok) return `<div class="note" style="margin:6px 0 0;color:#8a8a8a">证据核验没跑起来：${esc(chk.error || "未知原因")}（结论不受影响）</div>`;
+  const lg = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(3);
+  const parts = [`共 ${chk.evidence_total ?? 0} 条`,
+                 `引用成立 ${lg(chk.reference_validity_rate)}`,
+                 `内容核对 ${chk.content_verified_count ?? 0} 条（文字层 ${chk.text_layer_used ?? 0}）`,
+                 `命中支持 ${lg(chk.grounded_rate)}`];
+  if (chk.content_unsupported_count) parts.push(`图上没找到 ${chk.content_unsupported_count} 条`);
+  if (chk.unverifiable_count) parts.push(`${chk.unverifiable_count} 条属于判断型结论，字面核不了`);
+  const bad = (chk.issues || []).filter(i => /unsupported|not_found|invalid/.test(i));
+  return `<div class="note" style="margin:6px 0 0">证据核验（临时材料删除前跑）：${parts.join("　｜　")}
+    ${bad.length ? `<br><span style="color:#a33">需人工复核：${esc(bad.join("、"))}</span>` : ""}</div>`;
 }
 function exportOne(){
   if (!DS.lastResult) return;
@@ -1564,13 +2146,908 @@ function guideNext(){ if(gi < GUIDE_STEPS.length-1){ gi++; renderGuide(); } }
 function guidePrev(){ if(gi > 0){ gi--; renderGuide(); } }
 function endGuide(){ showGuide(false); localStorage.setItem("o2-guide-seen","1"); toast("开始吧：先选版本 → 构建 → 上传 → 审核"); }
 
+
+/* ---------- 角色与插件市场 ---------- */
+const ROLE_KEY = "o2.role", VIEW_KEY = "o2.view.";
+const ROLES = {
+  platform: {
+    label: "平台 · 运营", home: "desk",
+    groups: [
+      {id:"audit", t:"审核作业", c:"#4f46e5", cs:"#eef0ff", items:[
+        {v:"desk", t:"审核 · 抽检"},
+        {v:"detail", t:"审核详情", n:()=> (D.units || []).length, id:"n-detail"},
+        {v:"diff", t:"版本对比"}
+      ]},
+      {id:"insight", t:"数据洞察", c:"#0e9f6e", cs:"#e8f7f1", items:[
+        {v:"charts", t:"数据看板"},
+        {v:"model", t:"模型与用量"}
+      ]},
+      {id:"asset", t:"插件资产", c:"#b54708", cs:"#fef4e6", items:[
+        {v:"market", t:"插件市场", n:()=> MARKET ? MARKET.platform.length : "", id:"n-plug"}
+      ]},
+      {id:"rule", t:"规则与构建", c:"#525866", cs:"#f1f3f7", items:[
+        {v:"rules", t:"规则管理", n:()=> 62, id:"n-rules"},
+        {v:"build", t:"构建任务", id:"n-build"},
+        {v:"sop", t:"SOP 与 Policy", n:()=> 62, id:"n-policies"}
+      ]}
+    ]
+  },
+  merchant: {
+    label: "商家 · 卖家", home: "desk",
+    groups: [
+      {id:"audit", t:"审核", c:"#4f46e5", cs:"#eef0ff", items:[
+        {v:"desk", t:"提交审核"},
+        {v:"charts", t:"数据看板"}
+      ]},
+      {id:"asset", t:"插件资产", c:"#b54708", cs:"#fef4e6", items:[
+        {v:"market", t:"插件市场", n:()=> MARKET ? MARKET.merchant.local_plugins.length : "", id:"n-local"}
+      ]}
+    ]
+  }
+};
+for (const k in ROLES) {
+  const r = ROLES[k];
+  r.nav = r.groups.flatMap(g => g.items);
+  r.views = r.nav.map(i => i.v);
+}
+let ROLE = null, CUR = "desk", MARKET = null, MKT_TAB = "plugin";
+const SESS = {};
+
+function applyRoleCopy(){
+  const m = ROLE === "merchant";
+  const t = $("#d-title"), sub = $("#d-sub"), st = $("#d-step1"), b = $("#d-build");
+  if (t) t.textContent = m ? "提交审核" : "审核 · 抽检";
+  if (sub) sub.textContent = m
+    ? "选申报规则、上传材料、填申报信息，拿到结论，以及还差什么能解开。"
+    : "选择规则版本，抽检单元并复核结论、证据与缺证线索。";
+  if (st) st.textContent = m ? "申报规则" : "规则版本";
+  if (b) b.textContent = m ? "开始审核" : "加载产物";
+}
+function setBadge(id, value){ const el = $("#" + id); if (el) el.textContent = String(value); }
+
+const NAV_OPEN = new Set();
+function resetNavOpen(){
+  NAV_OPEN.clear();
+  (ROLES[ROLE]?.groups || []).forEach(g => NAV_OPEN.add(g.id));
+}
+function groupOf(v){
+  return ((ROLES[ROLE] || {}).groups || []).find(g => g.items.some(i => i.v === v)) || null;
+}
+function toggleGroup(gid){
+  if (NAV_OPEN.has(gid)) NAV_OPEN.delete(gid); else NAV_OPEN.add(gid);
+  renderNav();
+}
+function renderNav(){
+  if (!ROLE) return;
+  const cur = CUR;
+  $("#nav-list").innerHTML = ROLES[ROLE].groups.map(g => {
+    const open = NAV_OPEN.has(g.id);
+    const kids = g.items.map(item => {
+      let n = "";
+      try { n = item.n ? item.n() : ""; } catch (e) { n = ""; }
+      const badge = (n === "" || n == null) ? "" :
+        `<b id="${item.id || ""}">${esc(String(n))}</b>`;
+      return `<div class="nav sub${item.v === cur ? " on" : ""}" data-v="${item.v}"` +
+             ` onclick="go('${item.v}')"><i></i>${esc(item.t)}${badge}</div>`;
+    }).join("");
+    return `<div class="nav-group" style="--g:${g.c};--gs:${g.cs}">` +
+      `<button type="button" class="nav-parent${open ? " open" : ""}" onclick="toggleGroup('${g.id}')">` +
+      `<span class="gd"></span>${esc(g.t)}<span class="chev">›</span></button>` +
+      `<div class="nav-kids${open ? "" : " hide"}">${kids}</div></div>`;
+  }).join("");
+}
+
+function openRolePop(ev){
+  ev && ev.stopPropagation();
+  closeRolePop();
+  const box = document.createElement("div");
+  box.className = "pop"; box.id = "role-pop";
+  box.innerHTML = Object.entries(ROLES).map(([k, v]) =>
+    `<button onclick="switchRole('${k}')"><i></i>${esc(v.label)}` +
+    `${ROLE === k ? '<span class="now">当前</span>' : ""}</button>`).join("");
+  document.body.appendChild(box);
+  const chip = $("#role-chip").getBoundingClientRect();
+  box.style.left = (chip.left + window.scrollX) + "px";
+  box.style.top = (chip.bottom + window.scrollY + 6) + "px";
+  setTimeout(() => document.addEventListener("click", closeRolePop, {once:true}), 0);
+}
+function closeRolePop(){ const p = $("#role-pop"); if (p) p.remove(); }
+
+function enterRole(role, opts){
+  opts = opts || {};
+  if (!ROLES[role]) return;
+  ROLE = role;
+  localStorage.setItem(ROLE_KEY, role);
+  document.body.dataset.role = role;
+  resetNavOpen();
+  $("#role-modal").classList.add("hide");
+  $("#role-name").textContent = ROLES[role].label;
+  renderNav();
+  applyRoleCopy();
+  const saved = localStorage.getItem(VIEW_KEY + role);
+  const start = ROLES[role].views.includes(saved) ? saved : ROLES[role].home;
+  go(start);
+  fetchRegistry().then(snap => {
+    renderNav();
+    renderSessionChips();
+    if (CUR === "market") renderMarket();
+    if (!snap && CUR === "market") toast("注册中心没连上，先看本地缓存");
+  });
+}
+
+async function switchRole(next){
+  closeRolePop();
+  if (!ROLES[next] || next === ROLE) return;
+  const prevCUR = CUR;
+  ROLE = next;
+  localStorage.setItem(ROLE_KEY, next);
+  document.body.dataset.role = next;
+  resetNavOpen();
+  $("#role-name").textContent = ROLES[next].label;
+  renderNav();
+  applyRoleCopy();
+  const saved = localStorage.getItem(VIEW_KEY + next);
+  const keep = ROLES[next].views.includes(prevCUR);
+  const target = keep ? prevCUR : (ROLES[next].views.includes(saved) ? saved : ROLES[next].home);
+  go(target);
+  MARKET = null;
+  await fetchRegistry();
+  renderNav(); renderSessionChips();
+  if (CUR === "market") renderMarket();
+  const destLabel = (ROLES[next].nav.find(n => n.id === target) || {}).title || "首页";
+  toast(keep ? `已切到${ROLES[next].label}，当前页面保留`
+             : `已切到${ROLES[next].label}，原页面该身份不可见，已跳到「${destLabel}」`);
+}
+
+function bootstrapRole(){
+  const q = new URLSearchParams(location.search).get("role");
+  const saved = localStorage.getItem(ROLE_KEY);
+  if (ROLES[q]) return enterRole(q);
+  if (ROLES[saved]) return enterRole(saved);
+  $("#role-modal").classList.remove("hide");
+}
+
+/* ---------- 注册中心 ---------- */
+async function postJSON(path, body){
+  const res = await fetch(path, {method: "POST",
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    const msg = (data.errors || [data.error || "请求失败"]).join("；");
+    throw new Error(msg);
+  }
+  return data;
+}
+
+async function fetchRegistry(){
+  try {
+    const data = await fetch("/api/registry?role=" + (ROLE || "platform")).then(r => r.json());
+    if (data && data.ok) { MARKET = data; return data; }
+  } catch (e) { /* 服务没起也要能看页面 */ }
+  return null;
+}
+
+async function reloadMarket(){
+  MARKET = null;
+  await fetchRegistry();
+  renderNav(); renderSessionChips(); renderMarket();
+}
+
+const ST_LABEL = {local_only: "仅本地", pending: "待平台审核", rejected: "已驳回", listed: "已上架"};
+const SRC_LABEL = {builtin: "内置", platform: "平台", upload: "商家上架"};
+function srcLabel(p, scope){
+  if (scope === "local") return "我的本地";
+  if (String(p.publisher || "").startsWith("merchant")) return "商家上架";
+  return SRC_LABEL[p.publisher] || "平台";
+}
+
+function kindOf(tab){ return tab; }
+
+function cardsFor(kind){
+  if (!MARKET) return {platform: [], local: []};
+  const platform = MARKET.platform.filter(p => p.kind === kind);
+  const local = ROLE === "merchant" ? MARKET.merchant.local_plugins.filter(p => p.kind === kind) : [];
+  return {platform, local};
+}
+
+function marketCard(p, scope){
+  const role = ROLE;
+  const on = scope === "local" ? !!p.enabled
+             : (role === "merchant" ? (p.local_enabled !== false) : !!p.enabled);
+  const src = srcLabel(p, scope);
+  const perm = (p.permissions || []).join(", ") || "—";
+  const caps = (p.capabilities || []).map(c => `<span class="tag">${esc(c)}</span>`).join(" ");
+  let state = "";
+  if (scope === "local") state = `<span class="tag local">${esc(ST_LABEL[p.status] || p.status)}</span>`;
+  let actions = "";
+  if (scope === "platform" && role === "platform") {
+    actions = `<button class="swb${on ? " on" : ""}" onclick="togglePlugin('${p.plugin_id}',${!on})">${on ? "启用中" : "已停用"}</button>`;
+    if (String(p.publisher || "").startsWith("merchant")) {
+      actions += `<button class="sm" onclick="unlistPlugin('${p.plugin_id}')">下架</button>`;
+    }
+  } else if (scope === "platform" && role === "merchant") {
+    actions = `<button class="swb${on ? " on" : ""}" onclick="togglePlugin('${p.plugin_id}',${!on})">${on ? "本地已启用" : "本地启用"}</button>`;
+  } else {
+    actions = `<button class="swb${on ? " on" : ""}" onclick="togglePlugin('${p.plugin_id}',${!on})">${on ? "已启用" : "启用"}</button>`;
+    if (p.status === "local_only" || p.status === "rejected") {
+      actions += `<button class="sm" onclick="applyListing('${p.plugin_id}')">申请上架</button>`;
+    }
+    if (p.status !== "listed" && p.status !== "pending") {
+      actions += `<button class="sm" onclick="removeLocal('${p.plugin_id}')">移除</button>`;
+    }
+  }
+  return `<div class="mkt${on ? "" : " off"}">
+    <div class="mkt-hd"><b>${esc(p.display_name)}</b>
+      <span class="${scope === "local" ? "tag local" : "tag plat"}">${esc(src)}</span>${state}</div>
+    <div class="mkt-s">${esc(p.summary || "")}</div>
+    <div class="mkt-meta">${esc(p.plugin_id)} · v${esc(p.plugin_version)}<br>权限 ${esc(perm)}</div>
+    ${caps ? `<div class="mkt-row">${caps}</div>` : ""}
+    <div class="mkt-row"><span class="growx"></span>${actions}</div>
+  </div>`;
+}
+
+function applicationsPanel(){
+  const apps = (MARKET.platform_applications || []).filter(a => a.status === "pending");
+  return `<div class="card">
+    <div class="card-hd"><span class="ttl">上架申请</span><span class="note">${apps.length} 条待审</span></div>
+    ${apps.length ? apps.map(a => `<div class="mkt-row" style="border-top:1px solid var(--line);padding:10px 0">
+        <div class="growx"><b>${esc(a.display_name)}</b>
+          <span class="tag">${esc(a.plugin_id)}@${esc(a.plugin_version)}</span>
+          <div class="mkt-meta">来自 ${esc(a.tenant)} · ${esc(a.at || "")}</div></div>
+        <input class="r-reason" data-pid="${esc(a.plugin_id)}" placeholder="驳回理由（可选）" style="width:168px;height:26px;font-size:11px;padding:0 8px">
+        <button class="sm" onclick="reviewPlugin('${a.plugin_id}','listed')">通过</button>
+        <button class="sm" onclick="reviewPlugin('${a.plugin_id}','rejected')">驳回</button>
+      </div>`).join("") :
+      '<div class="note">没有待审申请。商家上传后默认只在本机生效，点了「申请上架」才会到这里。</div>'}
+  </div>`;
+}
+
+function uploadPanel(){
+  return `<div class="card">
+    <div class="card-hd"><span class="ttl">上传本地插件</span>
+      <span class="note">P0 只校验声明与权限，不执行插件代码</span></div>
+    <div class="row" style="align-items:flex-end">
+      <div class="fld" style="flex:1;min-width:200px"><label>manifest.json</label>
+        <input type="file" id="up-manifest" accept=".json" style="height:34px;padding:5px 8px"></div>
+      <div class="fld" style="flex:1;min-width:200px"><label>入口文件（可选）</label>
+        <input type="file" id="up-entry" accept=".py,.js,.txt,.md" style="height:34px;padding:5px 8px"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" onclick="uploadPlugin()">校验并存入本地库</button>
+      <button onclick="downloadTemplate()">下载示例 manifest</button>
+      <button onclick="useDemoPlugin()">一键载入示例插件</button>
+    </div>
+    <div id="up-out" class="note" style="margin-top:10px"></div>
+  </div>`;
+}
+
+async function renderMarket(){
+  if (!MARKET) await fetchRegistry();
+  const sub = $("#mkt-sub");
+  sub.textContent = ROLE === "merchant"
+    ? "平台版只读，能改的只有我的本地副本；本地插件默认只在本机生效，申请上架后由平台审。"
+    : "平台库的上下架与启用只在这里改；商家侧改的是他自己的副本，不回流到这里。";
+  document.querySelectorAll("#mkt-tabs button").forEach(b => {
+    b.classList.toggle("on", b.dataset.kind === MKT_TAB);
+    b.onclick = () => { MKT_TAB = b.dataset.kind; renderMarket(); };
+  });
+  if (!MARKET) {
+    $("#mkt-grid").innerHTML = '<div class="note">注册中心没连上：先启动 index11_server.py。</div>';
+    $("#mkt-extra").innerHTML = "";
+    return;
+  }
+  const {platform, local} = cardsFor(MKT_TAB);
+  ["plugin", "connector", "skill"].forEach(k => {
+    const {platform: p, local: l} = cardsFor(k);
+    setBadge("n-k-" + k, p.length + l.length);
+  });
+  $("#mkt-scope").textContent = ROLE === "merchant"
+    ? `平台版 ${platform.length} 个（只读）· 我的本地 ${local.length} 个`
+    : `平台库 ${platform.length} 个 · 商家上架申请见下方`;
+  $("#mkt-grid").innerHTML = platform.map(p => marketCard(p, "platform")).join("") +
+    local.map(p => marketCard(p, "local")).join("") ||
+    '<div class="note">这一栏还没有条目。</div>';
+  $("#mkt-extra").innerHTML = ROLE === "merchant" ? uploadPanel() : applicationsPanel();
+}
+
+async function togglePlugin(pid, enabled){
+  try {
+    await postJSON("/api/registry/toggle", {role: ROLE, plugin_id: pid, enabled: enabled});
+    toast(enabled ? "已启用" : "已停用");
+    await reloadMarket();
+  } catch (e) { toast(e.message); }
+}
+
+async function applyListing(pid){
+  try {
+    await postJSON("/api/plugins/apply", {plugin_id: pid});
+    toast("已提交上架申请，等平台审");
+    await reloadMarket();
+  } catch (e) { toast(e.message); }
+}
+
+async function reviewPlugin(pid, decision){
+  const inp = document.querySelector(`.r-reason[data-pid="${pid}"]`);
+  const reason = inp ? inp.value.trim() : "";
+  try {
+    await postJSON("/api/plugins/review", {plugin_id: pid, decision: decision, reason: reason});
+    toast(decision === "listed" ? "已上架到平台库" : "已驳回");
+    await reloadMarket();
+  } catch (e) { toast(e.message); }
+}
+
+async function unlistPlugin(pid){
+  try {
+    await postJSON("/api/plugins/unlist", {plugin_id: pid});
+    toast("已从平台库下架，商家本地副本保留");
+    await reloadMarket();
+  } catch (e) { toast(e.message); }
+}
+
+async function removeLocal(pid){
+  try {
+    await postJSON("/api/registry/remove", {plugin_id: pid});
+    toast("已从本地库移除");
+    await reloadMarket();
+  } catch (e) { toast(e.message); }
+}
+
+function readText(file){
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = reject;
+    r.readAsText(file);
+  });
+}
+
+async function uploadPlugin(){
+  const out = $("#up-out");
+  const mEl = $("#up-manifest"), eEl = $("#up-entry");
+  if (!mEl.files[0]) { out.textContent = "先选一个 manifest.json"; return; }
+  let manifest;
+  try {
+    manifest = JSON.parse(await readText(mEl.files[0]));
+  } catch (e) { out.textContent = "manifest 不是合法 JSON"; return; }
+  const files = [];
+  if (eEl.files[0]) files.push({name: eEl.files[0].name, text: await readText(eEl.files[0])});
+  try {
+    const r = await postJSON("/api/plugins/upload", {manifest: manifest, files: files});
+    const msg = `已存入本地库（仅本机）：${esc(r.plugin.display_name)} · v${esc(r.plugin.plugin_version)}` +
+      (r.warnings && r.warnings.length ? `<br>${esc(r.warnings.join("；"))}` : "");
+    await reloadMarket();
+    const keep = $("#up-out");
+    if (keep) keep.innerHTML = msg;
+  } catch (e) {
+    out.innerHTML = `<span style="color:#b33">${esc(e.message)}</span>`;
+  }
+}
+
+const DEMO_MANIFEST = {
+  plugin_id: "o2.merchant.sizeprefill", plugin_version: "0.1.0", kind: "plugin",
+  display_name: "申报预填助手", summary: "按本店历史申报值预填包装最长边，只填表、不改结论。",
+  entry: "o2_merchant_sizeprefill:run", scope: "merchant", dsl: "opl-1",
+  permissions: ["read:memory:own", "write:prefill"],
+  reads: ["memory:own"], writes: ["prefill.package_longest_edge_mm"],
+  capabilities: ["prefill"]
+};
+const DEMO_ENTRY = `PLUGIN_ID = "o2.merchant.sizeprefill"
+
+def run(unit, memory):
+    return {"prefill": {"package_longest_edge_mm": (memory or {}).get("p95_longest_edge_mm")}}
+`;
+async function useDemoPlugin(){
+  const out = $("#up-out");
+  try {
+    const r = await postJSON("/api/plugins/upload",
+      {manifest: DEMO_MANIFEST, files: [{name: "o2_merchant_sizeprefill.py", text: DEMO_ENTRY}]});
+    const msg = `已存入本地库（仅本机）：${esc(r.plugin.display_name)} · v${esc(r.plugin.plugin_version)}` +
+      (r.warnings && r.warnings.length ? `<br>${esc(r.warnings.join("；"))}` : "");
+    await reloadMarket();
+    const keep = $("#up-out");
+    if (keep) keep.innerHTML = msg;
+  } catch (e) { out.innerHTML = `<span style="color:#b33">${esc(e.message)}</span>`; }
+}
+
+function downloadTemplate(){
+  const tpl = {
+    plugin_id: "o2.merchant.example", plugin_version: "0.1.0", kind: "plugin",
+    display_name: "示例插件", summary: "一句话说清它做什么，以及不改结论。",
+    entry: "example:run", scope: "merchant",
+    permissions: ["read:memory:own", "write:prefill"],
+    reads: ["memory:own"], writes: ["prefill.package_longest_edge_mm"],
+    capabilities: ["prefill"], dsl: "opl-1"
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(tpl, null, 2)],
+    {type: "application/json"}));
+  const a = document.createElement("a");
+  a.href = url; a.download = "manifest.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------- 模型与用量 ---------- */
+let MODEL_INFO = null;
+function fmtNum(n){ return Number(n || 0).toLocaleString("en-US"); }
+async function getJSON(path){
+  const res = await fetch(path);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) throw new Error(data.error || "请求失败");
+  return data;
+}
+let USAGE_FILTER = "all", USAGE_LIST = [];
+async function renderModel(){
+  try {
+    const d = await getJSON("/api/model");
+    MODEL_INFO = d; paintModel(d);
+  } catch (e) {
+    const out = $("#m-out");
+    if (out) out.innerHTML = `<span style="color:#b33">${esc(e.message)}</span>`;
+  }
+}
+function pickPreset(){
+  const c = (MODEL_INFO && MODEL_INFO.config) || {};
+  const p = (c.presets || []).find(x => x.id === $("#m-preset").value);
+  if (!p) return;
+  if (p.id !== "custom") {
+    if ($("#m-base")) $("#m-base").value = p.base_url;
+    if ($("#m-model")) $("#m-model").value = p.model;
+  }
+  if ($("#m-preset-note")) $("#m-preset-note").textContent = p.note || "";
+}
+function paintModel(d){
+  const c = d.config || {}, u = d.usage || {};
+  if ($("#m-base")) $("#m-base").value = c.base_url || "";
+  if ($("#m-model")) $("#m-model").value = c.model || "";
+  const presets = c.presets || [];
+  if ($("#m-preset")) {
+    $("#m-preset").innerHTML = presets.map(p =>
+      `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("");
+    $("#m-preset").value = presets.some(p => p.id === c.preset) ? c.preset : (presets.length ? "custom" : "");
+  }
+  const picked = presets.find(p => p.id === ($("#m-preset") || {}).value);
+  if ($("#m-preset-note") && picked) $("#m-preset-note").textContent = picked.note || "";
+  if ($("#m-key")) {
+    $("#m-key").value = "";
+    $("#m-key").placeholder = c.key_tail ? `已保存 ${c.key_tail}，留空不改` : "粘贴 API Key（只存服务端）";
+  }
+  const kindText = {real: "在线识图", mock: "模拟网关 · 不识别图片",
+                    custom: "自定义网关", none: "未配置"}[c.kind] || "";
+  $("#m-state").textContent = c.configured
+    ? `已配置 · ${c.model || "模型未填"}${kindText ? " · " + kindText : ""}`
+    : "未配置 · 走观察缓存";
+  const t = u.today || {}, tot = u.total || {};
+  const kpis = [
+    ["今日 tokens", fmtNum(t.total), `${fmtNum(t.prompt)} 输入 / ${fmtNum(t.completion)} 输出`, "today"],
+    ["今日请求", fmtNum(t.calls), t.failed ? `${t.failed} 次失败` : "失败 0", "today"],
+    ["累计 tokens", fmtNum(tot.total), `${fmtNum(tot.calls)} 次调用`, "all"],
+    ["累计失败", fmtNum(tot.failed), tot.calls ? `失败率 ${Math.round(tot.failed / tot.calls * 100)}%` : "还没有记录", "failed"],
+  ];
+  $("#m-kpis").innerHTML = kpis.map(([l, v, s, f]) =>
+    `<div class="kpi click${USAGE_FILTER === f ? " on" : ""}" onclick="setUsageFilter('${f}')" title="点开看明细">
+      <div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
+  const days = u.days || [];
+  const max = Math.max(1, ...days.map(x => Number(x.total) || 0));
+  $("#m-bars").innerHTML = days.map(x =>
+    `<div class="bar" title="${esc(x.date)} · ${fmtNum(x.total)} tokens · ${x.calls} 次"><div class="bt"><i class="${(x.total ? "" : "zero")}" style="height:${Math.max(2, Math.round((Number(x.total) || 0) / max * 76))}px"></i></div><u>${esc(String(x.date).slice(5))}</u></div>`).join("");
+  loadUsage();
+}
+async function loadUsage(){
+  try {
+    const d = await getJSON(`/api/model/usage?filter=${USAGE_FILTER}`);
+    USAGE_LIST = d.records || [];
+  } catch (e) {
+    USAGE_LIST = [];
+  }
+  paintUsage();
+}
+function setUsageFilter(f){
+  USAGE_FILTER = f;
+  paintModel(MODEL_INFO || {});
+  loadUsage();
+}
+function srcName(src){
+  return {test: "连接测试", observe: "识图 / 审核", build: "规则编译", gap: "缺证追问"}[src] || (src || "—");
+}
+function paintUsage(){
+  const fs = [["all", "全部"], ["today", "今日"], ["failed", "只看失败"]];
+  const fil = $("#m-filter");
+  if (fil) fil.innerHTML = fs.map(([k, l]) =>
+    `<button class="mchip${USAGE_FILTER === k ? " on" : ""}" onclick="setUsageFilter('${k}')">${l}</button>`).join("") +
+    `<span class="note" style="margin-left:auto">${USAGE_LIST.length} 条${USAGE_FILTER === "failed" ? "失败记录" : "记录"} · 点任意一行看详情</span>`;
+  let extra = "";
+  if (USAGE_FILTER === "failed" && USAGE_LIST.length) {
+    const by = {};
+    USAGE_LIST.forEach(r => {
+      const k = r.error || "失败";
+      by[k] = by[k] || {n: 0, last: r.ts, detail: r.error_detail, status: r.status};
+      by[k].n += 1;
+    });
+    extra = `<div class="card" style="margin:0 0 12px;border-left:3px solid #b33">
+      <div class="card-hd"><span class="ttl">失败分布</span><span class="note">按错误类型聚合</span></div>
+      ${Object.entries(by).map(([k, v]) => `<div class="mkt-row" style="border-top:1px solid var(--line);padding:8px 0">
+        <div class="growx"><b>${esc(k)}</b>${v.status ? ` <span class="tag">HTTP ${v.status}</span>` : ""}
+          <div class="note">最近 ${esc(String(v.last || "").replace("T", " "))}${v.detail ? " · " + esc(String(v.detail).slice(0, 100)) : ""}</div></div>
+        <span class="tag">${v.n} 次</span></div>`).join("")}
+    </div>`;
+  }
+  const rows = USAGE_LIST.map((r, i) => `<tr class="urow" onclick="openUsage(${i})" title="点开看这次调用的完整信息">
+    <td class="mono">${esc(String(r.ts || "").replace("T", " "))}</td>
+    <td class="mono">${esc(srcName(r.source))}</td>
+    <td class="mono">${esc(r.model || "—")}</td>
+    <td class="mono">${fmtNum(r.prompt_tokens)}</td>
+    <td class="mono">${fmtNum(r.completion_tokens)}</td>
+    <td class="mono">${fmtNum(r.total_tokens)}</td>
+    <td class="mono">${r.latency_ms != null ? fmtNum(r.latency_ms) + " ms" : "—"}</td>
+    <td><span class="chip ${r.ok ? "c-pass" : "c-fail"}">${r.ok ? "成功" : esc(r.error || "失败")}</span></td>
+  </tr>`).join("");
+  $("#m-table").innerHTML = extra + (rows ? `<table>
+    <thead><tr><th style="width:128px">时间</th><th style="width:92px">来源</th><th>模型</th>
+      <th style="width:62px">输入</th><th style="width:62px">输出</th><th style="width:72px">合计</th>
+      <th style="width:76px">耗时</th><th style="width:86px">结果</th></tr></thead>
+    <tbody>${rows}</tbody></table>`
+    : '<div class="note">还没有真实调用记录。当前若走观察缓存回放，不产生 token 用量；配好网关并跑一条自动识图就会出现在这里。</div>');
+}
+function openUsage(i){
+  const r = USAGE_LIST[i];
+  if (!r) return;
+  $("#u-title").textContent = `${r.ok ? "调用成功" : "调用失败"} · ${r.model || "—"}`;
+  const pairs = [
+    ["时间", String(r.ts || "").replace("T", " ")],
+    ["来源", srcName(r.source)],
+    ["网关", r.host || "—"],
+    ["模型", r.model || "—"],
+    ["结果", r.ok ? "成功" : (r.error || "失败")],
+    ["HTTP", r.status != null ? String(r.status) : "—"],
+    ["耗时", r.latency_ms != null ? fmtNum(r.latency_ms) + " ms" : "—"],
+    ["输入 tokens", fmtNum(r.prompt_tokens)],
+    ["输出 tokens", fmtNum(r.completion_tokens)],
+    ["合计 tokens", fmtNum(r.total_tokens)],
+    ["附图", r.images != null ? `${r.images} 张` : "—"],
+  ];
+  $("#u-body").innerHTML = `<div class="ugrid">${pairs.map(([k, v]) =>
+      `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("")}</div>` +
+    (r.ok ? "" : `<div class="uerr"><b>${esc(r.error || "调用失败")}</b>${r.status ? `（HTTP ${r.status}）` : ""}
+      <pre>${esc(r.error_detail || "网关没有返回更多细节。可检查 base_url 是否带 /v1、模型名是否存在、密钥是否过期。")}</pre></div>`) +
+    `<div class="note" style="margin-top:12px">原始账本记录</div>
+     <pre class="mono" style="margin:6px 0 0;font-size:11.5px;line-height:1.6;background:var(--mist);padding:10px;overflow:auto;max-height:180px">${esc(JSON.stringify(r, null, 1))}</pre>`;
+  $("#usage-modal").classList.remove("hide");
+}
+function closeUsage(){ $("#usage-modal").classList.add("hide"); }
+
+async function saveModel(){
+  const out = $("#m-out");
+  try {
+    const body = {preset: ($("#m-preset") || {}).value || "", base_url: $("#m-base").value.trim(),
+                  model: $("#m-model").value.trim(), api_key: $("#m-key").value.trim()};
+    await postJSON("/api/model/config", body);
+    out.textContent = "已保存到本地配置（config.local.json，不入库）；下次审核直接生效。";
+    await renderModel();
+  } catch (e) { out.innerHTML = `<span style="color:#b33">${esc(e.message)}</span>`; }
+}
+async function testModel(){
+  const out = $("#m-out");
+  out.textContent = "正在发一次最小请求…";
+  try {
+    const r = await postJSON("/api/model/test", {});
+    out.innerHTML = `连通 OK · ${esc(r.model)} · ${r.latency_ms} ms · 本次 ${fmtNum(r.usage.total_tokens)} tokens` +
+      (r.reply ? `　回复：${esc(r.reply)}` : "");
+    await renderModel();
+  } catch (e) {
+    out.innerHTML = `<span style="color:#b33">${esc(e.message)}</span>`;
+    await renderModel();
+  }
+}
+async function clearModelKey(){
+  try {
+    await postJSON("/api/model/config", {clear_key: true});
+    $("#m-out").textContent = "已清除本地密钥；没有环境变量注入时，识图会退回观察缓存。";
+    await renderModel();
+  } catch (e) { $("#m-out").innerHTML = `<span style="color:#b33">${esc(e.message)}</span>`; }
+}
+async function clearUsage(){
+  try {
+    await postJSON("/api/model/usage/clear", {});
+    toast("已清空本地用量账本");
+    await renderModel();
+  } catch (e) { toast(e.message); }
+}
+
+function renderSessionChips(){
+  const el = $("#d-plugins"), note = $("#sess-note");
+  if (!el) return;
+  if (!MARKET) { el.innerHTML = '<span class="note">插件市场加载后可选</span>'; return; }
+  const platform = MARKET.platform.filter(p =>
+    (p.kind === "plugin" || p.kind === "skill") &&
+    (ROLE === "merchant" ? (p.local_enabled !== false) : !!p.enabled));
+  const local = ROLE === "merchant"
+    ? MARKET.merchant.local_plugins.filter(p => p.enabled && p.status !== "rejected") : [];
+  const all = [...platform, ...local];
+  if (note) note.textContent = "P0：只记录本次会话启用哪些，插件暂不参与判定";
+  el.innerHTML = all.length ? all.map(p =>
+    `<button class="mchip${SESS[p.plugin_id] ? " on" : ""}" onclick="toggleSession('${p.plugin_id}')">${esc(p.display_name)}</button>`
+  ).join("") : '<span class="note">没有已启用的插件，去插件市场开一个</span>';
+}
+
+function toggleSession(pid){ SESS[pid] = !SESS[pid]; renderSessionChips(); }
+
+
+/* ---------- 数据看板 ---------- */
+const VZ = {pass: "#0e9f6e", rej: "#d92d20", amb: "#b54708"};
+const REASON_INFO = {
+  requirement_not_met: ["硬性不符", "按驳回条款改货物、包装或证明文件；改完只重跑这一条"],
+  all_requirements_met: ["全部满足", "不用动"],
+  insufficient_evidence: ["证据不足", "按待补清单补拍或补件，补完重跑"],
+  rule_not_applicable: ["规则不适用", "在申报里写清不适用的理由"],
+  undefined_size_threshold: ["阈值未定义", "补材料也判不了，等平台给口径"],
+  withdrawal_before_issue: ["签发前撤回", "等平台口径，先挂待补"]
+};
+let MET = null;
+
+function pctOf(n, d){ return d ? Math.round(n / d * 1000) / 10 : 0; }
+function secs(ms){ return ms ? (ms / 1000).toFixed(1) + "s" : "—"; }
+
+function vzStack(parts, clickable){
+  const total = parts.reduce((a, p) => a + p.n, 0) || 1;
+  return `<div class="vz-sbar">${parts.filter(p => p.n).map(p =>
+    `<i style="width:${(p.n / total * 100).toFixed(2)}%;background:${p.c};${clickable && p.k ? "cursor:pointer" : ""}"
+       ${clickable && p.k ? `onclick="vzDrill('${p.k}')"` : ""}
+       title="${esc(p.l)} ${p.n}${clickable ? " · 点击查看" : ""}"></i>`).join("")}</div>`;
+}
+function vzLegend(parts){
+  const total = parts.reduce((a, p) => a + p.n, 0) || 1;
+  return `<div class="vz-leg">${parts.map(p =>
+    `<span><b style="background:${p.c}"></b>${esc(p.l)} ${p.n} · ${pctOf(p.n, total)}%</span>`).join("")}</div>`;
+}
+function vzBars(rows, max){
+  const top = Math.max(1, max || 0);
+  return rows.map(row => {
+    const seg = (row.seg || []).map(x => x.n ?
+      `<i style="width:${(x.n / top * 100).toFixed(2)}%;background:${x.c}" title="${esc(x.l)} ${x.n}"></i>` : "").join("");
+    return `<div class="vz-hrow">
+      <div><div class="vz-hname">${esc(row.name)}</div><div class="vz-htxt">${esc(row.title || "")}</div></div>
+      <div class="vz-htrack">${seg}</div>
+      <div class="vz-hnum">${row.total}</div>
+    </div>`;
+  }).join("");
+}
+function vzCols(buckets){
+  const max = Math.max(1, ...buckets.map(b => b.count));
+  return `<div class="vz-cols">${buckets.map(b => `
+    <div class="vz-col">
+      <div class="n">${b.count}</div>
+      <div style="width:100%;height:${Math.max(2, b.count / max * 82)}%;display:flex;align-items:flex-end">
+        <i style="height:100%;width:100%"></i></div>
+      <div class="l">${esc(b.label)}</div>
+    </div>`).join("")}</div>`;
+}
+const VZ_LABEL = {pass: ["通过", VZ.pass], reject: ["驳回", VZ.rej], ambiguous: ["待补", VZ.amb]};
+let DRILL_KEY = null;
+
+function vzDonutSvg(L){
+  const total = L.pass + L.reject + L.ambiguous || 1;
+  const pt = (r, deg) => {
+    const a = (deg - 90) * Math.PI / 180;
+    return [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
+  };
+  let acc = 0;
+  const arcs = ["pass", "reject", "ambiguous"].map(k => {
+    const n = L[k];
+    if (!n) return "";
+    const a0 = acc / total * 360, a1 = (acc + n) / total * 360; acc += n;
+    const [lab, color] = VZ_LABEL[k];
+    const [x1, y1] = pt(50, a0), [x2, y2] = pt(50, a1);
+    const [x3, y3] = pt(36, a1), [x4, y4] = pt(36, a0);
+    const large = (a1 - a0) > 180 ? 1 : 0;
+    const d = `M ${x1.toFixed(2)} ${y1.toFixed(2)} A 50 50 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}
+      L ${x3.toFixed(2)} ${y3.toFixed(2)} A 36 36 0 ${large} 0 ${x4.toFixed(2)} ${y4.toFixed(2)} Z`;
+    return `<path class="seg" d="${d.replace(/\s+/g, " ")}" fill="${color}" onclick="vzDrill('${k}')">
+      <title>${lab} ${n} 个单元 · 点击查看</title></path>`;
+  }).join("");
+  return `<div class="vz-donut2"><svg viewBox="0 0 100 100">${arcs}</svg>
+    <div class="mid"><b>${pctOf(L.pass, total)}%</b><em>通过率</em></div></div>`;
+}
+
+function vzDrill(key){
+  const host = $("#vz-drill-body");
+  if (!host || !MET) return;
+  if (DRILL_KEY === key) { vzCloseDrill(); return; }
+  DRILL_KEY = key;
+  const [lab] = VZ_LABEL[key] || [key];
+  const rows = (MET.units || []).filter(u => String(u.label) === key);
+  host.innerHTML = `<div class="vz-drill">
+    <div class="vz-drill-hd">
+      <span class="ttl">${lab} · ${rows.length} 个单元</span>
+      <span class="note">${key === "ambiguous" ? "每条写清补什么；规则缺口补不了" : key === "reject" ? "按条款改货或改文件，改完只重跑这一条" : "这一批已经可以放行"} · 列表可滚动</span>
+      <button class="sm" style="margin-left:auto" onclick="vzCloseDrill()">收起</button>
+    </div>
+    <div class="vz-drill-list">
+    ${rows.map(u => {
+      const g = (u.gaps || []).map(x => `<span class="supply">补：${esc(x.item)} — ${esc(x.supply)}</span>`).join("");
+      const tag = ROLE === "platform" && u.gold_label && u.gold_label !== u.label
+        ? `<span class="tag" style="margin-left:6px">参考 ${esc(u.gold_label)}</span>` : "";
+      return `<div class="vz-drill-row">
+        <span class="u" title="${esc(u.id)}">${esc(String(u.id).slice(0, 10))}…</span>
+        <span class="r">${esc(u.rule)} ${esc(u.rule_version)}</span>
+        <span class="w"><b>${esc(u.reason || "")}</b>${tag}${g}</span></div>`;
+    }).join("")}
+    </div>
+  </div>`;
+  host.scrollIntoView({block: "nearest", behavior: "smooth"});
+}
+function vzCloseDrill(){
+  DRILL_KEY = null;
+  const host = $("#vz-drill-body");
+  if (host) host.innerHTML = "";
+}
+
+function sourceLine(m){
+  const src = m.source || {};
+  return `实测文件 ${esc(src.predictions || "未找到")} · 模型 ${esc(src.model || "—")} · 量于 ${esc(src.measured_at || "—")} · ${m.total} 个单元 · 执行失败 ${m.errors}`;
+}
+
+async function fetchMetrics(){
+  if (MET) return MET;
+  const r = await fetch("/api/metrics");
+  MET = await r.json();
+  return MET;
+}
+
+function renderCharts(){
+  DRILL_KEY = null;
+  const body = $("#charts-body");
+  $("#charts-sub").textContent = ROLE === "merchant"
+    ? "我这批送审：过几个、被谁拦、补什么能过。"
+    : "这一批怎么被判、被哪条规则拦、卡在什么地方。";
+  body.innerHTML = '<div class="card"><div class="note">正在读实测数据…</div></card>';
+  fetchMetrics().then(m => {
+    if (!m || !m.ok) {
+      body.innerHTML = '<div class="card"><div class="note">还没有可用的实测预测。先在审核台跑一轮，或确认 <code>output/runs/</code> 下有 64 单元预测文件。</div></card>';
+      return;
+    }
+    body.innerHTML = ROLE === "merchant" ? merchantDash(m) : platformDash(m);
+  }).catch(e => { body.innerHTML = `<div class="card"><div class="note">看板数据取不到：${esc(e.message)}</div></card>`; });
+}
+
+function platformDash(m){
+  const L = m.labels, A = m.accuracy, G = m.gaps;
+  const rules = m.rules.slice(0, 8);
+  const reasons = m.reasons.filter(r => r.code !== "all_requirements_met").slice(0, 6);
+  const ruleRows = rules.map(r => ({name: r.rule_id, title: r.title, total: r.total,
+    seg: [{n: r.reject, c: VZ.rej, l: "驳回"}, {n: r.ambiguous, c: VZ.amb, l: "待补"},
+          {n: r.pass, c: VZ.pass, l: "通过"}]}));
+  const reasonRows = reasons.map(r => {
+    const color = ["insufficient_evidence", "undefined_size_threshold", "withdrawal_before_issue"].includes(r.code) ? VZ.amb
+                : r.code === "rule_not_applicable" ? VZ.pass : VZ.rej;
+    return {name: (REASON_INFO[r.code] || [r.code])[0], title: r.code, total: r.count,
+            seg: [{n: r.count, c: color, l: r.code}]};
+  });
+  const kpi = `<div class="kpis">
+    <div class="kpi"><div class="l">送审单元</div><div class="v">${m.total}</div><div class="note">公开集实测</div></div>
+    <div class="kpi"><div class="l">通过</div><div class="v">${L.pass}</div><div class="note">${pctOf(L.pass, m.total)}%</div></div>
+    <div class="kpi"><div class="l">驳回</div><div class="v">${L.reject}</div><div class="note">${pctOf(L.reject, m.total)}%</div></div>
+    <div class="kpi"><div class="l">待补</div><div class="v">${L.ambiguous}</div><div class="note">${pctOf(L.ambiguous, m.total)}%</div></div>
+  </div>`;
+  const cConclusion = `<div class="card">
+      <div class="card-hd"><span class="ttl">结论构成</span><span class="note">n=${m.total}</span></div>
+      ${vzStack([{n:L.pass,c:VZ.pass,l:"通过",k:"pass"},{n:L.reject,c:VZ.rej,l:"驳回",k:"reject"},{n:L.ambiguous,c:VZ.amb,l:"待补",k:"ambiguous"}], true)}
+      <div class="vz-leg">${[{n:L.pass,c:VZ.pass,l:"通过",k:"pass"},{n:L.reject,c:VZ.rej,l:"驳回",k:"reject"},{n:L.ambiguous,c:VZ.amb,l:"待补",k:"ambiguous"}].map(p =>
+        `<span style="cursor:pointer" onclick="vzDrill('${p.k}')"><b style="background:${p.c}"></b>${p.l} ${p.n} · ${pctOf(p.n, m.total)}% <em style="font-style:normal;color:var(--muted)">›</em></span>`).join("")}</div>
+      <div class="note" style="margin-top:8px">逐段可点：点「通过」看这 ${L.pass} 个为什么放行，点「驳回」看各自驳回理由，点「待补」看补什么。</div>
+      <div class="note" style="margin-top:12px">与参考答案逐条比对：label ${A.label}/${A.n}（${pctOf(A.label, A.n)}%）· applicability ${A.applicability}/${A.n}。这是拿公开集做的复盘，不等于线上准确率承诺。</div>
+      <div class="vz-actions">这批用到 <b>${m.rules.length}</b> 条规则，最集中的 <b>${rules[0] ? rules[0].rule_id : "—"}</b> 占 ${rules[0] ? rules[0].total : 0} 个单元（${rules[0] ? pctOf(rules[0].total, m.total) : 0}%）；另有 ${m.applicability.not_applicable} 个单元规则不适用，直接通过。</div>
+    </div>`;
+  const cReasons = `<div class="card">
+      <div class="card-hd"><span class="ttl">原因码分布</span><span class="note">驳回与待补</span></div>
+      ${vzBars(reasonRows, Math.max(...reasonRows.map(r => r.total)))}
+    </div>`;
+  const cRules = `<div class="card">
+      <div class="card-hd"><span class="ttl">规则命中 Top 8</span><span class="note">按单元数</span></div>
+      <div class="vz-leg"><span><b style="background:${VZ.rej}"></b>驳回</span><span><b style="background:${VZ.amb}"></b>待补</span><span><b style="background:${VZ.pass}"></b>通过</span></div>
+      <div style="margin-top:10px">${vzBars(ruleRows, Math.max(...ruleRows.map(r => r.total)))}</div>
+    </div>`;
+  const cGaps = `<div class="card">
+      <div class="card-hd"><span class="ttl">缺口构成</span><span class="note">只覆盖 ambiguous</span></div>
+      <div class="vz-big">
+        <div><b>${G.evidence}</b><span>证据缺口 · 可补</span></div>
+        <div><b>${G.rule}</b><span>规则缺口 · 补不了</span></div>
+      </div>
+      ${G.items.filter(i => !i.can_resolve).slice(0, 4).map(i =>
+        `<div class="vz-gapitem"><span class="r">${esc(i.rule)}</span>
+          <span class="t">${esc(i.item)}<br><span class="note">${esc(i.supply)}</span></span>
+          <span class="c">${i.count} 条</span></div>`).join("") || '<div class="note">这一批没有规则缺口。</div>'}
+      ${G.items.filter(i => i.can_resolve).slice(0, 3).map(i =>
+        `<div class="vz-gapitem"><span class="r">${esc(i.rule)}</span>
+          <span class="t">${esc(i.item)}　<span class="note">${esc(i.supply)}</span></span>
+          <span class="c">${i.count} 条</span></div>`).join("")}
+      <div class="note" style="margin-top:10px">证据缺口共 ${G.evidence} 条，补什么写在商家侧「待补清单」；规则缺口不是材料能解的，标着等口径。</div>
+    </div>`;
+  const cLatency = `<div class="card">
+      <div class="card-hd"><span class="ttl">出结论耗时</span><span class="note">含识图调用</span></div>
+      ${vzCols(m.latency.buckets)}
+      <div class="note" style="margin-top:10px">中位 ${secs(m.latency.p50)} · P90 ${secs(m.latency.p90)} · 最长 ${secs(m.latency.max)}（n=${m.latency.n}）</div>
+    </div>`;
+  const cSource = `<div class="card">
+      <div class="card-hd"><span class="ttl">数据口径</span></div>
+      <div class="note" style="line-height:1.9">${sourceLine(m)}<br>
+        这一页是公开开发集 64 单元的复盘，不是平台全量流水；商家侧看到的是同一批数据的商家视角，不是另一位商家的数据。<br>
+        聚合由 <code>dashboard.py</code> 现算（结论、规则命中、原因码、缺口、耗时），页面不写死数字。</div>
+    </div>`;
+  return kpi + `<div class="vz-grid">${cConclusion}${cReasons}${cRules}${cGaps}${cLatency}${cSource}</div>
+    <div id="vz-drill-body" class="vz-drill-host"></div>`;
+}
+
+function merchantDash(m){
+  const L = m.labels, G = m.gaps;
+  const rules = m.rules.filter(r => r.reject > 0).sort((a, b) => b.reject - a.reject).slice(0, 6);
+  const ruleRows = rules.map(r => ({name: r.rule_id, title: r.title, total: r.reject,
+    seg: [{n: r.reject, c: VZ.rej, l: "驳回"}]}));
+  const reasons = m.reasons.filter(r => !["all_requirements_met", "rule_not_applicable"].includes(r.code) && r.count > 0);
+  const items = G.items.filter(i => i.can_resolve).slice(0, 8);
+  const blocked = G.items.filter(i => !i.can_resolve);
+  return `<div class="card">
+    <div class="card-hd"><span class="ttl">这批送审的结果</span><span class="note">n=${m.total}</span></div>
+    <div class="vz-hero">
+      ${vzDonutSvg(L)}
+      <div>
+        <div class="vz-legend2">
+          <div class="click" onclick="vzDrill('pass')"><b style="background:${VZ.pass}"></b><span>通过</span><span class="n">${L.pass} · ${pctOf(L.pass, m.total)}% <em class="go" style="font-style:normal">查看 ›</em></span></div>
+          <div class="click" onclick="vzDrill('reject')"><b style="background:${VZ.rej}"></b><span>驳回</span><span class="n">${L.reject} · ${pctOf(L.reject, m.total)}% <em class="go" style="font-style:normal">查看 ›</em></span></div>
+          <div class="click" onclick="vzDrill('ambiguous')"><b style="background:${VZ.amb}"></b><span>待补</span><span class="n">${L.ambiguous} · ${pctOf(L.ambiguous, m.total)}% <em class="go" style="font-style:normal">查看 ›</em></span></div>
+        </div>
+        <div class="vz-actions">${L.reject} 条驳回是硬性不符，要改货物、包装或证明文件；${L.ambiguous} 条待补里 <b>${G.evidence}</b> 条补材料能改判，<b>${G.rule}</b> 条是平台还没给口径，补材料也解不开。</div>
+      </div>
+    </div>
+    <div id="vz-drill-body"></div>
+    <div class="note" style="margin-top:12px">演示批次：公开开发集 64 单元（${esc(m.source.model)} · ${esc(m.source.measured_at)}）。接真实店铺后换成你的送审流水。</div>
+  </div>
+  <div class="vz-grid">
+    <div class="card">
+      <div class="card-hd"><span class="ttl">我被哪条规则拦</span><span class="note">只算驳回</span></div>
+      ${vzBars(ruleRows, Math.max(...ruleRows.map(r => r.total)))}
+    </div>
+    <div class="card">
+      <div class="card-hd"><span class="ttl">驳回原因 → 怎么改</span></div>
+      ${reasons.map(r => {
+        const info = REASON_INFO[r.code] || [r.code, ""];
+        return `<div class="vz-gapitem"><span class="r">${r.count}</span>
+          <span class="t"><b>${esc(info[0])}</b>　${esc(info[1])}<br><span class="note">${esc(r.code)}</span></span></div>`;
+      }).join("")}
+    </div>
+    <div class="card vz-span2">
+      <div class="card-hd"><span class="ttl">待补清单</span><span class="note">补哪一件、补什么</span></div>
+      ${items.length ? items.map(i => `
+        <div class="vz-gapitem"><span class="r">${esc(i.rule)}</span>
+          <span class="t"><b>${esc(i.item)}</b>　${esc(i.supply)}</span>
+          <span class="c">${i.count} 条</span></div>`).join("") : '<div class="note">这批没有可补的证据缺口。</div>'}
+      ${blocked.length ? `<div class="note" style="margin-top:12px;color:var(--amb)">另有 ${blocked.reduce((a, b) => a + b.count, 0)} 条卡在规则口径（${blocked.map(i => esc(i.rule)).join("、")}）：补材料也没用，等平台定义。</div>` : ""}
+    </div>
+  </div>`;
+}
+
+
+/* ---------- 侧栏折叠 ---------- */
+const FOLD_KEY = "o2.aside.folded";
+function applyAside(folded){
+  document.body.classList.toggle("nav-folded", !!folded);
+  const fab = $("#fold-fab");
+  if (fab) fab.classList.toggle("hide", !folded);
+  try { localStorage.setItem(FOLD_KEY, folded ? "1" : "0"); } catch (e) {}
+}
+function toggleAside(){ applyAside(!document.body.classList.contains("nav-folded")); }
+
 /* ---------- 启动 ---------- */
 S.built = {};
+const usageModal = $("#usage-modal");
+if (usageModal) usageModal.onclick = ev => { if (ev.target === usageModal) closeUsage(); };
+document.querySelectorAll("#role-modal .role-card").forEach(b => {
+  b.onclick = () => enterRole(b.dataset.role);
+});
 renderRules();
 renderBuild();
-$("#n-rules").textContent = $("#n-policies").textContent = String(POLICIES.size);
+setBadge("n-rules", POLICIES.size); setBadge("n-policies", POLICIES.size);
 initDesk();
-go("desk");
+applyAside(localStorage.getItem(FOLD_KEY) === "1");
+bootstrapRole();
 if (location.protocol === "file:") {
   $("#d-service").innerHTML = '当前可浏览规则与公开示例。审核请打开 <a href="http://127.0.0.1:8765/index11.html">本地审核台</a>。';
 } else {

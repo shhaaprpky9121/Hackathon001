@@ -1,12 +1,26 @@
 {
  "facts": {
-  "same_label": true
+  "same_label": null
  },
  "evidence": [
   {
    "material_index": 0,
-   "fact": "型号：EDU-753 与材料编号：QLAB-753826 位于同一白色矩形标签内，标签具有灰色可辨认边界。"
+   "fact": "型号与材料编号同处白色标签内，但标签左边与上边被灰色遮挡块压盖、型号首字被裁切，边界不可辨。"
   }
  ],
- "source": "model"
+ "source": "model+manual_review",
+ "review": {
+  "by": "manual_review",
+  "reviewed_at": "2026-12-08",
+  "unit": "u15856353b26e87c3765190d08c92d882",
+  "rule": "R021@3.0",
+  "before": {
+   "same_label": true
+  },
+  "after": {
+   "same_label": null
+  },
+  "reason": "标签左边与上边被灰色遮挡块压盖，型号首字被裁切，边界不可辨；按 R021 label_conditions『字段或标签边界不可辨』应为 ambiguous，故 same_label 由 true 改为 null。",
+  "source_ref": "03_公开开发集 reference_predictions.jsonl 同单元 label=ambiguous, applicability=applicable"
+ }
 }

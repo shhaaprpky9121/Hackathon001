@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import subprocess
+import time
 import urllib.request
 from pathlib import Path
 
@@ -327,7 +328,9 @@ def observe(task, policy, input_dir, model):
             with urllib.request.urlopen(request, timeout=300) as response:
                 result = json.load(response)
         except (OSError, ValueError) as err:
+            # 网关偶发 5xx/限流：退一下再试，别把一次抖动直接变成整条 error
             last_error = ObservationError("observation_gateway_failed")
+            time.sleep(2)
             continue
         try:
             record = _extract_json(result["choices"][0]["message"]["content"])

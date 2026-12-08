@@ -1,0 +1,7 @@
+{
+ "image_sha256": "3d790b60a31ffbaf10c78cd4576058409a31b834f43a16981fa0b565a969f7b0",
+ "text": "证明文件 / 完整组件对应矩阵    档案 603550\n组件编号为行，型号为列。网格内每个黑点表示一条对应记录。\n空白表示无记录；斜纹单元格不可读。不能假设图中记录一定符合申报。\nP487    P213    P253\nT3\nT2\nT1\n练习资料·图例只解释记录表达，不改变审核规则",
+ "model": "deepseek-flash",
+ "source": "vision_transcribe",
+ "image": "ff1699fdac0247067a5227df01097ebbc.png"
+}

@@ -65,15 +65,23 @@ def rule_text_of(entry):
 
 # ---------------------------------------------------------------- build
 def cmd_build(a):
-    manifest = build_mod.build(a.out, rules_path=a.rules, config_path=a.config)
+    manifest = build_mod.build(a.out, rules_path=a.rules, config_path=a.config,
+                               compile_mode=getattr(a, "compile_mode", "off"),
+                               compile_rules=getattr(a, "compile_rules", None),
+                               compile_fixture=getattr(a, "compile_facts", None),
+                               allow_contract_change=getattr(a, "allow_contract_change", False))
     print(f"产物目录：{a.out}")
     print(f"规则条目：{len(manifest['entries'])}")
+    mode = getattr(a, "compile_mode", "off")
+    if mode != "off":
+        print(f"编译报告：{a.out / 'compile_report.json'}（mode={mode}）")
     return 0
 
 
 # ---------------------------------------------------------------- infer
 def cmd_infer(a):
-    infer_mod.run(a.artifacts, a.input, getattr(a, "facts", None), a.out)
+    infer_mod.run(a.artifacts, a.input, getattr(a, "facts", None), a.out,
+                  getattr(a, "gaps", None))
     n = sum(1 for _ in read_rows(a.out))
     print(f"预测条目：{n} -> {a.out}")
     return 0
@@ -317,6 +325,19 @@ def main(argv=None):
         if name == "infer":
             sp.add_argument("--facts", type=Path, default=None,
                             help="可选：结构化事实 JSONL；不给则识图")
+            sp.add_argument("--gaps", type=Path, default=None,
+                            help="可选：缺证追问侧车 JSONL；只在 ambiguous 时写，不改变预测字段")
+        if name == "build":
+            sp.add_argument("--compile", dest="compile_mode", default="off",
+                            choices=["off", "shadow", "apply"],
+                            help="off=手写参数（默认，产物不变）；shadow=只出编译报告；"
+                                 "apply=闸门全过的规则用模型编译的参数替换")
+            sp.add_argument("--compile-rules", default=None,
+                            help="只编译这些规则，逗号分隔，例如 R022,R055")
+            sp.add_argument("--compile-facts", type=Path, default=None,
+                            help="可选：facts fixture JSONL，提供则跑行为闸")
+            sp.add_argument("--allow-contract-change", action="store_true",
+                            help="允许 facts 字段表变化（会使观察缓存失效）")
     args = parser.parse_args(argv)
     return COMMANDS[args.command][0](args) or 0
 

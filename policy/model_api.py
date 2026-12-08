@@ -11,11 +11,96 @@
 import base64
 import json
 import os
+import time
+import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 MIME = {"image/png": "image/png", "image/jpeg": "image/jpeg",
         "image/webp": "image/webp", "image/gif": "image/gif"}
+USAGE_FILE = Path(os.environ.get("O2_USAGE_FILE") or (Path(__file__).resolve().parent.parent / "var" / "model_usage.jsonl"))
+
+
+def record_usage(entry):
+    """一笔模型调用的用量记录（追加 JSONL，密钥与图片不进日志）。"""
+    entry.setdefault("id", uuid.uuid4().hex[:12])
+    entry.setdefault("ts", time.strftime("%Y-%m-%dT%H:%M:%S"))
+    entry.setdefault("source", "observe")
+    try:
+        USAGE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with USAGE_FILE.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def _usage_of(obj):
+    u = (obj or {}).get("usage") or {}
+    prompt = int(u.get("prompt_tokens") or 0)
+    completion = int(u.get("completion_tokens") or 0)
+    total = int(u.get("total_tokens") or (prompt + completion))
+    return prompt, completion, total
+
+
+def usage_records():
+    if not USAGE_FILE.is_file():
+        return []
+    out = []
+    for line in USAGE_FILE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(item, dict):
+            out.append(item)
+    return out
+
+
+def usage_summary(days=7):
+    """按本地日期聚合：今日、累计、近 N 日、最近 20 笔。"""
+    records = usage_records()
+    today = time.strftime("%Y-%m-%d")
+    by_day = {}
+    for day in range(days - 1, -1, -1):
+        stamp = time.strftime("%Y-%m-%d", time.localtime(time.time() - day * 86400))
+        by_day[stamp] = {"date": stamp, "prompt": 0, "completion": 0, "total": 0, "calls": 0, "failed": 0}
+    agg = {"prompt": 0, "completion": 0, "total": 0, "calls": len(records),
+           "failed": sum(1 for r in records if not r.get("ok"))}
+    day_agg = {"prompt": 0, "completion": 0, "total": 0, "calls": 0, "failed": 0}
+    for rec in records:
+        prompt = int(rec.get("prompt_tokens") or 0)
+        completion = int(rec.get("completion_tokens") or 0)
+        total = int(rec.get("total_tokens") or 0)
+        agg["prompt"] += prompt; agg["completion"] += completion; agg["total"] += total
+        stamp = str(rec.get("ts") or "")[:10]
+        bucket = by_day.get(stamp)
+        if bucket is not None:
+            bucket["prompt"] += prompt; bucket["completion"] += completion
+            bucket["total"] += total; bucket["calls"] += 1
+            if not rec.get("ok"):
+                bucket["failed"] += 1
+        if stamp == today:
+            day_agg["prompt"] += prompt; day_agg["completion"] += completion
+            day_agg["total"] += total; day_agg["calls"] += 1
+            if not rec.get("ok"):
+                day_agg["failed"] += 1
+    return {
+        "today": day_agg,
+        "total": agg,
+        "days": [by_day[k] for k in sorted(by_day)],
+        "recent": list(reversed(records[-20:])),
+    }
+
+
+def clear_usage():
+    try:
+        USAGE_FILE.unlink()
+    except FileNotFoundError:
+        pass
 
 
 def configured():
@@ -53,12 +138,13 @@ def _material_content(task, inputdir, max_images=12):
     return content
 
 
-def call(prompt, task=None, inputdir=None, model=None, timeout=300):
+def call(prompt, task=None, inputdir=None, model=None, timeout=300, source="observe"):
     base = os.environ.get("OPENAI_BASE_URL")
     if not base:
         raise RuntimeError("gateway_not_configured")
     if not model:
         raise RuntimeError("model_not_configured")
+    t0 = time.time()
 
     content = [{"type": "text", "text": prompt}]
     if task is not None and inputdir is not None:
@@ -77,6 +163,27 @@ def call(prompt, task=None, inputdir=None, model=None, timeout=300):
         headers={"Content-Type": "application/json",
                  "Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "")},
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        obj = json.load(resp)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            obj = json.load(resp)
+    except Exception as err:
+        status, detail = None, str(err)[:300]
+        if isinstance(err, urllib.error.HTTPError):
+            status = err.code
+            try:
+                detail = err.read().decode("utf-8", "ignore")[:300]
+            except Exception:
+                pass
+        record_usage({"model": model, "host": base.split("//")[-1].split("/")[0],
+                      "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+                      "images": len(content) - 1, "ok": False, "status": status,
+                      "latency_ms": int((time.time() - t0) * 1000),
+                      "error": type(err).__name__, "error_detail": detail,
+                      "source": source})
+        raise
+    prompt_tokens, completion_tokens, total_tokens = _usage_of(obj)
+    record_usage({"model": model, "host": base.split("//")[-1].split("/")[0],
+                  "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
+                  "total_tokens": total_tokens, "images": len(content) - 1, "ok": True,
+                  "latency_ms": int((time.time() - t0) * 1000), "source": source})
     return obj["choices"][0]["message"]["content"]

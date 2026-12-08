@@ -15,9 +15,11 @@ ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 NAME = "O2_提交包"
 
-INCLUDE_DIRS = ["policy", "artifacts", "plugins", "产品审核台", "output"]
+INCLUDE_DIRS = ["policy", "artifacts", "plugins", "产品审核台", "output", "tools"]
 INCLUDE_FILES = [
     "index11.html", "index11_server.py", "index11-data.js", "report_data.js",
+    # 服务端 import 的三个根模块，缺一个服务就起不来
+    "dashboard.py", "plugin_registry.py", "model_settings.py",
     "output/README_提交.md",
     "output/requirements.txt",
     "规则台账_62行判定口径补全.xlsx",

@@ -37,11 +37,21 @@ PLUGIN_IDS = {"quality": "o2.quality", "evidence": "o2.evidence"}
 
 
 def newest_run():
-    """本引擎最新一轮公开集预测；找不到才回退官方参考（并在页面如实标注）。"""
+    """本引擎最新一轮公开集预测；找不到才回退官方参考（并在页面如实标注）。
+
+    只认跑满整个批次的文件：调试留下的局部跑测（gaps 之类）单元数不够，不能当评测依据。
+    """
     cands = [p for p in RUNS.glob("公开集64单元_*.jsonl") if "评分" not in p.name]
-    if not cands:
+    cands.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+    want = len([line for line in open(INPUTS, encoding="utf-8") if line.strip()])
+    p = None
+    for cand in cands:
+        rows = [line for line in open(cand, encoding="utf-8") if line.strip()]
+        if len(rows) == want:
+            p = cand
+            break
+    if p is None:
         return DATA / "reference_predictions.jsonl", "官方参考预测（未找到本引擎跑测）"
-    p = max(cands, key=lambda x: x.stat().st_mtime)
     when = datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
     return p, f"本引擎真实跑测 · {p.name} · {when}"
 

@@ -10,6 +10,8 @@
 无法核验（纯图片无 OCR、PDF 抽不出文字）时如实记 unverifiable，
 宁可少报一条已核验，也不虚报一条已支持。
 """
+import hashlib
+import json
 import os
 import re
 
@@ -43,11 +45,66 @@ def _tokens(text):
     return [s for s in _CJK.findall(t)] + [s.lower() for s in _ALNUM.findall(t)]
 
 
+# 「硬字面」：能拿去跟图片文字层逐字对的东西——编号、带数字的型号、日期
+_HARD = (
+    re.compile(r"QLAB-\d{6}"),
+    re.compile(r"[A-Za-z]{1,6}-\d{2,8}"),
+    re.compile(r"\d{4}-\d{2}-\d{2}"),
+    re.compile(r"\d{5,}"),
+)
+# 判断型表述：说「没有」「同一」「位于」这类，靠比对字面验不了，只能看图理解
+_VERDICT_WORDS = ("未见", "没有", "未出现", "无“", "同一", "位于", "=true", "=false")
+
+
+def _hard_literals(fact):
+    """能从图上逐字对上的片段；一个都没有就是判断型事实，不该报 supported/unsupported。"""
+    found = []
+    for pattern in _HARD:
+        for hit in pattern.findall(str(fact or "")):
+            if hit not in found:
+                found.append(hit)
+    return found
+
+
 def _resolve(rel_path, base):
     if not rel_path or not base:
         return None
     p = os.path.normpath(os.path.join(base, rel_path))
     return p if os.path.exists(p) else None
+
+
+def _ocr_root(explicit):
+    """图片文字层的缓存目录：显式传入 > 环境变量 > 仓库 policy/.ocr_cache。"""
+    if explicit:
+        return explicit
+    env = os.environ.get("O2_OCR_CACHE")
+    if env:
+        return env
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(os.path.dirname(os.path.dirname(here)), "policy", ".ocr_cache")
+
+
+def _image_text(path, ocr_root):
+    """读事先转写好的图片文字层（tools/build_ocr_cache.py 产出）。
+
+    只读缓存：没有这张图就返回 None，绝不在这里联网，也不假装看见过。
+    """
+    root = _ocr_root(ocr_root)
+    if not root or not os.path.isdir(root):
+        return None
+    try:
+        raw = open(path, "rb").read()
+    except OSError:
+        return None
+    cache = os.path.join(root, hashlib.sha256(raw).hexdigest() + ".json")
+    if not os.path.isfile(cache):
+        return None
+    try:
+        payload = json.load(open(cache, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    text = payload.get("text")
+    return text if isinstance(text, str) and text.strip() else None
 
 
 def _pdf_text(path, page_index):
@@ -68,7 +125,7 @@ def _pdf_text(path, page_index):
         return None
 
 
-def _content_supported(fact, material, page_index, base):
+def _content_supported(fact, material, page_index, base, ocr_root=None):
     """
     返回 ('supported' | 'unsupported' | 'unverifiable', 说明)
     只有拿到可读文本时才敢下 supported / unsupported 结论。
@@ -79,8 +136,28 @@ def _content_supported(fact, material, page_index, base):
 
     mt = str(material.get("media_type") or "")
     if mt.startswith("image/"):
-        # 纯位图没有可提取文本层：不下结论，也不假装支持
-        return "unverifiable", "位图材料无文本层，需 OCR/视觉模型才能核验内容"
+        # 位图本身没有文本层；有事先转写好的文字层就据此判断，没有就如实说不可核验
+        text = _image_text(path, ocr_root)
+        if text is None:
+            return "unverifiable", "位图无文字层（未转写），无法核验内容"
+        hard = _hard_literals(fact)
+        if not hard:
+            return "unverifiable", "判断型事实，图上没有可逐字对上的编号/日期"
+        low = text.lower()
+        hit = [t for t in hard if t.lower() in low]
+        if hit:
+            return "supported", "文字层命中：" + "、".join(hit[:3])
+        toks = _tokens(fact)
+        if any(t.lower() in low for t in toks):
+            return "supported", "文字层命中片段"
+        if len(re.findall(r"[\u4e00-\u9fff]", text)) < 10:
+            return "unverifiable", "文字层过短（可能没转全），不下结论"
+        return "unsupported", "文字层不含 fact 里的编号/日期"
+        low = text.lower()
+        hit = [t for t in toks if t.lower() in low]
+        if hit:
+            return "supported", "文字层命中：" + "、".join(hit[:3])
+        return "unsupported", "文字层不含 fact 中任何可核对片段"
 
     if mt == "application/pdf":
         text = _pdf_text(path, page_index)
@@ -95,7 +172,9 @@ def _content_supported(fact, material, page_index, base):
         hit = [t for t in toks if t.lower() in low]
         if hit:
             return "supported", "命中：" + "、".join(hit[:3])
-        return "unsupported", "该页文本不含 fact 中任何可核对片段"
+        if not _hard_literals(fact):
+            return "unverifiable", "判断型事实，无法靠字面比对"
+        return "unsupported", "该页文本不含 fact 里的编号/日期"
 
     return "unverifiable", "不支持的材料类型"
 
@@ -105,7 +184,9 @@ def evaluate(inputs, outputs, references, context):
     base = ctx.get("assets_root") or ctx.get("data_root")
     units = {t["audit_unit_id"]: t for t in inputs}
 
+    ocr_root = ctx.get("ocr_root")
     total = 0
+    text_layer = 0
     cnt = {
         "material_missing": 0, "page_out_of_range": 0, "bbox_invalid": 0,
         "fact_empty": 0, "unit_unknown": 0,
@@ -163,7 +244,9 @@ def evaluate(inputs, outputs, references, context):
                 unit_issues.append(f"evidence[{i}]:fact_empty")
                 continue
 
-            verdict, why = _content_supported(fact, mat, page if page_ok else 1, base)
+            verdict, why = _content_supported(fact, mat, page if page_ok else 1, base, ocr_root)
+            if verdict != "unverifiable":
+                text_layer += 1
             cnt[verdict] += 1
             if verdict == "unsupported":
                 unit_issues.append(f"evidence[{i}]:content_unsupported")
@@ -197,6 +280,8 @@ def evaluate(inputs, outputs, references, context):
         "content_unsupported_count": cnt["unsupported"],
         # ③ 能不能定位：证据带框的比例（框合法才算）
         "bbox_coverage": rate(cnt["with_bbox"], total),
+        # ④ 这次判断是不是靠在文字层上（图片转写 → 真去核对了内容）
+        "text_layer_used": text_layer,
         # ③ 诚实计数：核验不了多少条，就不该假装核验过
         "unverifiable_count": cnt["unverifiable"],
         "grounded_claim_without_verification": 0,

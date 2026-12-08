@@ -50,5 +50,15 @@ sop/build_out/
 !policy/.observe_cache/
 !policy/.observe_cache/**
 
+# 模型编译缓存（按提示词摘要+模型名，可重新生成；不进版本库）
+.compile_cache/
+**/.compile_cache/
+
 # 本地打包产物（tools/package.py 生成，不入库）
 dist/
+
+# 插件注册表（首次请求自动生成）
+registry/
+
+# 本地运行账本（模型用量等，按需重建）
+var/

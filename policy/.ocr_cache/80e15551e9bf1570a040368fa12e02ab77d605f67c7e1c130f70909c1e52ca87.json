@@ -1,0 +1,7 @@
+{
+ "image_sha256": "80e15551e9bf1570a040368fa12e02ab77d605f67c7e1c130f70909c1e52ca87",
+ "text": "证明文件 / 正面\n档案 142273\n材料编号：QLAB-753826\n覆盖型号：EDU-753\n有效起始日：2029-01-01\n有效截止日：2029-07-12\n运输记录 204697 批次备注 K50\n练习资料 · 请以指定规则和申报条件核验",
+ "model": "deepseek-flash",
+ "source": "vision_transcribe",
+ "image": "f6b472c0874132a38806eb53b618bc12d.png"
+}
