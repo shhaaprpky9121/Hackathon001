@@ -28,6 +28,11 @@ RULES = HERE / "O2_AI商品审核官_资料包/04_最小对接样例/rules.jsonl
 
 _CACHE = {"key": None, "payload": None}
 
+try:
+    import case_store as _case_store     # 实时件；单独跑 dashboard 时缺了也不影响基线
+except Exception:                        # noqa: BLE001
+    _case_store = None
+
 
 def _read_jsonl(path):
     if not path.exists():
@@ -94,11 +99,115 @@ def _gap_items(rows):
     return sorted(grouped.values(), key=lambda x: (-x["count"], x["rule"]))
 
 
+def _cases_stamp():
+    """实时件有变化就重算：目录数 + 最新 case.json 的 mtime，够用且不扫内容。"""
+    if _case_store is None:
+        return None
+    home = getattr(_case_store, "CASES", None)
+    if home is None or not home.is_dir():
+        return (0, 0)
+    dirs = [d for d in home.iterdir() if d.is_dir()]
+    newest = max((d.stat().st_mtime for d in dirs), default=0)
+    return (len(dirs), newest)
+
+
+def _live_rows(limit=200):
+    """把每件的最新一次 run 拆成"每条规则一行"，与基线同形，才能复用同一套图。"""
+    if _case_store is None:
+        return []
+    rows = []
+    for item in _case_store.list_cases(limit=limit):
+        try:
+            case, _home = _case_store.load(item["case_id"])
+        except KeyError:
+            continue
+        run = case.get("latest") or {}
+        verdicts = run.get("verdicts") or {}
+        gaps_by_rule = {}
+        for gap in case.get("gaps") or []:
+            rid = gap.get("rule_id") or str(gap.get("rule") or "").split("@")[0]
+            gaps_by_rule.setdefault(rid, []).append(gap)
+        per_ms = (run.get("ms") or 0) / max(1, len(verdicts))
+        for key, verdict in verdicts.items():
+            rid, _, version = key.partition("@")
+            rows.append({
+                "case_id": case["case_id"], "rule_id": rid, "rule_version": version,
+                "label": verdict.get("label"), "applicability": verdict.get("applicability"),
+                "reason_code": verdict.get("reason_code"), "reason": verdict.get("reason"),
+                "latency_ms": per_ms, "ts": run.get("at"),
+                "gaps": gaps_by_rule.get(rid) or [],
+                "kind": "single",
+            })
+    return rows
+
+
+def _live_payload(rows):
+    """实时段：口径与基线同形，但不含参考答案，所以 accuracy 恒为空。"""
+    labels = Counter(str(r.get("label")) for r in rows)
+    apps = Counter(str(r.get("applicability")) for r in rows)
+    lat = [float(r.get("latency_ms") or r.get("server_ms") or 0) for r in rows]
+    lat = [x for x in lat if x > 0]
+
+    per_rule, reasons = {}, Counter()
+    for r in rows:
+        rid = str(r.get("rule_id") or "?")
+        slot = per_rule.setdefault(rid, {"rule_id": rid, "title": r.get("title") or "",
+                                         "total": 0, "reject": 0, "pass": 0, "ambiguous": 0})
+        slot["total"] += 1
+        key = str(r.get("label"))
+        if key in ("reject", "pass", "ambiguous"):
+            slot[key] += 1
+        reasons[str(r.get("reason_code") or "?")] += 1
+
+    gap_rows = [r for r in rows if (r.get("gap") or {}).get("missing")]
+    units = [{
+        "id": r.get("case_id"), "label": r.get("label"),
+        "applicability": r.get("applicability"), "rule": r.get("rule_id"),
+        "rule_version": r.get("rule_version"), "reason_code": r.get("reason_code"),
+        "reason": r.get("reason"), "gold_label": None,
+        "gaps": [{"item": m.get("label") or m.get("item"), "supply": m.get("supply")}
+                 for m in ((r.get("gap") or {}).get("missing") or [])],
+        "ts": r.get("ts"), "kind": r.get("kind") or "single",
+    } for r in rows]
+
+    return {
+        "ok": bool(rows),
+        "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "source": {
+            "live": True, "cases": len(rows),
+            "measured_at": (rows[0].get("ts") if rows else None),
+            "model": "本机审核（缓存/在线混合）",
+            "units": len(rows), "demo_batch": False,
+        },
+        "total": len(rows),
+        "labels": {k: labels.get(k, 0) for k in ("pass", "reject", "ambiguous", "null")},
+        "applicability": {k: apps.get(k, 0) for k in ("applicable", "not_applicable", "unknown", "null")},
+        "accuracy": {"n": 0, "label": 0, "applicability": 0, "no_gold": True},
+        "errors": sum(1 for r in rows if r.get("label") in (None, "null")),
+        "latency": {
+            "n": len(lat),
+            "p50": round(statistics.median(lat)) if lat else None,
+            "p90": round(sorted(lat)[min(len(lat) - 1, int(len(lat) * 0.9))]) if lat else None,
+            "max": round(max(lat)) if lat else None,
+            "buckets": _buckets(lat),
+        },
+        "units": sorted(units, key=lambda u: str(u.get("ts") or ""), reverse=True),
+        "reasons": [{"code": c, "count": n} for c, n in reasons.most_common()],
+        "rules": sorted(per_rule.values(), key=lambda x: (-x["total"], x["rule_id"])),
+        "gaps": {
+            "evidence": sum(1 for r in gap_rows if (r.get("gap") or {}).get("kind") == "evidence_gap"),
+            "rule": sum(1 for r in gap_rows if (r.get("gap") or {}).get("kind") == "rule_gap"),
+            "records": len(gap_rows), "items": _gap_items(gap_rows),
+        },
+    }
+
+
 def metrics():
     """返回一份可缓存的看板数据；文件没变就不重算。"""
     stamps = tuple((p.stat().st_mtime, p.stat().st_size) if p.exists() else None
                    for p in (PRED, GOLD, GAPS, POLICY))
-    cache_key = (stamps, PRED.exists())
+    live_stamp = _cases_stamp()
+    cache_key = (stamps, PRED.exists(), live_stamp)
     if _CACHE["key"] == cache_key and _CACHE["payload"]:
         return _CACHE["payload"]
 
@@ -187,6 +296,19 @@ def metrics():
             "items": _gap_items(gaps),
         },
     }
+    if _case_store is not None:
+        try:
+            live_rows = _live_rows()
+            payload["live"] = _live_payload(live_rows)
+            payload["live"]["cases"] = len({r.get("case_id") for r in live_rows})
+            if _case_store is not None:
+                try:
+                    payload["live"]["case_stats"] = _case_store.stats()
+                except Exception:
+                    pass
+        except Exception as error:       # 实时段坏了不能拖垮基线看板
+            payload["live"] = {"ok": False, "error": str(error)[:200]}
+
     _CACHE["key"], _CACHE["payload"] = cache_key, payload
     return payload
 

@@ -28,7 +28,9 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -37,10 +39,13 @@ from urllib.parse import unquote, urlparse
 HERE = Path(__file__).resolve().parent
 ROOT = HERE
 sys.path.insert(0, str(ROOT))
+import case_store
+import gap_ledger
 import dashboard
 import plugin_registry as registry
 import model_settings
 POLICY = ROOT / "policy"
+sys.path.insert(0, str(POLICY / "engine"))
 MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 
 
@@ -55,6 +60,11 @@ def find_artifacts():
 
 
 ARTIFACTS = find_artifacts()
+try:
+    import checks as policy_checks       # 规则路由复用引擎同一套适用性求值
+except Exception as _error:
+    policy_checks = None
+    sys.stderr.write("规则路由不可用：%s\n" % _error)
 MANIFEST = {}          # main() 里填充；handle_audit 用它回报识图来源
 POLICIES = json.loads((ARTIFACTS / "engine" / "policy.json").read_text(encoding="utf-8"))
 CACHE_DIR = ARTIFACTS / ".observe_cache"
@@ -270,6 +280,155 @@ def run_infer(task, facts, workdir, evidence=None):
     return row
 
 
+def run_infer_batch(tasks, workdir, case_id=None, run_id=None):
+    """一次子进程跑多条规则：审核件要一张判定矩阵，不能一条条起进程。"""
+    inputs = workdir / "inputs.jsonl"
+    inputs.write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in tasks),
+                      encoding="utf-8")
+    out = workdir / "out.jsonl"
+    gaps_path = workdir / "gaps.jsonl"
+    cmd = [sys.executable, "-B", str(POLICY / "app.py"), "infer",
+           "--input", str(inputs), "--artifacts", str(ARTIFACTS),
+           "--out", str(out), "--gaps", str(gaps_path)]
+    env = dict(os.environ)
+    if case_id:
+        env["O2_CASE_ID"] = case_id
+    if run_id:
+        env["O2_RUN_ID"] = run_id
+    started = time.time()
+    proc = subprocess.run(cmd, cwd=str(POLICY), capture_output=True, text=True,
+                          timeout=900, env=env)
+    elapsed = int((time.time() - started) * 1000)
+    if proc.returncode != 0 or not out.is_file():
+        raise RuntimeError((proc.stderr or proc.stdout or "infer 失败").strip()[-800:])
+    rows = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines() if x.strip()]
+    gaps = []
+    if gaps_path.is_file():
+        gaps = [json.loads(x) for x in gaps_path.read_text(encoding="utf-8").splitlines() if x.strip()]
+    return rows, gaps, elapsed
+
+
+def _case_materials(case):
+    return [{"material_id": m["material_id"], "role": m["role"],
+             "page_index": m["page_index"], "media_type": m["media_type"],
+             "relative_path": m["file"]} for m in case["materials"]]
+
+
+def _usage_for(run_id):
+    """这次跑花了多少：按 run_id 回捞同一本用量账。"""
+    path = ROOT / "var" / "model_usage.jsonl"
+    calls = tokens = 0
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if entry.get("run_id") != run_id:
+                continue
+            calls += 1
+            tokens += int(entry.get("total_tokens") or 0)
+    return {"calls": calls, "tokens": tokens}
+
+
+def route_rules(declaration, rule_ids=None):
+    """商家不选规则：按申报条件把 62 版筛成“适用/不适用/条件未知”。"""
+    selected = None
+    if rule_ids:
+        # 既接受 "B001@3.0" 精确版本，也接受 "B001" 表示该规则的全部版本
+        selected = {k for k in POLICIES if k in rule_ids or k.split("@")[0] in rule_ids}
+    rows = []
+    for key, policy in sorted(POLICIES.items()):
+        if selected is not None and key not in selected:
+            continue
+        rid = policy.get("rule_id")
+        state = _applies(policy, declaration or {})
+        rows.append({"key": key, "rule_id": rid,
+                     "rule_version": str(policy.get("rule_version")), "state": state})
+    return rows
+
+
+def _applies(policy, declaration):
+    p = policy.get("policy_params") or {}
+    md = declaration or {}
+    if p.get("applies_when") is not None:
+        try:
+            value = policy_checks.evaluate(p["applies_when"],
+                                           {"task": {"metadata": md}, "facts": {}})
+        except Exception:
+            value = None
+        return "applicable" if value is True else ("unknown" if value is None else "not_applicable")
+    fields = p.get("applicability_fields") or (p.get("applicability") or {}).get("fields") or []
+    values = p.get("applicability_values") or (p.get("applicability") or {}).get("values") or {}
+    if not fields:
+        return "applicable"
+    unknown, false_hit = [], False
+    for name in fields:
+        got, want = md.get(name), values.get(name)
+        if got is None:
+            unknown.append(name)
+        elif str(got) != str(want):
+            false_hit = True
+    if false_hit:
+        return "not_applicable"
+    return "unknown" if unknown else "applicable"
+
+
+def handle_case_audit(body):
+    """对一张审核件跑判定矩阵：不传 rule_ids 就按申报条件自动路由。"""
+    case_id = body.get("case_id")
+    if not case_id:
+        return 400, {"ok": False, "error": "缺少 case_id"}
+    try:
+        case, home = case_store.load(case_id)
+    except KeyError:
+        return 404, {"ok": False, "error": f"没有该审核件：{case_id}"}
+    requested = body.get("rule_ids")
+    routed = route_rules(case.get("declaration") or {}, requested)
+    if requested:
+        keys = [r["key"] for r in routed]
+    else:
+        keys = [r["key"] for r in routed if r["state"] == "applicable"]
+    if not keys:
+        return 400, {"ok": False, "error": "没有适用规则：申报条件不全或没有匹配条款",
+                     "routes": routed}
+    run_id = "R-" + time.strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:4]
+    workdir = case_store.run_dir(case_id, run_id)
+    case = case_store.link_assets(case_id, workdir)
+    materials = _case_materials(case)
+    tasks = []
+    for key in keys:
+        rid, ver = key.split("@")
+        tasks.append({"audit_unit_id": f"{case_id}-{key}", "sample_id": case_id,
+                      "rule_id": rid, "rule_version": ver,
+                      "review_date": case.get("review_date"),
+                      "metadata": case.get("declaration") or {},
+                      "materials": materials})
+    started = time.time()
+    rows, gaps, elapsed = run_infer_batch(tasks, workdir, case_id, run_id)
+    per_rule = {}
+    for row in rows:
+        key = f"{row.get('rule_id')}@{row.get('rule_version')}"
+        per_rule[key] = row
+    gap_by_rule = [g for g in gaps]
+    usage = _usage_for(run_id)
+    case = case_store.add_run(case_id, run_id, rows, per_rule, gap_by_rule,
+                              MANIFEST.get("observe_mode"), elapsed, usage)
+    matrix = []
+    for key in keys:
+        row = per_rule.get(key) or {}
+        matrix.append({"key": key, "label": row.get("label"),
+                       "applicability": row.get("applicability"),
+                       "reason_code": row.get("reason_code"),
+                       "reason": row.get("reason"),
+                       "evidence": len(row.get("evidence") or []),
+                       "gap": row.get("gap")})
+    return 200, {"ok": True, "case_id": case_id, "run_id": run_id,
+                 "status": case.get("status"), "matrix": matrix, "routed": routed,
+                 "gaps": gap_by_rule, "usage": usage, "ms": elapsed,
+                 "observe_mode": MANIFEST.get("observe_mode")}
+
+
 def _load_module(name, path):
     import importlib.util
     spec = importlib.util.spec_from_file_location(name, str(path))
@@ -277,6 +436,13 @@ def _load_module(name, path):
     spec.loader.exec_module(module)
     return module
 
+
+sys.path.insert(0, str(ROOT / "policy"))
+try:
+    import infer as infer_mod
+except Exception as _error:  # 引擎缺了就走子进程兜底，不阻塞服务
+    infer_mod = None
+    sys.stderr.write("批量审核不可用：%s\n" % _error)
 
 try:
     EVIDENCE = _load_module("o2_evidence_plugin", ROOT / "plugins" / "o2.evidence" / "evidence_plugin.py")
@@ -351,40 +517,230 @@ def check_evidence(task, row, workdir):
     }
 
 
+PUSH_FILE = ROOT / "push.local.json"
+_BATCH = {"status": "idle", "job": None}
+_BATCH_LOCK = threading.Lock()
+
+LABEL_CN = {"pass": "通过", "reject": "不通过", "ambiguous": "待补证", "error": "执行错误"}
+
+
+def read_jsonl(path):
+    with open(path, encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def push_config():
+    if not PUSH_FILE.is_file():
+        return {"kind": "feishu", "configured": False, "url": "", "secret_set": False}
+    try:
+        raw = json.loads(PUSH_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"kind": "feishu", "configured": False, "url": "", "secret_set": False}
+    url = str(raw.get("url") or "")
+    return {"kind": raw.get("kind") or "feishu", "configured": bool(url),
+            "url": (url[:38] + "…" + url[-6:]) if len(url) > 50 else url,
+            "secret_set": bool(raw.get("secret"))}
+
+
+def save_push_config(body):
+    kind = str(body.get("kind") or "feishu").lower()
+    if kind not in ("feishu", "wecom"):
+        raise ValueError("只支持 feishu / wecom 两种机器人")
+    url = str(body.get("url") or "").strip()
+    if url and not url.startswith("https://"):
+        raise ValueError("webhook 地址需要以 https:// 开头")
+    cfg = {"kind": kind, "url": url, "secret": str(body.get("secret") or "").strip()}
+    PUSH_FILE.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+    return push_config()
+
+
+def post_webhook(text, cfg=None):
+    """推一条纯文本到飞书/企微群机器人。失败照实返回，不假装推成功。"""
+    cfg = cfg or {}
+    if not cfg.get("url"):
+        raw = json.loads(PUSH_FILE.read_text(encoding="utf-8")) if PUSH_FILE.is_file() else {}
+        cfg = raw
+    url = str(cfg.get("url") or "")
+    if not url:
+        return {"ok": False, "error": "还没填 webhook 地址"}
+    kind = (cfg.get("kind") or "feishu").lower()
+    payload = {"msg_type": "text", "content": {"text": text}} if kind == "feishu" \
+        else {"msgtype": "text", "text": {"content": text}}
+    secret = str(cfg.get("secret") or "")
+    if kind == "feishu" and secret:      # 飞书自定义机器人「加签」
+        import hmac
+        stamp = str(int(time.time()))
+        sign = base64.b64encode(hmac.new(secret.encode(), (stamp + "\n" + secret).encode(),
+                                         digestmod="sha256").digest()).decode()
+        payload.update({"timestamp": stamp, "sign": sign})
+    request = urllib.request.Request(
+        url, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            body = response.read().decode("utf-8", "ignore")
+            return {"ok": True, "kind": kind, "status": response.status, "response": body[:200]}
+    except Exception as error:  # noqa: BLE001
+        return {"ok": False, "kind": kind, "error": str(error)[:300]}
+
+
+def batch_summary(rows, started, report_name):
+    cnt = {"pass": 0, "reject": 0, "ambiguous": 0, "error": 0}
+    review = []
+    for row in rows:
+        label = row.get("label") if row.get("label") in cnt else "error"
+        status = str(row.get("execution_status") or "")
+        if status in ("failed", "error") or not label:
+            label = "error"
+        cnt[label] += 1
+        if label in ("ambiguous", "error"):
+            review.append({"uid": row.get("audit_unit_id", "")[:10], "rule": row.get("rule_id"),
+                           "version": row.get("rule_version"), "label": label,
+                           "reason": (row.get("reason") or "")[:90]})
+    return {"total": len(rows), "counts": cnt, "needs_review": review[:8],
+            "review_total": len(review), "ms": round((time.time() - started) * 1000),
+            "report": report_name}
+
+
+def batch_text(summary, online):
+    lines = ["【O2 批量审核完成】%d 个单元 · 用时 %.1f s · %s"
+             % (summary["total"], summary["ms"] / 1000, "在线识图" if online else "观察缓存回放"),
+             "通过 %d · 不通过 %d · 待补证 %d · 执行错误 %d"
+             % (summary["counts"]["pass"], summary["counts"]["reject"],
+                summary["counts"]["ambiguous"], summary["counts"]["error"])]
+    if summary["review_total"]:
+        lines.append("需要人工看 %d 条：" % summary["review_total"])
+        for item in summary["needs_review"][:5]:
+            lines.append("· %s %s v%s %s — %s" % (item["uid"], item["rule"], item["version"],
+                                                   LABEL_CN.get(item["label"], item["label"]),
+                                                   item["reason"]))
+        if summary["review_total"] > 5:
+            lines.append("· 其余 %d 条见报告" % (summary["review_total"] - 5))
+    lines.append("报告：%s" % summary["report"])
+    return "\n".join(lines)
+
+
+def batch_worker(limit, online, push):
+    started = time.time()
+    try:
+        subset = [row for row in read_jsonl(BATCHES["public"]["inputs"])][:limit]
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        out_path = ROOT / "output" / "runs" / ("批量审核_%s.jsonl" % stamp)
+        unit_in = BATCHES["public"]["inputs"].parent / ".batch_unit.jsonl"
+        rows, errors = [], []
+        old_cache = os.environ.get("O2_OBSERVE_CACHE")
+        if online:
+            os.environ["O2_OBSERVE_CACHE"] = "off"
+        for index, unit in enumerate(subset, 1):
+            unit_in.write_text(json.dumps(unit, ensure_ascii=False) + "\n", encoding="utf-8")
+            tmp_out = ROOT / "output" / "runs" / ".batch_one.jsonl"
+            try:
+                infer_mod.run(ROOT / "artifacts", unit_in, None, tmp_out, None)
+                row = json.loads(tmp_out.read_text(encoding="utf-8").strip().splitlines()[0])
+            except Exception as error:  # noqa: BLE001
+                errors.append({"audit_unit_id": unit.get("audit_unit_id"), "error": str(error)[:200]})
+                continue
+            rows.append(row)
+            with open(out_path, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+            _BATCH["done"] = index
+            _BATCH["elapsed_ms"] = round((time.time() - started) * 1000)
+        if old_cache is None:
+            os.environ.pop("O2_OBSERVE_CACHE", None)
+        else:
+            os.environ["O2_OBSERVE_CACHE"] = old_cache
+        for leftover in (unit_in, ROOT / "output" / "runs" / ".batch_one.jsonl"):
+            if leftover.exists():
+                leftover.unlink()
+        summary = batch_summary(rows, started, out_path.name)
+        summary["errors"] = errors[:5]
+        (ROOT / "output" / "runs" / ("批量审核_%s.json" % stamp)).write_text(
+            json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+        _BATCH.update({"status": "done", "summary": summary})
+        if push:
+            _BATCH["push"] = post_webhook(batch_text(summary, online))
+    except Exception as error:  # noqa: BLE001
+        _BATCH.update({"status": "failed", "error": str(error)[:300]})
+
+
+def handle_batch(body):
+    with _BATCH_LOCK:
+        if _BATCH.get("status") == "running":
+            return 409, {"ok": False, "error": "上一批还在跑", "job": _BATCH.get("job")}
+        total = len(read_jsonl(BATCHES["public"]["inputs"]))
+        limit = int(body.get("limit") or total)
+        limit = max(1, min(limit, total))
+        online = bool(body.get("online"))
+        push = bool(body.get("push"))
+        stamp = time.strftime("%H%M%S")
+        _BATCH.clear()
+        _BATCH.update({"status": "running", "job": "B" + stamp, "total": limit,
+                       "done": 0, "online": online, "started": time.time()})
+        thread = threading.Thread(target=batch_worker, args=(limit, online, push), daemon=True)
+        thread.start()
+        return 202, {"ok": True, "job": _BATCH["job"], "total": limit}
+
+
 def handle_audit(body):
+    """单条审核：所有审核都落成一张 Case，不再随手丢进临时目录。"""
     rid = body.get("rule_id") or "B001"
     ver = str(body.get("rule_version") or "3.0")
     key = f"{rid}@{ver}"
     if key not in POLICIES:
         return 400, {"ok": False, "error": f"没有该规则版本：{key}"}
     materials_in = body.get("materials") or []
-    if not materials_in:
+    if not materials_in and not body.get("case_id"):
         return 400, {"ok": False, "error": "没有材料"}
 
     started = time.time()
-    with tempfile.TemporaryDirectory(prefix="o2-audit-") as tmp:
-        workdir = Path(tmp)
-        materials = write_materials(materials_in, workdir)
-        task = {
-            "audit_unit_id": "ui-" + uuid.uuid4().hex[:12],
-            "sample_id": "ui",
-            "rule_id": rid,
-            "rule_version": ver,
-            "review_date": body.get("review_date"),
-            "metadata": body.get("metadata") or {},
-            "materials": materials,
-        }
-        attach_context(task, materials)
-        facts = body.get("facts")
-        evidence = body.get("evidence") or []
-        row = run_infer(task, facts, workdir, evidence)
-        row.pop("_elapsed_ms", None)
-        # 临时目录一关，材料就没了；核验必须在这之前做
-        row["evidence_check"] = check_evidence(task, row, workdir)
-        # 页面要能说清"这条结论是缓存回放还是在线识图、花了多久"
-        row["observe_mode"] = MANIFEST["observe_mode"]
-        row["server_ms"] = round((time.time() - started) * 1000, 1)
-        return 200, row
+    case_id = body.get("case_id")
+    if case_id:
+        try:
+            case, home = case_store.load(case_id)
+        except KeyError:
+            return 404, {"ok": False, "error": f"没有该审核件：{case_id}"}
+        if materials_in:
+            case_store.append_materials(case_id, materials_in)
+            case, home = case_store.load(case_id)
+    else:
+        case = case_store.new_case(body.get("metadata"), body.get("review_date"),
+                                   materials_in, source=body.get("source") or "merchant")
+        case_id = case["case_id"]
+
+    run_id = "R-" + time.strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:4]
+    workdir = case_store.run_dir(case_id, run_id)
+    case = case_store.link_assets(case_id, workdir)
+    materials = _case_materials(case)
+    task = {
+        "audit_unit_id": f"{case_id}-{key}",
+        "sample_id": case_id,
+        "rule_id": rid,
+        "rule_version": ver,
+        "review_date": case.get("review_date") or body.get("review_date"),
+        "metadata": case.get("declaration") or body.get("metadata") or {},
+        "materials": materials,
+    }
+    attach_context(task, materials)
+    facts = body.get("facts")
+    evidence = body.get("evidence") or []
+    rows, gaps, elapsed = run_infer_batch([task], workdir, case_id, run_id)
+    if not rows:
+        raise RuntimeError("infer 没有返回预测")
+    row = rows[0]
+    for g in gaps:
+        if g.get("audit_unit_id") == task["audit_unit_id"]:
+            row["gap"] = g.get("gap")
+    row.pop("_elapsed_ms", None)
+    # 临时目录一关，材料就没了；核验必须在这之前做
+    row["evidence_check"] = check_evidence(task, row, workdir)
+    row["observe_mode"] = MANIFEST["observe_mode"]
+    row["case_id"] = case_id
+    row["run_id"] = run_id
+    row["server_ms"] = round((time.time() - started) * 1000, 1)
+    usage = _usage_for(run_id)
+    case_store.add_run(case_id, run_id, rows, {key: row}, gaps,
+                       MANIFEST["observe_mode"], elapsed, usage)
+    return 200, row
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -423,6 +779,14 @@ class Handler(BaseHTTPRequestHandler):
             m = build_manifest()
             return self._send(200, {"ok": True, "artifacts": str(ARTIFACTS), **m["counts"],
                                     "observe_mode": m["observe_mode"]})
+        if path == "/api/policy/batch-status":
+            state = dict(_BATCH)
+            if state.get("started"):
+                state["elapsed_ms"] = round((time.time() - state["started"]) * 1000)
+            state.pop("started", None)
+            return self._send(200, {"ok": True, **state})
+        if path == "/api/push/config":
+            return self._send(200, {"ok": True, "config": push_config()})
         if path == "/api/policy/builds":
             return self._send(200, build_manifest())
         if path == "/api/registry":
@@ -433,6 +797,38 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as err:
                 return self._send(500, {"ok": False, "error": str(err)[:600]})
             return self._send(200, {"ok": True, "role": role, **snap})
+        if path == "/api/cases/stats":
+            try:
+                return self._send(200, {"ok": True, **case_store.stats()})
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
+        if path == "/api/cases":
+            query = urlparse(self.path).query
+            def _q(name):
+                for part in query.split("&"):
+                    if part.startswith(name + "="):
+                        return unquote(part.split("=", 1)[1])
+                return None
+            try:
+                rows = case_store.list_cases(status=_q("status"), rule=_q("rule"),
+                                             day=_q("day"), limit=int(_q("limit") or 200))
+                return self._send(200, {"ok": True, "cases": rows,
+                                        "stats": case_store.stats()})
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
+        if path.startswith("/api/cases/"):
+            case_id = path[len("/api/cases/"):]
+            try:
+                return self._send(200, {"ok": True, "case": case_store.detail(case_id)})
+            except KeyError as err:
+                return self._send(404, {"ok": False, "error": str(err)[:200]})
+        if path == "/api/gaps":
+            query = urlparse(self.path).query
+            role = "merchant" if "role=merchant" in query else "platform"
+            try:
+                return self._send(200, gap_ledger.aggregate(role))
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
         if path == "/api/metrics":
             try:
                 return self._send(200, dashboard.metrics())
@@ -480,6 +876,20 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as err:
                 code, payload = 500, {"ok": False, "error": str(err)[:600]}
             return self._send(code, payload)
+        if path == "/api/policy/batch-audit":
+            try:
+                code, payload = handle_batch(body)
+            except Exception as err:
+                code, payload = 500, {"ok": False, "error": str(err)[:400]}
+            return self._send(code, payload)
+        if path == "/api/push/config":
+            try:
+                return self._send(200, {"ok": True, "config": save_push_config(body)})
+            except ValueError as err:
+                return self._send(400, {"ok": False, "error": str(err)[:200]})
+        if path == "/api/push/test":
+            result = post_webhook(body.get("text") or "O2 审核台：推送通道测试，收到即通。")
+            return self._send(200 if result.get("ok") else 400, {"ok": bool(result.get("ok")), **result})
         if path == "/api/model/config":
             try:
                 return self._send(200, {"ok": True, "config": model_settings.save(body)})
@@ -538,6 +948,58 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, registry.remove_local(body.get("plugin_id") or ""))
             except KeyError:
                 return self._send(404, {"ok": False, "error": "本地没有这个插件"})
+        if path == "/api/gaps/feedback":
+            try:
+                path_out, count = gap_ledger.export_feedback()
+                return self._send(200, {"ok": True, "items": count,
+                                        "path": str(path_out.relative_to(ROOT))})
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
+        if path == "/api/cases":
+            try:
+                case = case_store.new_case(body.get("declaration"), body.get("review_date"),
+                                           body.get("materials"),
+                                           source=body.get("source") or "merchant")
+                return self._send(200, {"ok": True, "case": case_store.detail(case["case_id"])})
+            except ValueError as err:
+                return self._send(400, {"ok": False, "error": str(err)[:200]})
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
+        if path.startswith("/api/cases/"):
+            rest = path[len("/api/cases/"):]
+            if rest.endswith("/audit"):
+                case_id = rest[:-len("/audit")]
+                try:
+                    code, payload = handle_case_audit({**body, "case_id": case_id})
+                except Exception as err:
+                    code, payload = 500, {"ok": False, "error": str(err)[:600]}
+                return self._send(code, payload)
+            if rest.endswith("/rerun"):
+                case_id = rest[:-len("/rerun")]
+                try:
+                    case, _home = case_store.load(case_id)
+                    affected = sorted({g.get("rule_id") for g in (case.get("gaps") or [])
+                                       if g.get("rule_id")})
+                    if body.get("rule_ids"):
+                        keys = body["rule_ids"]
+                    elif affected:
+                        # 补证后只重跑受影响的规则，别把整单再跑一遍
+                        keys = [k for k in POLICIES if k.split("@")[0] in affected]
+                        latest = {}
+                        for k in keys:
+                            rid, ver = k.split("@")
+                            if rid not in latest or ver > latest[rid]:
+                                latest[rid] = ver
+                        keys = [f"{rid}@{ver}" for rid, ver in latest.items()]
+                    else:
+                        keys = None
+                    code, payload = handle_case_audit({**body, "case_id": case_id,
+                                                      "rule_ids": keys})
+                except KeyError as err:
+                    code, payload = 404, {"ok": False, "error": str(err)[:200]}
+                except Exception as err:
+                    code, payload = 500, {"ok": False, "error": str(err)[:600]}
+                return self._send(code, payload)
         if path == "/api/policy/audit":
             try:
                 code, payload = handle_audit(body)

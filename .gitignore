@@ -62,3 +62,7 @@ registry/
 
 # 本地运行账本（模型用量等，按需重建）
 var/
+
+# 推送 webhook 配置（含机器人地址与密钥，不入库）
+push.local.json
+cases/

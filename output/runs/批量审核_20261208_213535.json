@@ -1,0 +1,22 @@
+{
+ "total": 2,
+ "counts": {
+  "pass": 0,
+  "reject": 1,
+  "ambiguous": 1,
+  "error": 0
+ },
+ "needs_review": [
+  {
+   "uid": "uec9d90d13",
+   "rule": "R060",
+   "version": "3.0",
+   "label": "ambiguous",
+   "reason": "特别规则：仅附签有型号，较小的范围未定义"
+  }
+ ],
+ "review_total": 1,
+ "ms": 23077,
+ "report": "批量审核_20261208_213535.jsonl",
+ "errors": []
+}

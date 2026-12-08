@@ -1,0 +1,71 @@
+{
+ "total": 64,
+ "counts": {
+  "pass": 24,
+  "reject": 28,
+  "ambiguous": 12,
+  "error": 0
+ },
+ "needs_review": [
+  {
+   "uid": "uec9d90d13",
+   "rule": "R060",
+   "version": "3.0",
+   "label": "ambiguous",
+   "reason": "特别规则：仅附签有型号，较小的范围未定义"
+  },
+  {
+   "uid": "u15856353b",
+   "rule": "R021",
+   "version": "3.0",
+   "label": "ambiguous",
+   "reason": "影响结论的事实未知：至少一张有明确边界的标签同时承载两字段"
+  },
+  {
+   "uid": "u7f60ca8a1",
+   "rule": "R060",
+   "version": "3.0",
+   "label": "ambiguous",
+   "reason": "影响结论的事实未知：外包装有型号，或可适用附签许可"
+  },
+  {
+   "uid": "u5efbbe510",
+   "rule": "B001",
+   "version": "3.1",
+   "label": "ambiguous",
+   "reason": "证据不足：package.model"
+  },
+  {
+   "uid": "ud94d8c169",
+   "rule": "R048",
+   "version": "3.0",
+   "label": "ambiguous",
+   "reason": "特别规则：撤回日早于签发日"
+  },
+  {
+   "uid": "u46f4eef49",
+   "rule": "R050",
+   "version": "3.0",
+   "label": "ambiguous",
+   "reason": "影响结论的事实未知：组件 ID 与型号逐项对应"
+  },
+  {
+   "uid": "u408a4f8de",
+   "rule": "R041",
+   "version": "3.0",
+   "label": "ambiguous",
+   "reason": "影响结论的事实未知：back_weight使用允许的单位；背面重量为正；差值不超过较大重量的 1%"
+  },
+  {
+   "uid": "ud5a5b7e7c",
+   "rule": "R005",
+   "version": "3.0",
+   "label": "ambiguous",
+   "reason": "影响结论的事实未知：有同一目标字段的无遮挡补图"
+  }
+ ],
+ "review_total": 12,
+ "ms": 240,
+ "report": "批量审核_20261208_213506.jsonl",
+ "errors": []
+}

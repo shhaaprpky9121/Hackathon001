@@ -20,6 +20,8 @@ INCLUDE_FILES = [
     "index11.html", "index11_server.py", "index11-data.js", "report_data.js",
     # 服务端 import 的三个根模块，缺一个服务就起不来
     "dashboard.py", "plugin_registry.py", "model_settings.py",
+    # 审核台会话/案件存储（服务端 import），以及台账输入
+    "case_store.py", "gap_ledger.py",
     "output/README_提交.md",
     "output/requirements.txt",
     "规则台账_62行判定口径补全.xlsx",

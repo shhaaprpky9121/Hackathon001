@@ -23,10 +23,18 @@ USAGE_FILE = Path(os.environ.get("O2_USAGE_FILE") or (Path(__file__).resolve().p
 
 
 def record_usage(entry):
-    """一笔模型调用的用量记录（追加 JSONL，密钥与图片不进日志）。"""
+    """一笔模型调用的用量记录（追加 JSONL，密钥与图片不进日志）。
+
+    由服务端注入 O2_CASE_ID / O2_RUN_ID 时，这笔钱就记到具体审核件上，
+    用量页才能回答“这条规则 / 这次审核花了多少”。
+    """
     entry.setdefault("id", uuid.uuid4().hex[:12])
     entry.setdefault("ts", time.strftime("%Y-%m-%dT%H:%M:%S"))
     entry.setdefault("source", "observe")
+    for env, key in (("O2_CASE_ID", "case_id"), ("O2_RUN_ID", "run_id")):
+        value = os.environ.get(env)
+        if value and not entry.get(key):
+            entry[key] = value
     try:
         USAGE_FILE.parent.mkdir(parents=True, exist_ok=True)
         with USAGE_FILE.open("a", encoding="utf-8") as fh:
