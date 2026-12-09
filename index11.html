@@ -1175,19 +1175,19 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
 
           <div class="card" id="card-decl">
             <div class="card-hd">
-              <span class="ttl">申报信息</span>
-              <span class="note" id="d-decl-sum" style="margin-left:auto;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">未导入</span>
+              <span class="ttl">申报信息（选填）</span>
+              <span class="note" id="d-decl-sum" data-keep="1" style="margin-left:auto;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">未导入</span>
             </div>
             <div class="decl-drop" id="d-decl" role="button" tabindex="0" aria-label="导入申报文件">
               <span class="decl-ico">↑</span>
               <div class="decl-tx">
                 <b>导入申报文件</b>
-                
+                <span data-keep="1">支持 Word、Excel、PDF、图片、JSON、CSV 和文本</span>
               </div>
               <span class="decl-act">选择文件</span>
             </div>
-            <input type="file" id="d-decl-file" accept=".json,.csv,.tsv,.xlsx,.xlsm,.txt,.md,.pdf,.png,.jpg,.jpeg,.webp" class="hide">
-            <div class="note" id="d-decl-out" style="margin-top:10px"></div>
+            <input type="file" id="d-decl-file" accept=".doc,.docx,.xls,.xlsx,.xlsm,.pdf,image/png,image/jpeg,image/webp,image/bmp,image/tiff,.heic,.heif,.json,.csv,.tsv,.txt,.md" class="hide">
+            <div class="note" id="d-decl-out" role="status" data-keep="1" style="margin-top:10px"></div>
             <div id="d-decl-body" class="decl-hidden" aria-hidden="true">
               <div class="two" id="d-b001-meta">
                 <div class="fld"><label>市场</label><input type="text" id="f-market" placeholder="Q"></div>
@@ -3909,6 +3909,8 @@ $("#batch-run").onclick = async () => {
 
 /* ---------- 审核工作台 ---------- */
 const DS = {photos: [], nextMaterial: 1, lastResult: null, revision: 0, caseId: null, caseRun: null};
+let DECL_IMPORT = 0;
+let MERCHANT_DECL = {};
 const val = id => $("#"+id).value.trim() || null;
 const tri = id => { const value = val(id); return value === null ? null : value === "true"; };
 const selectedPolicy = () => POLICIES.get($("#d-rule").value);
@@ -4037,7 +4039,8 @@ function updateDeclSummary(){
   const el = $("#d-decl-sum");
   if (!el) return;
   const parts = declBrief();
-  el.textContent = parts.length ? parts.join(" · ") : "未导入";
+  const imported = ROLE === "merchant" && Object.keys(MERCHANT_DECL).length;
+  el.textContent = parts.length ? parts.join(" · ") : (imported ? "已导入" : "未导入");
   el.title = parts.length ? parts.join(" · ") : "导入申报文件后自动显示摘要";
 }
 function setDeclCollapsed(){ updateDeclSummary(); }
@@ -4051,7 +4054,6 @@ function openDeclManual(fieldId){
   if (el) { el.scrollIntoView({block: "center", behavior: "smooth"}); setTimeout(() => el.focus(), 200); }
 }
 function collapseDeclaration(){ updateDeclSummary(); }
-function expandDeclaration(){ $("#d-decl").focus(); toast("导入一份申报文件，字段会自动填"); }
 function syncDeclState(){ updateDeclSummary(); }
 function initDesk(){
   const select = $("#d-rule");
@@ -4062,7 +4064,7 @@ function initDesk(){
   const dManual = $("#d-decl-manual");
   if (dManual) dManual.onclick = ev => { ev.preventDefault(); openDeclManual(); };
   const declDrop = $("#d-decl"), declFile = $("#d-decl-file");
-  if (!val("f-date")) setVal("f-date", new Date().toISOString().slice(0,10));
+  if (!val("f-date")) setVal("f-date", reviewDate());
   declDrop.onclick = () => declFile.click();
   declDrop.onkeydown = event => {
     if (["Enter"," "].includes(event.key)) { event.preventDefault(); declFile.click(); }
@@ -4082,10 +4084,6 @@ function initDesk(){
   const pup = $("#d-plugin-up");
   if (pup) pup.onclick = openPluginUpload;
   $("#d-run").onclick = () => (ROLE === "merchant" ? submitAuto() : runDesk());
-  ["f-date","f-edge"].forEach(id => {
-    const el = $("#" + id);
-    if (el) el.addEventListener("input", () => markField(id.slice(2), ""));
-  });
   ["f-market","f-category","f-power","f-model","f-edge","f-date"].forEach(id => {
     const el = $("#" + id);
     if (!el) return;
@@ -4137,21 +4135,23 @@ async function importDeclaration(fileArg){
   const input = $("#d-decl-file");
   const file = fileArg || (input && input.files && input.files[0]);
   if (!file) return;
+  const request = ++DECL_IMPORT;
+  const revision = DS.revision;
+  input.value = "";
   const out = $("#d-decl-out");
   out.textContent = "正在读 " + file.name + "…";
   try {
-    const policy = selectedPolicy();
+    if (file.size > 20 * 1024 * 1024) throw new Error("申报文件最大 20 MB");
     const r = await postJSON("/api/declaration/parse", {
       filename: file.name, media_type: file.type || "",
       bytes: await fileBytes(file),
-      fields: Object.keys((policy.params && policy.params.facts) || {}),
     });
+    if (request !== DECL_IMPORT || DS.revision !== revision) return;
     applyDeclaration(r, file.name);
   } catch (e) {
+    if (request !== DECL_IMPORT || DS.revision !== revision) return;
     out.innerHTML = `<span style="color:#b33">导入失败：${esc(e.message)}</span>`;
     toast("导入失败：" + e.message);
-  } finally {
-    $("#d-decl-file").value = "";
   }
 }
 function applyDeclaration(r, filename){
@@ -4160,8 +4160,13 @@ function applyDeclaration(r, filename){
   const out = $("#d-decl-out");
   const mapped = Object.keys(r.mapping || {}).length;
   const unmapped = (r.unmapped || []);
+  if (!mapped) {
+    out.textContent = `${filename} · 没有识别到申报字段，可直接上传商品图片审核。`;
+    return;
+  }
   if (decl.review_date) setVal("f-date", decl.review_date);
-  if (policy.rule === "B001") {
+  if (ROLE === "merchant") MERCHANT_DECL = decl;
+  if (ROLE === "merchant" || policy.rule === "B001") {
     ["f-market", "f-category", "f-power", "f-model", "f-edge"].forEach(id => {
       const el = $("#" + id); if (el) el.value = "";
     });
@@ -4170,10 +4175,8 @@ function applyDeclaration(r, filename){
     setVal("f-power", decl.power_mode);
     setVal("f-model", decl.declared_model);
     setVal("f-edge", decl.package_longest_edge_mm);
-    $("#f-meta").value = pretty(decl);
-  } else {
-    $("#f-meta").value = pretty(decl);
   }
+  $("#f-meta").value = pretty(decl);
   out.innerHTML = `<b>${esc(filename || "已导入")}</b>　·　抽取 <b>${mapped}</b> 个字段（${esc(r.source || "文件")}）` +
     (unmapped.length ? `　·　没对上 ${unmapped.length} 列：<span class="mono">${esc(unmapped.slice(0, 6).join("、"))}</span>${unmapped.length > 6 ? "…" : ""}` : "") +
     (r.warnings && r.warnings.length ? `<br><span style="color:var(--amber,var(--warn))">${esc(r.warnings.join("；"))}</span>` : "");
@@ -4264,11 +4267,19 @@ function schedulePresum(){
   const seq = ++PRESUM_SEQ;
   PRESUM_TIMER = setTimeout(() => previewMaterials(seq), 900);
 }
+function reviewDate(){
+  return val("f-date") || new Date().toLocaleDateString("sv-SE");
+}
 function _declNow(){
-  const edge = $("#f-edge") ? $("#f-edge").value.trim() : "";
-  return {market: val("f-market"), category: val("f-category"), power_mode: val("f-power"),
-          declared_model: val("f-model"),
-          package_longest_edge_mm: edge === "" ? null : Number(edge)};
+  const {review_date, ...declaration} = ROLE === "merchant" ? MERCHANT_DECL : {};
+  const edge = Number(val("f-edge"));
+  const fields = {market: val("f-market"), category: val("f-category"), power_mode: val("f-power"),
+                  declared_model: val("f-model"), package_longest_edge_mm: edge > 0 ? edge : null};
+  Object.entries(fields).forEach(([key, value]) => {
+    if (value) declaration[key] = value;
+    else delete declaration[key];
+  });
+  return declaration;
 }
 async function previewMaterials(seq){
   const host = $("#d-presum");
@@ -4284,7 +4295,7 @@ async function previewMaterials(seq){
       const materials = await Promise.all(imgs.map(async p => ({id: p.id, media_type: p.file.type,
         role: p.role, bytes: await fileBytes(p.file)})));
       pre = await postJSON("/api/precheck", {metadata: _declNow(), materials,
-        review_date: (val("f-date") || "").slice(0, 10) || null});
+        review_date: reviewDate()});
     } catch (e) { pre = null; }
   }
   if (seq !== PRESUM_SEQ || DS.revision !== rev) return;
@@ -4310,12 +4321,13 @@ async function previewMaterials(seq){
       esc(String(modelHits[0].model_no).replace(/'/g, "")) + '\')">确认申报型号 ' + esc(modelHits[0].model_no) + '</button>' : "";
   const issues = mats.filter(m => (m.issues || []).length)
     .map(m => esc(m.material_id) + '：' + m.issues.map(i => esc(PCHK_CODE[i.code] || i.code)).join("、")).slice(0, 3);
+  const materialMissing = ((pre && pre.missing) || []).filter(m => m.need !== "declaration_field");
   host.innerHTML =
     '<div class="r"><b>已收到 ' + DS.photos.length + ' 份材料</b>：疑似 ' + esc(roleTxt) +
     (badN ? '；<span style="color:#b23a1f">' + badN + ' 份看不清，建议重拍</span>' : readN ? '；' + readN + ' 份文字读不清' : '；暂无清晰度问题') + '</div>' +
     (modelHits.length ? '<div style="margin-top:6px;font-size:12px">图里读到型号：' + modelHits.map(chipFor).join("") + '</div>' : '') +
     (issues.length ? '<div class="r" style="color:var(--muted2)">' + issues.join("；") + '</div>' : '') +
-    (pre && pre.missing && pre.missing.length ? '<div class="r">还差：' + pre.missing.slice(0, 3).map(m => esc(m.item)).join("、") + '</div>' : '') +
+    (materialMissing.length ? '<div class="r">还差：' + materialMissing.slice(0, 3).map(m => esc(m.item)).join("、") + '</div>' : '') +
     confirmBtn +
     '<div class="r" style="color:var(--muted2);font-size:11.5px;margin-top:6px">' +
     (pre ? '这是提交前体检，不含规则结论；提交后才逐条判定。' : '体检没跑起来（网关或图片格式问题），不影响提交。') + '</div>';
@@ -4330,25 +4342,6 @@ function confirmModel(model){
   refreshRoute();
   toast("申报型号已改为 " + model + "，判定会按这个型号路由");
   schedulePresum();
-}
-/* 必填项与格式错误放回字段旁边 */
-function markField(id, message){
-  const fld = $("#fld-" + id), err = $("#err-" + id);
-  if (!fld || !err) return;
-  if (message) { fld.classList.add("invalid"); err.textContent = message; }
-  else { fld.classList.remove("invalid"); err.textContent = ""; }
-}
-function validateDecl(){
-  const date = val("f-date"), edgeRaw = $("#f-edge") ? $("#f-edge").value.trim() : "";
-  let ok = true, first = null;
-  if (!date) { markField("date", "审核基准日期必填：决定这条件按哪一版规则判"); ok = false; first = first || "f-date"; }
-  else markField("date", "");
-  if (edgeRaw === "") { markField("edge", "包装最长边必填（mm）：R041 的显色/尺寸换算要用到这个值"); ok = false; first = first || "f-edge"; }
-  else if (!Number.isFinite(Number(edgeRaw)) || Number(edgeRaw) <= 0) {
-    markField("edge", "填正数毫米，例如 90；不确定就量包装最长那条边"); ok = false; first = first || "f-edge";
-  } else markField("edge", "");
-  if (first) { const el = $("#" + first); if (el) { el.focus(); el.scrollIntoView({behavior: "smooth", block: "center"}); } }
-  return ok;
 }
 function showDeskBuild(artifact){
   $("#d-artifact").textContent = artifact ? `已加载 · ${artifact.sha256.slice(0,12)}…` : "尚未加载";
@@ -4365,13 +4358,7 @@ function refreshRoute(){
   if (!host.dataset.filled) host.innerHTML = `<span style="color:var(--muted)">按申报条件预判…</span>`;
   host.dataset.filled = "1";
   ROUTE_TIMER = setTimeout(async () => {
-    const pick = id => { const v = val(id); return v === null || v === "" ? null : v; };
-    const num = id => { const v = pick(id); return v === null || isNaN(Number(v)) ? null : Number(v); };
-    const meta = {
-      market: pick("f-market"), category: pick("f-category"), power_mode: pick("f-power"),
-      declared_model: pick("f-model"),
-      package_longest_edge_mm: num("f-edge")
-    };
+    const meta = _declNow();
     try {
       const r = await postJSON("/api/route", {metadata: meta, rule_pack_version: DESK_VER});
       if (seq !== ROUTE_SEQ) return;
@@ -4479,9 +4466,8 @@ function merchantAuditPlugins(){
 async function submitAuto(){
   const button = $("#d-run");
   if (button.disabled) return;
-  const date = val("f-date"), revision = DS.revision;
+  const date = reviewDate(), revision = DS.revision;
   const isRefill = !!(RETRY && RETRY.caseId);
-  if (!validateDecl()) { expandDeclaration(); toast("还有必填项没填对，看红字提示"); return; }
   if (!DS.photos.length && !isRefill) return toast("先传材料再提交");
   button.disabled = true; button.textContent = "提交中…";
   const stage = $("#d-run-stage");
@@ -4489,11 +4475,7 @@ async function submitAuto(){
   try {
     const materials = await Promise.all(DS.photos.map(async p => ({
       id: p.id, media_type: p.file.type, role: p.role, bytes: await fileBytes(p.file)})));
-    const declaration = {
-      market: val("f-market"), category: val("f-category"), power_mode: val("f-power"),
-      declared_model: val("f-model"),
-      package_longest_edge_mm: val("f-edge") === null ? null : Number(val("f-edge"))
-    };
+    const declaration = _declNow();
     // 先把体检结果放出来：材料问题不用等判定就能改，判定继续在后台跑。
     let pre = null;
     if (stage) stage.textContent = isRefill ? "补材料 → 同一件重跑受影响规则" : "材料体检 → 建件 → 路由规则 → 逐条判定";
@@ -4510,12 +4492,9 @@ async function submitAuto(){
       (pre ? renderPrecheck(pre, {photoOf: id => preview[id]}) : "") +
       (isRefill
         ? '<div class="note" style="margin:2px 0 10px;padding:10px 12px;border-left:3px solid var(--amb);background:#fff8ec">补材料重审 · 件号 <b class="mono">' + esc(RETRY.caseId) + '</b> 不变；旧材料保留，只追加这次选的。</div>'
-        : (gate && !gate.can_audit
-          ? '<div class="note" style="margin:2px 0 10px;padding:10px 12px;border-left:3px solid var(--amb);background:#fff8ec">先别提交：' + esc(gate.reason || "申报条件不足") + '</div>'
-          : '<div class="note" style="margin:2px 0 10px">' +
+        : '<div class="note" style="margin:2px 0 10px">' +
             (gate && gate.estimated_calls ? '这次预计跑 ' + gate.eligible_rules + ' 条规则、最多发 ' + gate.estimated_images + ' 张图；' : '') +
-            '上面这些材料问题可以先改。判定继续在后台跑。</div>')) + '</div>';
-    if (!isRefill && gate && !gate.can_audit) return;
+            '判定继续在后台跑。</div>') + '</div>';
     let caseId, data, caseInfo;
     if (isRefill) {
       caseId = RETRY.caseId;
@@ -5036,6 +5015,7 @@ async function runDesk(){
       method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({rule_id:policy.rule,rule_version:policy.version,
         review_date:date,metadata,facts,evidence,materials,plugin_role:ROLE,
+        fresh: runtime.mode !== "cache", channel: ROLE, source: ROLE,
         plugins:{"o2.evidence":marketOn("o2.evidence")},
         case_id: (RETRY && RETRY.caseId) || DS.caseId || null})
     });
@@ -5347,13 +5327,21 @@ function renderDeskResult(result,artifact,photos,manual){
     return;
   }
   const derived = (result.materials_meta || []).filter(m => m.url);
+  const verifiedFacts = result.evidence_check?.ok ? result.evidence_check.verified_facts || [] : [];
+  const normalizeEvidenceText = text => String(text || "").normalize("NFKC").replace(/\s+/g, "").toLowerCase();
   const evidence = result.evidence.map(item => {
     const photo = photos.find(p => p.id === item.material_id && p.url) ||
       derived.find(m => m.material_id === item.material_id);
-    const box = item.bbox ? item.bbox.map(x=>x.toFixed(3)).join(", ") : null;
+    const verified = item.bbox ? null : verifiedFacts.find(fact =>
+      !fact.conflicting && fact.material_id === item.material_id && fact.page_index === item.page_index &&
+      normalizeEvidenceText(fact.text) === normalizeEvidenceText(item.fact) &&
+      Array.isArray(fact.bbox) && fact.bbox.length === 4 && fact.bbox.every(n => Number.isFinite(n) && n >= 0 && n <= 1) &&
+      fact.bbox[0] < fact.bbox[2] && fact.bbox[1] < fact.bbox[3]);
+    const bbox = item.bbox || verified?.bbox;
+    const box = bbox ? bbox.map(x=>x.toFixed(3)).join(", ") : null;
     return `<div class="evidence-item">
-      ${photo ? `<div class="stage" style="max-width:210px"><img src="${photo.url}" alt="证据材料">${item.bbox ? `<div class="box" style="left:${item.bbox[0]*100}%;top:${item.bbox[1]*100}%;width:${(item.bbox[2]-item.bbox[0])*100}%;height:${(item.bbox[3]-item.bbox[1])*100}%"></div>` : ""}</div>` : ""}
-      <div>${esc(item.fact)}</div><div class="mono">${esc(item.material_id)} · 第 ${item.page_index} 页${box ? " · "+esc(box) : ""}</div>
+      ${photo ? `<div class="stage" style="max-width:210px"><img src="${photo.url}" alt="证据材料">${bbox ? `<div class="box" style="left:${bbox[0]*100}%;top:${bbox[1]*100}%;width:${(bbox[2]-bbox[0])*100}%;height:${(bbox[3]-bbox[1])*100}%"></div>` : ""}</div>` : ""}
+      <div>${esc(item.fact)}</div><div class="mono">${esc(item.material_id)} · 第 ${item.page_index} 页${verified ? " · 插件 OCR 定位" : ""}${box ? " · "+esc(box) : ""}</div>
     </div>`;
   }).join("");
   const todoRules = [...new Set((result.todo || []).flatMap(t => t.resolves || []))];
@@ -5596,7 +5584,7 @@ function openHelp(){
     ]),
     sec("商家侧", [
       "传材料：同一件的包装正面、附签、证明文件一起传，最后合并成一个结论；一张一件用「一张一件 · 批量」。",
-      "申报：导入 CSV / JSON / PDF 自动抽字段；缺项时点提交按钮下方的虚线胶囊，就地展开手填。",
+      "可直接上传商品图片并提交审核。需要补充申报时，可导入 Word、Excel、PDF、图片、JSON、CSV 或文本。",
       "不用自己选规则：提交前那行会显示按申报命中多少条适用、本次先跑哪 12 条（首发包 = B001 最新 1 条 + 通用规则补到 12 条，其余可全量重跑）。",
       "补证：待补件的详情里能直接补材料并重审，不用退回提交页从头再来。",
       "件库里带「演示」的是自测样例，不是官方公开集。"
@@ -6142,10 +6130,8 @@ function mbNewRows(rows, hostSel){
 async function runMBNew(files, hostSel){
   if (MB_BUSY || !files.length) return;
   const host = hostSel || "#mb-body";
-  const date = val("f-date") || new Date().toISOString().slice(0, 10);
-  const declaration = {market:val("f-market"), category:val("f-category"), power_mode:val("f-power"),
-    declared_model:val("f-model"),
-    package_longest_edge_mm: val("f-edge") === null ? null : Number(val("f-edge"))};
+  const date = reviewDate();
+  const declaration = _declNow();
   MB_BUSY = true;
   const btn = $("#mb-new");
   btn.disabled = true;
@@ -6945,6 +6931,13 @@ async function runMatrix(id, strict){
 function newSubmission(){
   RETRY = null; renderRetryBar(); closeCase();
   DS.caseId = null; DS.caseRun = null; DS.lastResult = null;
+  if (ROLE === "merchant") {
+    ++DECL_IMPORT;
+    MERCHANT_DECL = {};
+    ["f-market", "f-category", "f-power", "f-model", "f-edge", "f-date"].forEach(id => { $("#" + id).value = ""; });
+    $("#f-meta").value = "{}";
+    $("#d-decl-out").textContent = "";
+  }
   go("desk");
   syncDeclState();
   toast("新建提交：从选规则开始");

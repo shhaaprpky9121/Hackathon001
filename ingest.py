@@ -7,8 +7,8 @@
 - ZIP 递归展开，里面的图片和 PDF 与直接上传等价。
 
 申报信息：
-- JSON / CSV / TSV / XLSX / TXT 直接读成字典，再按元数据字段别名表映射；
-- PDF 或图片交给视觉模型抽取（没配视觉模型就如实报错，不猜）。
+- Word / Excel / JSON / CSV / TSV / TXT 按元数据字段别名表映射；
+- PDF 优先读文字层，扫描件和图片可用本地 OCR 或视觉模型识别。
 
 所有上限集中在这里，不在调用处散落：
 单文件 20 MB、一次最多 12 张图、ZIP 最多 60 条目 / 120 MB 解压、PDF 最多 6 页。
@@ -17,6 +17,7 @@ import base64
 import csv
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -24,7 +25,9 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from datetime import date, datetime
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 try:
     from policy.runtime_flags import enabled as _runtime_enabled
@@ -39,7 +42,7 @@ MAX_PDF_PAGES = 6
 PDF_DPI = 160
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif"}
-TEXT_EXTS = {".json", ".csv", ".tsv", ".txt", ".md", ".xlsx", ".xlsm"}
+TEXT_EXTS = {".json", ".csv", ".tsv", ".txt", ".md", ".xls", ".xlsx", ".xlsm", ".doc", ".docx"}
 
 # 元数据字段别名：表头写中文也能对上字典里的字段名。
 ALIASES = {
@@ -153,9 +156,9 @@ def _heic_to_png(data):
         return dst.read_bytes()
 
 
-def _pdf_pages(data):
+def _pdf_pages(data, *, declaration=False):
     """PDF → 每页一张 PNG。优先 PyMuPDF；缺库时退到 pdftoppm。"""
-    if _runtime_enabled is not None and not _runtime_enabled("o2.render.pdf"):
+    if not declaration and _runtime_enabled is not None and not _runtime_enabled("o2.render.pdf"):
         raise ValueError("PDF 单页渲染已在插件市场停用，先把 PDF 转成图片再提交")
     try:
         try:
@@ -324,11 +327,12 @@ def _walk_zip(data, base_id, role, depth, notes, add):
 def parse_declaration(data, filename="", media_type="", fields=None, use_model=True):
     """读一份申报材料，返回 {declaration, mapping, unmapped, source, warnings}。
 
-    fields 是当前规则期望的字段名列表（前端从 policy 模板里带过来）；
-    只要表头能对上其中任何一个，就算命中，不会把无关列硬塞进 metadata。
+    fields 供额外的元数据字段提示；模型始终可以抽取标准申报字段。
     """
     if not data:
         raise ValueError("申报文件是空的")
+    if len(data) > MAX_FILE_MB * 1024 * 1024:
+        raise ValueError(f"申报文件最大 {MAX_FILE_MB} MB")
     kind = sniff(data, filename, media_type)
     warnings = []
     if kind == "json":
@@ -338,27 +342,30 @@ def parse_declaration(data, filename="", media_type="", fields=None, use_model=T
     elif kind in ("csv", "tsv"):
         raw = _read_csv(data, delimiter="\t" if kind == "tsv" else ",")
         source = "CSV" if kind == "csv" else "TSV"
-    elif kind in ("xlsx", "xlsm"):
-        raw = _read_xlsx(data)
-        source = "XLSX"
+    elif kind in ("xls", "xlsx", "xlsm"):
+        raw = _read_excel(data, kind)
+        source = kind.upper()
+    elif kind == "docx":
+        raw, text = _read_docx(data)
+        raw, source = _resolve_declaration(raw, "Word", fields, warnings, use_model, text=text)
+    elif kind == "doc":
+        text = _read_legacy_word(data)
+        raw, source = _resolve_declaration(_read_text(text), "Word", fields, warnings, use_model, text=text)
     elif kind == "pdf":
-        pages = _pdf_pages(data)
-        raw = _extract_with_model(pages, fields, warnings)
-        source = "PDF · 视觉模型抽取"
+        text = _pdf_text(data)
+        raw = _read_text(text)
+        source = "PDF · 文字层"
+        if not normalize(raw)[0]:
+            raw, source = _read_scans(_pdf_pages(data, declaration=True), "PDF", fields, warnings, use_model,
+                                      text=text)
     elif kind in ("image", "heic"):
         payload = _heic_to_png(data) if kind == "heic" else data
-        raw = _extract_with_model([payload], fields, warnings)
-        source = "图片 · 视觉模型抽取"
-    elif kind in ("txt", "md", "unknown"):
-        text = data.decode("utf-8-sig", "ignore") if isinstance(data, bytes) else str(data)
-        raw = _read_text(text)
-        if len(raw) < 2 and use_model:
-            raw = _extract_with_model(None, fields, warnings, text=text)
-            source = "文本 · 模型抽取"
-        else:
-            source = "文本"
+        raw, source = _read_scans([payload], "图片", fields, warnings, use_model)
+    elif kind in ("txt", "md"):
+        text = _decode_text(data)
+        raw, source = _resolve_declaration(_read_text(text), "文本", fields, warnings, use_model, text=text)
     else:
-        raise ValueError(f"不支持解析这种文件：{kind}")
+        raise ValueError("请选择 Word、Excel、PDF、图片、JSON、CSV 或文本格式的申报文件")
     declaration, mapping, unmapped = normalize(raw, fields)
     return {"declaration": declaration, "mapping": mapping,
             "unmapped": unmapped, "source": source, "warnings": warnings,
@@ -384,9 +391,7 @@ def _flatten(payload):
 
 
 def _read_csv(data, delimiter=","):
-    text = data.decode("utf-8-sig", "ignore")
-    if "\ufffd" in text[:200]:  # 编码不对时退 GBK
-        text = data.decode("gb18030", "ignore")
+    text = _decode_text(data)
     rows = [row for row in csv.reader(io.StringIO(text), delimiter=delimiter)
             if any(str(cell).strip() for cell in row)]
     if not rows:
@@ -394,27 +399,62 @@ def _read_csv(data, delimiter=","):
     return _rows_to_dict(rows)
 
 
-def _read_xlsx(data):
+def _decode_text(data):
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("gb18030", "replace")
+
+
+def _read_excel(data, kind):
+    if kind == "xls":
+        try:
+            import xlrd
+        except ImportError as err:
+            raise ValueError("缺少 XLS 解析库，请安装 requirements.txt，或另存为 XLSX") from err
+        try:
+            book = xlrd.open_workbook(file_contents=data, on_demand=True)
+            try:
+                return _best_sheet(_xls_rows(sheet, book.datemode, xlrd.xldate_as_datetime)
+                                   for sheet in book.sheets())
+            finally:
+                book.release_resources()
+        except xlrd.XLRDError as err:
+            raise ValueError("无法读取 XLS，请确认工作簿未加密且可正常打开") from err
     try:
         import openpyxl
-    except ImportError:
-        raise ValueError("读 XLSX 需要 openpyxl（pip install openpyxl）")
+    except ImportError as err:
+        raise ValueError("缺少 Excel 解析库，请安装 requirements.txt") from err
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        _check_office_size(archive)
     book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    best = []
-    for sheet in book.worksheets:
-        rows = []
-        for row in sheet.iter_rows(values_only=True):
-            values = ["" if cell is None else str(cell).strip() for cell in row]
-            if any(values):
-                rows.append(values)
-            if len(rows) >= 40:
-                break
-        if len(rows) > len(best):
-            best = rows
-    book.close()
+    try:
+        return _best_sheet(sheet.iter_rows(max_row=200, max_col=150, values_only=True)
+                           for sheet in book.worksheets)
+    finally:
+        book.close()
+
+
+def _xls_rows(sheet, datemode, convert_date):
+    for row in range(min(sheet.nrows, 200)):
+        yield [convert_date(cell.value, datemode) if cell.ctype == 3 else cell.value
+               for cell in sheet.row_slice(row, end_colx=150)]
+
+
+def _best_sheet(sheets):
+    best = {}
+    for rows in sheets:
+        values = [[value.date().isoformat() if isinstance(value, datetime) else
+                   "" if value is None else str(value).strip() for value in row] for row in rows]
+        try:
+            current = _rows_to_dict(values)
+        except ValueError:
+            continue
+        if not best or len(normalize(current)[0]) > len(normalize(best)[0]):
+            best = current
     if not best:
-        raise ValueError("工作簿里没有内容")
-    return _rows_to_dict(best)
+        raise ValueError("工作簿没有可读的数据，请检查表头和对应的申报值")
+    return best
 
 
 def _rows_to_dict(rows):
@@ -423,9 +463,13 @@ def _rows_to_dict(rows):
     filled = [row for row in rows if any(str(c).strip() for c in row)]
     if not filled:
         raise ValueError("表格里没有可用行")
-    width = max(len(row) for row in filled)
-    if width == 2:
-        pairs = {}
+    filled = [list(row) for row in filled]
+    for row in filled:
+        while row and not str(row[-1]).strip():
+            row.pop()
+    width = max(map(len, filled))
+    pairs = {}
+    if width <= 2:
         for row in filled:
             key, value = str(row[0]).strip(), str(row[1]).strip() if len(row) > 1 else ""
             if not key:
@@ -433,14 +477,152 @@ def _rows_to_dict(rows):
             if key in ("字段", "项目", "key", "field") and value in ("值", "内容", "value"):
                 continue
             pairs[key] = value
-        if len(pairs) >= 2:
-            return pairs
     header = [str(c).strip() for c in filled[0]]
     data_row = next((row for row in filled[1:] if any(str(c).strip() for c in row)), None)
     if data_row is None:
+        if pairs:
+            return pairs
         raise ValueError("表格只有表头，没有数据行")
-    return {header[i]: (data_row[i] if i < len(data_row) else "")
-            for i in range(len(header)) if header[i]}
+    by_header = {header[i]: (data_row[i] if i < len(data_row) else "")
+                 for i in range(len(header)) if header[i]}
+    return pairs if len(normalize(pairs)[0]) >= len(normalize(by_header)[0]) and pairs else by_header
+
+
+def _check_office_size(archive):
+    if sum(entry.file_size for entry in archive.infolist()) > MAX_ZIP_UNCOMPRESSED_MB * 1024 * 1024:
+        raise ValueError("Office 文件解压后超过大小上限")
+
+
+def _read_docx(data):
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        _check_office_size(archive)
+        try:
+            xml = archive.read("word/document.xml")
+        except KeyError as err:
+            raise ValueError("文件缺少 Word 正文，请确认是 DOCX") from err
+    if b"<!DOCTYPE" in xml.upper():
+        raise ValueError("Word 文件含不支持的 XML 声明")
+    root = ET.fromstring(xml)
+    ns = {"w": root.tag.split("}", 1)[0].lstrip("{")}
+
+    def paragraphs(node):
+        return ["".join(t.text or "" for t in p.findall(".//w:t", ns))
+                for p in node.findall(".//w:p", ns)]
+
+    text = "\n".join(paragraphs(root))
+    raw = _read_text(text)
+    for table in root.findall(".//w:tbl", ns):
+        rows = [[" ".join(paragraphs(cell)) for cell in row.findall("w:tc", ns)]
+                for row in table.findall("w:tr", ns)]
+        try:
+            raw.update(_rows_to_dict(rows))
+        except ValueError:
+            continue
+    return raw, text
+
+
+def _read_legacy_word(data):
+    textutil, antiword = shutil.which("textutil"), shutil.which("antiword")
+    if not textutil and not antiword:
+        raise ValueError("旧版 DOC 需要系统 Word 解码工具，请另存为 DOCX 后导入")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "document.doc"
+        path.write_bytes(data)
+        command = ([textutil, "-convert", "txt", "-stdout", str(path)] if textutil else
+                   [antiword, "-w", "0", str(path)])
+        result = subprocess.run(command, capture_output=True, timeout=20)
+        if result.returncode:
+            raise ValueError("无法读取 DOC，请确认文件未加密且可正常打开")
+        return _decode_text(result.stdout)
+
+
+def _pdf_text(data):
+    try:
+        import pymupdf
+    except ImportError:
+        binary = shutil.which("pdftotext")
+        if not binary:
+            return ""
+        result = subprocess.run([binary, "-layout", "-l", str(MAX_PDF_PAGES), "-", "-"],
+                                input=data, capture_output=True, timeout=20)
+        return _decode_text(result.stdout) if result.returncode == 0 else ""
+    with pymupdf.open(stream=data, filetype="pdf") as document:
+        if document.needs_pass:
+            raise ValueError("请先解除 PDF 的密码保护")
+        return "\n".join(document[index].get_text(sort=True)
+                         for index in range(min(document.page_count, MAX_PDF_PAGES)))
+
+
+def _resolve_declaration(raw, source, fields, warnings, use_model, *, text="", images=None):
+    if normalize(raw)[0] or not use_model or not (text.strip() or images):
+        return raw, source
+    try:
+        return _extract_with_model(images, fields, warnings, text=text[:20000]), source + " · 模型抽取"
+    except ValueError:
+        if images:
+            raise
+        return raw, source
+
+
+def _read_scans(images, source, fields, warnings, use_model, *, text=""):
+    if not images:
+        raise ValueError("文件没有可识别的图片或页面")
+    local_text = _ocr_images(images)
+    raw = _read_text("\n".join((text, local_text)))
+    if normalize(raw)[0]:
+        warnings.append("字段由本地 OCR 识别，请核对识别结果")
+        return raw, source + " · 本地 OCR"
+    if not use_model:
+        return raw, source
+    try:
+        prepared = []
+        for image in images:
+            if not image.startswith(b"\x89PNG\r\n\x1a\n"):
+                from PIL import Image, ImageOps
+                with Image.open(io.BytesIO(image)) as original:
+                    converted = ImageOps.exif_transpose(original).convert("RGB")
+                    converted.thumbnail((2400, 2400))
+                    output = io.BytesIO()
+                    converted.save(output, format="PNG")
+                    image = output.getvalue()
+            prepared.append(image)
+        return _resolve_declaration(raw, source, fields, warnings, True, text=text, images=prepared)
+    except (ImportError, OSError, ValueError) as err:
+        if local_text.strip():
+            warnings.append("图片中未匹配到可用的申报字段")
+            return raw, source + " · 本地 OCR"
+        raise ValueError("无法识别清晰的申报文字。请换用清晰图片、Word 或 Excel，或检查视觉模型设置。") from err
+
+
+def _ocr_images(images):
+    tesseract = shutil.which("tesseract")
+    swift = shutil.which("swift") if sys.platform == "darwin" else None
+    if not tesseract and not swift:
+        return ""
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = []
+        for index, data in enumerate(images):
+            path = Path(tmp) / f"page-{index}"
+            path.write_bytes(data)
+            paths.append(str(path))
+        try:
+            if swift:
+                helper = Path(__file__).with_name("declaration_ocr.swift")
+                result = subprocess.run([swift, "-module-cache-path", tmp, str(helper), *paths],
+                                        capture_output=True, timeout=60)
+                if result.returncode == 0:
+                    return _decode_text(result.stdout)
+            if tesseract:
+                result = subprocess.run([tesseract, "--list-langs"], capture_output=True, timeout=5)
+                languages = set(result.stdout.decode("utf-8", "replace").splitlines())
+                selected = "+".join(lang for lang in ("chi_sim", "chi_tra", "eng") if lang in languages)
+                if selected:
+                    results = [subprocess.run([tesseract, path, "stdout", "-l", selected],
+                                              capture_output=True, timeout=15) for path in paths]
+                    return "\n".join(_decode_text(result.stdout) for result in results if result.returncode == 0)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return ""
 
 
 def _read_text(text):
@@ -449,12 +631,13 @@ def _read_text(text):
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        for sep in ("：", ":", "\t", "=", "＝"):
-            if sep in line:
-                key, value = line.split(sep, 1)
-                if key.strip():
-                    pairs[key.strip()] = value.strip()
-                break
+        parts = re.split(r"[：:\t=＝]|\s{2,}", line, maxsplit=1)
+        if len(parts) == 1:
+            match = re.match(r"^(.+?)\s+(\S.*)$", line)
+            if match and _norm_key(match[1]) in _ALIAS_LOOKUP:
+                parts = list(match.groups())
+        if len(parts) == 2 and parts[0].strip() and parts[1].strip():
+            pairs[parts[0].strip()] = parts[1].strip()
     return pairs
 
 
@@ -464,9 +647,8 @@ def _extract_with_model(images, fields, warnings, text=None):
         import model_settings
     except ImportError:
         raise ValueError("申报抽取不可用：缺少 model_settings")
-    hint = ""
-    if fields:
-        hint = "只从这些字段里取值：" + "、".join(str(f) for f in fields[:40]) + "。"
+    keys = dict.fromkeys([*ALIASES, *(fields or [])])
+    hint = "可用申报字段名：" + "、".join(keys) + "。"
     prompt = (
         "从这份商品申报材料里抽取申报信息，只返回一个 JSON 对象。"
         "键用字段的英文名；识别不到的字段直接省略，不要猜测、不要补默认值。"
@@ -480,6 +662,7 @@ def _extract_with_model(images, fields, warnings, text=None):
         raise ValueError(f"模型抽取失败：{str(err)[:160]}")
     if not isinstance(result, dict):
         raise ValueError("模型没有返回 JSON 对象")
+    result.pop("_route", None)
     warnings.append("字段由模型抽取，提交前请核对一遍")
     return result
 
@@ -491,16 +674,12 @@ def normalize(raw, fields=None):
     规则真正需要哪些 metadata 由 policy 决定，前端只做展示。
     """
     declaration, mapping, unmapped = {}, {}, []
-    lookup = {}
-    for canonical, aliases in ALIASES.items():
-        for alias in aliases:
-            lookup[_norm_key(alias)] = canonical
     for key, value in (raw or {}).items():
         if isinstance(value, (dict, list)):
             for sub_key, sub_value in _flat_items(str(key), value):
-                _assign(declaration, mapping, unmapped, sub_key, sub_value, lookup)
+                _assign(declaration, mapping, unmapped, sub_key, sub_value, _ALIAS_LOOKUP)
             continue
-        _assign(declaration, mapping, unmapped, str(key), value, lookup)
+        _assign(declaration, mapping, unmapped, str(key), value, _ALIAS_LOOKUP)
     return declaration, mapping, unmapped
 
 
@@ -555,6 +734,17 @@ def _convert(canonical, value):
         if low in ("否", "无", "不支持", "n"):
             return False
         return None
+    if canonical == "review_date":
+        try:
+            return date.fromisoformat(text).isoformat()
+        except ValueError:
+            return None
+    if canonical == "package_longest_edge_mm":
+        match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(mm|cm|m|毫米|厘米|米)?", low)
+        if not match:
+            return None
+        number = float(match[1]) * {"cm": 10, "厘米": 10, "m": 1000, "米": 1000}.get(match[2], 1)
+        return number if math.isfinite(number) and number > 0 else None
     if canonical in _NUM_KEYS:
         number = re.sub(r"[^\d.\-]", "", text)
         try:
@@ -568,6 +758,9 @@ def _convert(canonical, value):
 
 def _norm_key(key):
     return re.sub(r"[\s_\-()（）:：/]+", "", str(key)).lower()
+
+
+_ALIAS_LOOKUP = {_norm_key(alias): canonical for canonical, aliases in ALIASES.items() for alias in aliases}
 
 
 def _json_default(value):

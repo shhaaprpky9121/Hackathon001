@@ -36,9 +36,12 @@ import threading
 import time
 import urllib.request
 import uuid
+import zipfile
+from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
+from xml.etree.ElementTree import ParseError
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE
@@ -1635,6 +1638,9 @@ def handle_case_audit(body):
                        "gap": row.get("gap")})
     shot_cards = shot_guide.cards({"gaps": gap_by_rule})
     status_view = _status_view(merged_rows, gap_by_rule, coverage, pre)
+    if status_view["code"] == "need_retry" and MANIFEST.get("observe_mode") in ("cache", "none"):
+        if merged_rows and all(row.get("reason_code") == "facts_unavailable" for row in merged_rows):
+            status_view["action"] = "材料已保留。当前未取得识图结果，请在平台的「模型与用量」配置视觉模型后重试。"
     # 结论页第一眼就给“具体补哪一处”，不要只说“补一张清晰实拍”
     first_upload = next((c for c in shot_cards if c.get("action") == "upload"), None)
     if first_upload and status_view.get("primary") == "upload":
@@ -2241,6 +2247,8 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(urlparse(self.path).path)
         try:
             length = int(self.headers.get("Content-Length") or 0)
+            if path == "/api/declaration/parse" and length > ((ingest.MAX_FILE_MB * 1024 * 1024 + 2) // 3) * 4 + 65536:
+                return self._send(413, {"ok": False, "error": f"申报文件最大 {ingest.MAX_FILE_MB} MB"})
             body = json.loads(self.rfile.read(length) or b"{}")
         except ValueError:
             return self._send(400, {"ok": False, "error": "请求不是合法 JSON"})
@@ -2358,11 +2366,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, {"ok": False, "error": str(err)[:300]})
         if path == "/api/declaration/parse":
             try:
-                raw = base64.b64decode(body.get("bytes") or "")
+                if not isinstance(body, dict):
+                    raise ValueError("申报请求格式不正确")
+                try:
+                    raw = base64.b64decode(body.get("bytes") or "", validate=True)
+                except (ValueError, TypeError) as err:
+                    raise ValueError("申报文件读取失败，请重新选择文件") from err
                 result = ingest.parse_declaration(
-                    raw, body.get("filename") or "", body.get("media_type") or "",
-                    fields=body.get("fields") or None)
+                    raw, body.get("filename") or "", body.get("media_type") or "")
                 return self._send(200, {"ok": True, **result})
+            except (zipfile.BadZipFile, ParseError):
+                return self._send(400, {"ok": False, "error": "无法读取 Office 文件，请确认文件未损坏并可正常打开"})
             except (ValueError, TypeError) as err:
                 return self._send(400, {"ok": False, "error": str(err)[:300]})
             except Exception as err:
@@ -2425,7 +2439,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/cases":
             try:
                 materials, notes = ingest.expand_materials(body.get("materials") or [])
-                case = case_store.new_case(body.get("declaration"), body.get("review_date"),
+                review_date = body.get("review_date") or date.today().isoformat()
+                case = case_store.new_case(body.get("declaration"), review_date,
                                            materials,
                                            source=body.get("source") or "merchant",
                                            owner=body.get("owner") or "",
