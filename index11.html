@@ -3557,9 +3557,9 @@ function polishResult(){
   if (!rj && !ps && !amb) return;
   const tasks = card.querySelectorAll(".pchk-task").length;
   const blocking = card.querySelectorAll(".pchk-tag.blocking").length;
-  const v = rj ? ["不通过（须改）", "reject", "有 " + rj + " 条要求没满足，按下面待办改材料"]
-          : amb ? ["待补证（可再提交）", "ambiguous", "有 " + amb + " 条证据不足，补齐可重判"]
-          : ["通过", "pass", "全部适用要求满足，材料齐了"];
+  const v = rj ? ["reject", "reject", "有 " + rj + " 条要求没满足，按下面待办改材料"]
+          : amb ? ["ambiguous", "ambiguous", "有 " + amb + " 条证据不足，补齐可重判"]
+          : ["pass", "pass", "全部适用要求满足，材料齐了"];
   const next = rj || amb
     ? `要改 <b>${tasks || gaps}</b> 项${blocking ? `（其中 <b>${blocking}</b> 项必须先处理）` : ""}；改完只重跑受影响的规则，不用整套重来。`
     : "无需补件；如平台要求抽检，直接进入人工复核。";
@@ -3568,7 +3568,7 @@ function polishResult(){
   sum.innerHTML = `<div class="rv-top">
       <div class="rv-word ${v[1]}">${v[0]}</div>
       <div class="rv-counts">
-        <span>通过 <b>${ps}</b></span><span>不通过 <b>${rj}</b></span><span>待补证 <b>${amb}</b></span>
+        <span>pass <b>${ps}</b></span><span>reject <b>${rj}</b></span><span>ambiguous <b>${amb}</b></span>
       </div>
     </div>
     <div class="rv-sub">${v[2]} · ${next}</div>`;
@@ -3991,7 +3991,7 @@ function renderAutoResult(caseId, data, caseInfo){
       <div class="row" style="gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
         <span style="color:var(--pass);font-weight:600">pass ${counts.pass}</span>
         <span style="color:var(--reject);font-weight:600">reject ${counts.reject}</span>
-        <span style="color:var(--amb);font-weight:600">待定 ${counts.ambiguous}</span>
+        <span style="color:var(--amb);font-weight:600">ambiguous ${counts.ambiguous}</span>
         <span class="note">不适用 ${counts.not_applicable || na} 条 · 申报不足无法判断 ${unk} 条 · 缺口 ${gaps.length} 项</span>
         ${data.coverage && data.coverage.truncated ? '<span class="note" style="color:var(--amb)">覆盖 ' + data.coverage.ran + '/' + data.coverage.applicable + '：其余未跑，避免一张图重复识图几十次</span>' : ''}
         ${data.coverage && data.coverage.fresh ? '<span class="note">终审不复用旧观察：本次强制重新识图</span>' : ''}
@@ -4184,10 +4184,10 @@ function renderGap(gap){
   </div>`;
 }
 const LABEL_WORD = {
-  pass: {cn:"通过", sub:"全部适用要求满足，材料齐了"},
-  reject: {cn:"不通过（须改）", sub:"规则适用，至少一项要求不满足"},
-  ambiguous: {cn:"待补证（可再提交）", sub:"证据、适用条件或规则语义不足，补齐可再判"},
-  error: {cn:"执行错误", sub:"执行失败：label=null，需重传原图或整页 PDF"}
+  pass: {cn:"pass", sub:"全部适用要求满足，材料齐了"},
+  reject: {cn:"reject", sub:"规则适用，至少一项要求不满足"},
+  ambiguous: {cn:"ambiguous", sub:"证据、适用条件或规则语义不足，补齐可再判"},
+  error: {cn:"error", sub:"执行失败：label=null，需重传原图或整页 PDF"}
 };
 /* 商家看得懂的下一步：先按规则给具体动作，没有就给通用兜底 */
 const RULE_NEXT = {
@@ -4542,20 +4542,20 @@ const ROLES = {
     label: "平台 · 运营", home: "desk",
     groups: [
       {id:"audit", t:"作业", c:"#0e9a6a", cs:"#e9f8f2", items:[
-        {v:"desk", t:"审核 · 抽检"},
-        {v:"review", t:"待复核", tag:{t:"待办",c:"warn"}, n:()=> (typeof REVIEW_STATS !== "undefined" && REVIEW_STATS ? REVIEW_STATS.pending : ""), id:"n-review"},
-        {v:"detail", t:"审核详情", n:()=> (D.units || []).length, id:"n-detail"},
-        {v:"mbatch", t:"批量处理"},
-        {v:"batch", t:"批量审核（评测）"}
+        {v:"desk", t:"审核 · 抽检", d:"选规则版本，抽 1 件或 1 批来判"},
+        {v:"review", t:"待复核", d:"人复核模型结论，改判写回同一件", tag:{t:"待办",c:"warn"}, n:()=> (typeof REVIEW_STATS !== "undefined" && REVIEW_STATS ? REVIEW_STATS.pending : ""), id:"n-review"},
+        {v:"detail", t:"审核详情", d:"公开集 64 单元逐条看结论与证据", n:()=> (D.units || []).length, id:"n-detail"},
+        {v:"mbatch", t:"批量处理", d:"勾多件重跑，或一次传多件新件"},
+        {v:"batch", t:"批量审核（评测）", d:"整批跑公开集，出一致率与耗时"}
       ]},
       {id:"insight", t:"洞察", c:"#b54708", cs:"#fef4e6", items:[
-        {v:"charts", t:"数据看板"},
-        {v:"model", t:"模型与用量"}
+        {v:"charts", t:"数据看板", d:"一致率、耗时、缺口分布"},
+        {v:"model", t:"模型与用量", d:"识图/文本网关与 token 账本"}
       ]},
       {id:"govern", t:"治理", c:"#525866", cs:"#f1f3f7", items:[
-        {v:"gaps", t:"缺口账本"},
-        {v:"rules", t:"规则管理", n:()=> D && D.rules ? D.rules.length : "", id:"n-rules"},
-        {v:"build", t:"构建任务", id:"n-build"},
+        {v:"gaps", t:"缺口账本", d:"被拦原因归类，决定补材料还是改规则"},
+        {v:"rules", t:"规则管理", d:"62 版规则、适用条件与原文", n:()=> D && D.rules ? D.rules.length : "", id:"n-rules"},
+        {v:"build", t:"构建任务", d:"加载规则的已构建产物", id:"n-build"},
         {v:"market", t:"插件市场", tag:{t:"演示",c:"ghost"}, n:()=> MARKET ? (MARKET.platform || []).length : "", id:"n-plug"}
       ]}
     ]
@@ -4567,12 +4567,12 @@ const ROLES = {
         {v:"desk", t:"提交审核", d:"交一件商品，自动判定"},
         {v:"mycases", t:"提交记录", d:"每次送审的件和结论", n:()=> (CASE_DB ? CASE_DB.length : ""), id:"n-mycases"},
         {v:"mbatch", t:"批量重跑", d:"一批件重判，新旧对比"},
-        {v:"diff", t:"新规影响", d:"规则升级后哪些件翻盘", tag:{t:"新规",c:"hot"}}
+        {v:"diff", t:"新规影响", d:"规则升级后哪些件翻盘"}
       ]},
       {id:"govern", t:"规则与帮助", c:"#525866", cs:"#f1f3f7", items:[
-        {v:"gaps", t:"我的待补", d:"缺哪些材料，补了能重判", tag:{t:"待补",c:"warn"}, n:()=> (GAPS_DATA && GAPS_DATA.gaps ? GAPS_DATA.gaps.length : ""), id:"n-gaps-m"},
+        {v:"gaps", t:"我的待补", d:"缺哪些材料，补了能重判", n:()=> (GAPS_DATA && GAPS_DATA.gaps ? GAPS_DATA.gaps.length : ""), id:"n-gaps-m"},
         {v:"rules", t:"规则要求", d:"每条规则的门槛和原文", n:()=> D && D.rules ? D.rules.length : "", id:"n-rules-m"},
-        {v:"market", t:"插件市场", d:"装插件扩展判定能力", tag:{t:"演示",c:"ghost"}, n:()=> MARKET ? (MARKET.local || MARKET.platform || []).length : "", id:"n-plug-m"}
+        {v:"market", t:"插件市场", d:"装插件扩展判定能力", n:()=> MARKET ? (MARKET.local || MARKET.platform || []).length : "", id:"n-plug-m"}
       ]}
     ]
   }
@@ -4672,7 +4672,7 @@ function renderNav(){
       const badge = (n === "" || n == null) ? "" :
         `<b id="${item.id || ""}">${esc(String(n))}</b>`;
       const tag = item.tag ? `<span class="nav-tag ${esc(item.tag.c || "ghost")}">${esc(item.tag.t)}</span>` : "";
-      const desc = item.d ? `<em class="nd">${esc(item.d)}</em>` : "";
+      const desc = "";   // 副标题已收进「使用说明」，侧栏只留入口名
       return `<div class="nav sub${item.v === cur ? " on" : ""}" data-v="${item.v}"` +
              ` onclick="go('${item.v}')"${item.d ? ` title="${esc(item.t)}：${esc(item.d)}"` : ""}>` +
              `${iconSvg(item.v, "ni")}<span class="nl"><span class="nt">${esc(item.t)}</span>${desc}</span>${tag}${badge}</div>`;
@@ -4794,7 +4794,7 @@ function bootstrapRole(){
 /* ---------- 我的提交（商家侧主线） ---------- */
 const CASE_KEY = "o2.cases.v1";
 const CASE_STATE = (() => { try { return JSON.parse(localStorage.getItem(CASE_KEY) || "{}"); } catch (e) { return {}; } })();
-const CASE_META = { review: ["处理中", "review"], pending: ["待补证", "ambiguous"], pass: ["通过", "pass"], reject: ["不通过", "reject"], closed: ["已结案", "closed"] };
+const CASE_META = { review: ["处理中", "review"], pending: ["ambiguous", "ambiguous"], pass: ["pass", "pass"], reject: ["reject", "reject"], closed: ["closed", "closed"] };
 let LIVE_CASES = [];
 let CASE_VIEW = { tab: "all", rule: null, impact: false };
 let OPEN_CASE = null;
@@ -4973,8 +4973,8 @@ function filterImpact(){ CASE_VIEW = { tab: "all", rule: null, impact: true }; r
 /* ── 商家批量处理：勾多件 → 逐件重跑判定 → 一张表看结论 ── */
 let MB_KEEP = new Set(), MB_BUSY = false;
 function mbWord(st){
-  return st === "pass" ? ["通过", "pass"] : st === "reject" ? ["不通过（须改）", "reject"]
-    : st === "pending" ? ["待补证（可再提交）", "ambiguous"] : ["执行错误", "review"];
+  return st === "pass" ? ["pass", "pass"] : st === "reject" ? ["reject", "reject"]
+    : st === "pending" ? ["ambiguous", "ambiguous"] : ["error", "review"];
 }
 function mbSelectAll(on){
   const rows = (ROLE === "merchant" ? (CASE_DB || []).map(dbRow) : pageCaseRows());
@@ -5332,7 +5332,7 @@ function renderMyCases(){
     const rows = pageCaseRows();
     const n = {all: rows.length};
     for (const c of rows) { const st = statusOf(c); n[st] = (n[st] || 0) + 1; }
-    const tabs = [["all", "全部"], ["pending", "待补证"], ["pass", "通过"], ["reject", "不通过"], ["closed", "已结案"]];
+    const tabs = [["all", "全部"], ["pending", "ambiguous"], ["pass", "pass"], ["reject", "reject"], ["closed", "closed"]];
     let list = rows.filter(c => CASE_VIEW.tab === "all" || statusOf(c) === CASE_VIEW.tab);
     if (CASE_VIEW.impact) { const ids = new Set(impactRows().map(c => c.id)); list = list.filter(c => ids.has(c.id)); }
     body.innerHTML = impactCard() +
