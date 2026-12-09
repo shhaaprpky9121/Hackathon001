@@ -1145,10 +1145,6 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
         <h1 id="d-title">审核</h1>
         <div class="sub" id="d-sub">选择规则版本，提交申报和材料，查看审核结论与证据。</div>
         <div id="d-service" class="note" role="status"></div>
-        <div class="row" style="gap:8px;margin-top:8px">
-          <button class="sm" id="mb-toggle" onclick="openBatchBox()">批量处理已提交的件</button>
-          <span class="note">多件重跑 / 传新件</span>
-        </div>
       </div>
 
       <div id="d-retry" class="hide"></div>
@@ -1277,21 +1273,6 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
         </div>
       </div>
 
-      <details id="d-mbatch-box" class="mb-box" style="margin-top:16px">
-        <summary>批量处理：勾多件重跑，或一次传多件新件</summary>
-        <div class="card" id="card-mbatch" style="margin-top:10px">
-          <div class="card-hd"><span class="ttl">待处理的件</span>
-            <span class="note" id="mb-hint"></span>
-            <span class="grow"></span>
-            <button class="sm" id="mb-all">全选</button>
-            <button class="sm" id="mb-new">＋ 传新件</button>
-            <button class="primary sm" id="mb-run">重跑勾选的件</button>
-            <input type="file" id="mb-new-file" multiple accept="image/*,application/pdf" style="display:none">
-          </div>
-          <div class="note" id="mb-sum">—</div>
-          <div id="mb-body"></div>
-        </div>
-      </details>
 
     </section>
 
@@ -1350,10 +1331,18 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
 
     <section id="view-charts" class="hide">
       <div class="page-hd">
-        <h1>数据看板</h1>
+        <h1 id="charts-title">数据看板</h1>
         <div class="sub" id="charts-sub"></div>
       </div>
       <div id="charts-body"></div>
+    </section>
+
+    <section id="view-mfail" class="hide">
+      <div class="page-hd">
+        <h1>失败归因</h1>
+        <div class="sub">哪些证据、哪类要求把件挡住的。按原因和规则族排，先修最集中的那一处。</div>
+      </div>
+      <div id="mfail-body"></div>
     </section>
 
     <section id="view-gaps" class="hide">
@@ -1640,8 +1629,8 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
       <div class="card">
         <div class="row">
           <button class="primary" id="btn-rule-upload">上传规则</button>
-          <button id="btn-import-all" onclick="importAllRules()">导入全部规则 · 62</button>
-          <button id="btn-demo-import" onclick="demoImportBad()">演练：坏行导入</button>
+          <button class="only-platform" id="btn-import-all" onclick="importAllRules()">导入全部规则 · 62</button>
+          <button class="only-platform" id="btn-demo-import" onclick="demoImportBad()">演练：坏行导入</button>
           <button id="btn-import">刷新目录</button>
           <button id="btn-import-again">核对版本</button>
           <input type="text" id="q-rules" placeholder="搜索规则 ID 或标题" style="flex:1;min-width:180px">
@@ -2565,7 +2554,7 @@ async function renderRelease(){
 }
 
 /* ---------- 导航 ---------- */
-const VIEWS = ["desk","mycases","sop","rules","release","build","detail","diff","batch","market","model","charts","gaps","mdetail","review"];
+const VIEWS = ["desk","mycases","sop","rules","release","build","detail","diff","batch","market","model","charts","mfail","gaps","mdetail","review"];
 function go(v){
   if (ROLE && !ROLES[ROLE].views.includes(v)) v = ROLES[ROLE].home;
   CUR = v;
@@ -2595,6 +2584,7 @@ function go(v){
   if (v === "market") renderMarket();
   if (v === "batch") renderBatch();
   if (v === "charts") renderCharts();
+  if (v === "mfail") renderMFail();
   if (v === "gaps") {
     const gexp = $("#g-export");
     if (gexp) gexp.classList.toggle("hide", ROLE !== "platform");
@@ -4274,19 +4264,8 @@ function refreshRoute(){
       if (seq !== ROUTE_SEQ) return;
       if (!r || r.ok === false) throw new Error((r && r.error) || "路由没返回");
       if (!r.declaration_ready) {
-        const label = f => ({market:"市场", category:"类目", power_mode:"供电方式",
-          declared_model:"申报型号", package_longest_edge_mm:"包装最长边"}[f] || f);
-        const fieldOf = {market:"f-market", category:"f-category", power_mode:"f-power",
-          declared_model:"f-model", package_longest_edge_mm:"f-edge"};
-        host.innerHTML = `<span>还差 ${(r.missing || []).length} 项申报，点一下就能填：</span>`
-          + (r.missing || []).map(f => `<span class="rt-miss" data-field="${fieldOf[f] || ""}" style="display:inline-block;margin:4px 6px 0 0;padding:1px 9px;border-radius:999px;border:1px dashed var(--accent,#4f46e5);color:var(--accent);font-size:11.5px;cursor:pointer">＋ ${label(f)}</span>`).join("");
-        if (!host.dataset.wired) {
-          host.dataset.wired = "1";
-          host.addEventListener("click", ev => {
-            const b = ev.target.closest(".rt-miss");
-            if (b) openDeclManual(b.dataset.field || null);
-          });
-        }
+        host.innerHTML = "";
+        host.classList.add("hide");
         return;
       }
       const fam = {};
@@ -5443,9 +5422,12 @@ const ROLES = {
         {v:"diff", t:"新规影响", d:"规则升级后哪些件翻盘"}
       ]},
       {id:"govern", t:"规则与帮助", c:"#525866", cs:"#f1f3f7", items:[
-        {v:"gaps", t:"我的待补", d:"缺哪些材料，补了能重判", n:()=> (GAPS_DATA && GAPS_DATA.gaps ? GAPS_DATA.gaps.length : ""), id:"n-gaps-m"},
         {v:"rules", t:"规则要求", d:"每条规则的门槛和原文", n:()=> D && D.rules ? D.rules.length : "", id:"n-rules-m"},
         {v:"market", t:"插件市场", d:"装插件扩展判定能力", n:()=> MARKET ? (MARKET.local || MARKET.platform || []).length : "", id:"n-plug-m"}
+      ]},
+      {id:"insight", t:"数据看板", c:"#6a4cf5", cs:"#f0ecff", items:[
+        {v:"charts", t:"结论看板", d:"通过 / 不通过 / 待补 的比例"},
+        {v:"mfail", t:"失败归因", d:"哪些证据和原因挡住的"}
       ]}
     ]
   }
@@ -5477,6 +5459,8 @@ const SESS = {};
 
 function applyRoleCopy(){
   const m = ROLE === "merchant";
+  // 平台专属元素：商家侧一律隐藏（导入规则、演练、模型密钥等）
+  document.querySelectorAll(".only-platform").forEach(el => el.classList.toggle("hide", m));
   const empty = $("#d-result .res-empty");
   if (empty && !empty.dataset.live) {
     empty.innerHTML = m ? "尚未提交<br>传完材料后点「提交审核」，判定矩阵会出现在这里"
@@ -7882,6 +7866,8 @@ function reviewDash(r){
 function renderCharts(){
   DRILL_KEY = null;
   const body = $("#charts-body");
+  const ct = $("#charts-title");
+  if (ct) ct.textContent = ROLE === "merchant" ? "结论看板" : "数据看板";
   if (ROLE === "merchant") { renderMerchantCharts(); return; }
   $("#charts-sub").textContent = ROLE === "merchant"
     ? "这批送审：过几个、被谁拦、补什么。"
@@ -7908,7 +7894,7 @@ function renderCharts(){
   }).catch(e => { body.innerHTML = `<div class="card"><div class="note">看板数据取不到：${esc(e.message)}</div></card>`; });
 }
 
-const DASH_RANGE = {preset:"30", from:"", to:""};
+const DASH_RANGE = {preset:"all", from:"", to:""};
 function localISO(d){
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
@@ -7991,16 +7977,155 @@ function dashRateTable(n, total){
       ${r("合计 Total", total, "", "区间内全部送审件", "total")}
     </tbody></table>`;
 }
+/* ---------- 商家「失败归因」：哪些证据和原因挡住的 ---------- */
+const FAIL_TEXT_CN = [
+  [/illegal or out-of-period date/i, "日期非法或超出有效期"],
+  [/certificate id differs/i, "证明文件编号与包装不一致"],
+  [/two fields on different labels/i, "型号与编号不在同一张标签"],
+  [/model absent/i, "包装上没有型号字段"],
+  [/absent in complete clear scope/i, "完整范围内字段缺失"],
+  [/conflict/i, "多份材料互相冲突"],
+  [/unreadable|not readable|insufficient/i, "读不清，证据不足"],
+  [/void/i, "材料已作废"],
+  [/tag/i, "附签与包装的连接关系不清"]
+];
+function failCn(r){
+  const t = String(r.reason || "");
+  for (const pair of FAIL_TEXT_CN) if (pair[0].test(t)) return pair[1];
+  const info = REASON_INFO[r.code];
+  if (info) return info[0];
+  return t.replace(/^完整清晰范围确认不满足：/, "").trim() || "未给出原因";
+}
+function failAdvice(r){
+  const info = REASON_INFO[r.code];
+  return info ? info[1] : "看这条规则的原文，按条款改";
+}
+
+function renderMFail(){
+  const body = $("#mfail-body");
+  if (!body) return;
+  body.innerHTML = '<div class="card"><div class="note">正在汇总…</div></div>';
+  loadCaseDb(true).then(() => {
+    const rows = caseList();
+    const total = rows.length;
+    const errCount = (D.units || []).filter(u => (u.ours || {}).status === "error").length;
+
+    if (!total){
+      body.innerHTML = `<div class="card" style="padding:30px 24px">
+        <div style="font-weight:650;font-size:15px">还没有可分析的件</div>
+        <div class="note" style="margin-top:8px">先提交一件商品，这里会按「被挡的原因」排序，告诉你先修哪一处。</div>
+        <div style="margin-top:14px"><button class="primary" onclick="go('desk')">去提交一件</button></div></div>`;
+      return;
+    }
+
+    const labelOf = r => caseLabel(r);
+    const okRows = rows.filter(r => ["pass", "closed"].includes(labelOf(r)));
+    const bad = rows.filter(r => labelOf(r) === "reject");
+    const amb = rows.filter(r => labelOf(r) === "ambiguous");
+    const blocked = bad.concat(amb);
+
+    const bump = (map, key, extra, isRej) => {
+      if (!map[key]) map[key] = Object.assign({name: key, title: "", total: 0, seg: []}, extra || {});
+      map[key].total++;
+      const kk = isRej ? "rej" : "amb";
+      const hit = map[key].seg.find(x => x.k === kk);
+      if (hit) hit.n++;
+      else map[key].seg.push({k: kk, n: 1, c: isRej ? VZ.rej : VZ.amb, l: isRej ? "不通过" : "待补"});
+    };
+
+    const byReason = {};
+    blocked.forEach(r => bump(byReason, failCn(r), {code: r.code}, labelOf(r) === "reject"));
+
+    const famOf = rid => {
+      const r = (D.rules || []).find(x => x.id === rid);
+      return (r && r.family) || "未分类";
+    };
+    const byFam = {};
+    blocked.forEach(r => bump(byFam, famOf(r.rule), null, labelOf(r) === "reject"));
+
+    const byRule = {};
+    blocked.forEach(r => {
+      bump(byRule, r.rule || "未标注", null, labelOf(r) === "reject");
+      const pol = POLICIES && POLICIES.get ? POLICIES.get(r.rule + "@" + r.ver) : null;
+      if (pol && pol.title) byRule[r.rule || "未标注"].title = pol.title;
+    });
+
+    const reasonRows = Object.values(byReason).sort((a, b) => b.total - a.total);
+    const famRows = Object.values(byFam).sort((a, b) => b.total - a.total);
+    const ruleRows = Object.values(byRule).sort((a, b) => b.total - a.total).slice(0, 8);
+
+    const top = reasonRows[0];
+    const pct = x => pctOf(x, total);
+    const mx = arr => Math.max(1, ...arr.map(x => x.total));
+
+    body.innerHTML = `
+      <div class="kpis">
+        <div class="kpi"><div class="l">送审合计</div><div class="v">${total}</div><div class="note">含演示件</div></div>
+        <div class="kpi"><div class="l">通过</div><div class="v" style="color:${VZ.pass}">${okRows.length}</div><div class="note">${pct(okRows.length)}%</div></div>
+        <div class="kpi"><div class="l">不通过</div><div class="v" style="color:${VZ.rej}">${bad.length}</div><div class="note">${pct(bad.length)}%</div></div>
+        <div class="kpi"><div class="l">待补 / 执行错误</div><div class="v" style="color:${VZ.amb}">${amb.length} / ${errCount}</div><div class="note">${pct(amb.length)}% 待补</div></div>
+      </div>
+
+      ${top ? `<div class="card" style="border-left:3px solid ${VZ.rej}">
+        <div style="font-weight:650;font-size:14.5px">最集中的一处：${esc(top.name)}</div>
+        <div class="note" data-keep="1" style="margin-top:6px">${blocked.length} 件被挡里，有 <b>${top.total}</b> 件（${pctOf(top.total, blocked.length)}%）是这一个原因。${esc(failAdvice(top))}。</div>
+      </div>` : ""}
+
+      <div class="card">
+        <div class="card-hd"><span class="ttl">结论构成</span><span class="note">n=${total}</span></div>
+        <div class="dash-split">
+          <div class="dash-donut">${vzDonutSvg({pass: okRows.length, reject: bad.length, ambiguous: amb.length}, false, {value: pct(okRows.length) + "%", label: "通过率"})}</div>
+          <div>
+            ${vzLegend([{l: "pass 通过", n: okRows.length, c: VZ.pass}, {l: "reject 不通过", n: bad.length, c: VZ.rej}, {l: "ambiguous 待补", n: amb.length, c: VZ.amb}])}
+            <div class="note" data-keep="1" style="margin-top:10px">执行错误 ${errCount} 件：模型或服务没跑通，重跑即可，不算业务结论。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><span class="ttl">被挡的原因</span><span class="note">按件数 · 红=不通过 黄=待补</span></div>
+        ${reasonRows.length ? vzBars(reasonRows, mx(reasonRows)) : '<div class="note">没有被挡的件。</div>'}
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><span class="ttl">卡在哪一类规则</span><span class="note">十类规则族</span></div>
+        ${famRows.length ? vzBars(famRows, mx(famRows)) : '<div class="note">没有命中的规则族。</div>'}
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><span class="ttl">卡最多的规则</span><span class="note">Top ${ruleRows.length}</span></div>
+        ${ruleRows.length ? vzBars(ruleRows, mx(ruleRows)) : '<div class="note">没有卡住的规则。</div>'}
+      </div>
+
+      <div class="card" style="padding:0">
+        <div class="card-hd" style="padding:14px 16px 10px;margin:0"><span class="ttl">逐件看：为什么没通过</span>
+          <span class="note">点件号看证据</span></div>
+        <table>
+          <thead><tr><th style="width:150px">件号</th><th style="width:80px">规则</th><th>原因</th><th style="width:230px">怎么改</th></tr></thead>
+          <tbody>
+            ${bad.slice(0, 12).map(r => `<tr style="cursor:pointer" onclick="openCase('${esc(r.id)}')">
+              <td class="mono" style="color:var(--accent)">${esc(String(r.id).slice(0, 12))}</td>
+              <td class="mono">${esc(r.rule)} v${esc(r.ver)}</td>
+              <td>${esc(failCn(r))}</td>
+              <td class="note" data-keep="1">${esc(failAdvice(r))}</td>
+            </tr>`).join("") || '<tr><td colspan="4" class="note">没有不通过的件。</td></tr>'}
+          </tbody>
+        </table>
+      </div>`;
+  });
+}
+
 function renderMerchantCharts(){
   const body = $("#charts-body");
   $("#charts-sub").textContent = "只统计我自己提交的件：过几个、被谁拦、补什么。";
   body.innerHTML = '<div class="card"><div class="note">正在读我的提交…</div></div>';
   loadCaseDb(true).then(() => {
-    const allRows = (CASE_DB || []).map(dbRow);
+    // 与「失败归因」同一口径：真实件 + 公开集演示批次，件库空时也有东西可看
+    const allRows = caseList();
     if (!allRows.length) {
       body.innerHTML = `<div class="card" style="padding:30px 24px">
         <div style="font-weight:650;font-size:15px">还没有送审数据</div>
-        <div class="note" style="margin-top:8px">先提交一件商品，这里会按你自己的件统计结论、规则命中和待补材料；平台公开集不混进来。</div>
+        <div class="note" data-keep="1" style="margin-top:8px">先提交一件商品，这里会按你自己的件统计结论、规则命中和待补材料；平台公开集不混进来。</div>
         <div style="margin-top:14px"><button class="primary" onclick="go('desk')">去提交一件</button></div></div>`;
       return;
     }
