@@ -5249,7 +5249,7 @@ function refreshDeskQuality(result){
   summary.className = "pchk desk-quality-summary";
   summary.setAttribute("aria-labelledby", "desk-quality-title");
   summary.innerHTML = `
-    <div class="pchk-hd"><h2 id="desk-quality-title">结论质量</h2><span class="note">公开集本次重跑</span></div>
+    <div class="pchk-hd"><h2 id="desk-quality-title">结论质量</h2></div>
     <div class="desk-quality-metrics" role="status"><strong hidden></strong><span>正在重跑公开集并评分…</span></div>`;
   const score = summary.querySelector("strong");
   const detail = summary.querySelector(".desk-quality-metrics span");
