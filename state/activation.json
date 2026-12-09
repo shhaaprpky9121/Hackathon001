@@ -562,7 +562,11 @@
         "materials": 10,
         "regressions": 1,
         "coverage": "routing+label",
-        "set_signature": "30ad3b40daa02faec43defe3f14a95afcddf615445f47145020c47b9b89a85c1"
+        "set_signature": "30ad3b40daa02faec43defe3f14a95afcddf615445f47145020c47b9b89a85c1",
+        "label": {
+          "size": 10,
+          "flips": 1
+        }
       }
     },
     {

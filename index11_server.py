@@ -211,7 +211,7 @@ def _public_tasks(rid, ver, limit=10):
 
 def _run_engine(inputs, out, gaps, obs=None, facts=None):
     cmd = [sys.executable, "-B", str(POLICY / "app.py"), "infer",
-           "--input", str(inputs), "--artifacts", str(ARTIFACTS),
+           "--input", str(inputs), "--artifacts", str(overlay_artifacts_dir()),
            "--out", str(out), "--gaps", str(gaps)]
     if obs is not None:
         cmd += ["--obs", str(obs)]
@@ -748,6 +748,8 @@ def rules_build(body):
             break
     ok = all(st["ok"] for st in steps) and len(steps) == 4
     key = "%s@%s" % (rid, ver)
+    if ok:
+        _publish_overlay(rid, ver, rule, _conditions_of(rule))
     build = {"status": "ok" if ok else "error", "steps": steps,
              "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
              "sha256": steps[-1].get("detail", {}).get("sha256") if ok else None,
@@ -861,6 +863,62 @@ def demo_scenario(body):
     if name == "plugin_fail":
         return _demo_plugin_fail()
     return 400, {"ok": False, "error": "不认识的场景：%s" % name}
+
+
+
+# ---------- 导入规则接入审核：覆盖层 ----------
+OVERLAY_FILE = ROOT / "state" / "engine_overlay.json"
+
+
+def _overlay():
+    try:
+        return json.loads(OVERLAY_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def live_policies():
+    """规则包 62 版 + 导入并已构建的规则（覆盖层）。"""
+    merged = dict(POLICIES)
+    merged.update(_overlay())
+    return merged
+
+
+def _publish_overlay(rid, ver, rule, cond):
+    overlay = _overlay()
+    overlay["%s@%s" % (rid, ver)] = {
+        "template_only": False, "rule_id": rid, "rule_version": ver,
+        "source_quotes": [], "sop": {"steps": []},
+        "build_policy": {"built_from": "imported", "title": rule.get("title"),
+                         "at": time.strftime("%Y-%m-%dT%H:%M:%S")},
+        "artifact": {"version": "%s-%s-imported-v1" % (rid.lower(), ver)},
+        "policy_params": cond,
+    }
+    OVERLAY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    OVERLAY_FILE.write_text(json.dumps(overlay, ensure_ascii=False, indent=2), encoding="utf-8")
+    return overlay
+
+
+def overlay_artifacts_dir():
+    """把覆盖层合进一份 artifacts 目录，供引擎子进程使用（不动规则包产物）。"""
+    overlay = _overlay()
+    if not overlay:
+        return ARTIFACTS
+    target = ROOT / "state" / "artifacts_imported"
+    engine_src = ARTIFACTS / "engine"
+    engine_dst = target / "engine"
+    engine_dst.mkdir(parents=True, exist_ok=True)
+    for item in engine_src.glob("*"):
+        if item.is_file() and item.name != "policy.json":
+            (engine_dst / item.name).write_bytes(item.read_bytes())
+    merged = dict(POLICIES)
+    merged.update(overlay)
+    (engine_dst / "policy.json").write_text(json.dumps(merged, ensure_ascii=False, sort_keys=True),
+                                             encoding="utf-8")
+    manifest = ARTIFACTS / "artifact_manifest.json"
+    if manifest.is_file():
+        (target / "artifact_manifest.json").write_bytes(manifest.read_bytes())
+    return target
 
 
 def build_manifest():
@@ -1071,7 +1129,7 @@ def run_infer(task, facts, workdir, evidence=None):
     gaps = workdir / "gaps.jsonl"
     cmd = [sys.executable, "-B", str(POLICY / "app.py"), "infer",
            "--input", str(workdir / "inputs.jsonl"),
-           "--artifacts", str(ARTIFACTS), "--out", str(out),
+           "--artifacts", str(overlay_artifacts_dir()), "--out", str(out),
            "--gaps", str(gaps)]
     if facts:
         facts = dict(facts)                      # 不动机器里的事实字典
@@ -1134,7 +1192,7 @@ def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_
     gaps_path = workdir / f"{prefix}gaps.jsonl"
     obs_path = workdir / f"{prefix}observed.jsonl"
     cmd = [sys.executable, "-B", str(POLICY / "app.py"), "infer",
-           "--input", str(inputs), "--artifacts", str(ARTIFACTS),
+           "--input", str(inputs), "--artifacts", str(overlay_artifacts_dir()),
            "--out", str(out), "--gaps", str(gaps_path), "--obs", str(obs_path)]
     if facts:
         uids = {t["audit_unit_id"] for t in tasks}
@@ -1231,10 +1289,12 @@ def route_rules(declaration, rule_ids=None):
     selected = None
     if rule_ids:
         # 既接受 "B001@3.0" 精确版本，也接受 "B001" 表示该规则的全部版本
-        selected = {k for k in POLICIES if k in rule_ids or k.split("@")[0] in rule_ids}
+        live = live_policies()
+        selected = {k for k in live if k in rule_ids or k.split("@")[0] in rule_ids}
     active = _active_versions()
+    policies = live_policies()
     rows = []
-    for key, policy in sorted(POLICIES.items()):
+    for key, policy in sorted(policies.items()):
         if selected is not None and key not in selected:
             continue
         rid = policy.get("rule_id")
@@ -1567,7 +1627,7 @@ def check_evidence(task, row, workdir):
                    "assets_root": str(workdir),
                    "ocr": os.environ.get("O2_EVIDENCE_OCR", "auto"),
                    "ocr_lang": os.environ.get("O2_EVIDENCE_OCR_LANG", "eng"),
-                   "rule_policies": {key: POLICIES[key]}}
+                   "rule_policies": {key: live_policies()[key]}}
         report, meta = run_plugin(evaluator["entry"], [task], [row], [], context,
                                   timeout=evaluator["timeout"], plugin_dir=evaluator["dir"],
                                   manifest=evaluator["manifest"])
@@ -1801,7 +1861,7 @@ def handle_audit(body):
     rid = body.get("rule_id") or "B001"
     ver = str(body.get("rule_version") or "3.0")
     key = f"{rid}@{ver}"
-    if key not in POLICIES:
+    if key not in live_policies():
         return 400, {"ok": False, "error": f"没有该规则版本：{key}"}
     materials_in = body.get("materials") or []
     if not materials_in and not body.get("case_id"):

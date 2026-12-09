@@ -2436,11 +2436,15 @@ function renderRelGate(){
       <span class="note" data-keep="1">${d}</span>
     </div>`).join("");
   const lastAct = (ACT.history || []).slice().reverse().find(h => h.action === "activate");
+  const rg = (lastAct && lastAct.regression) || {};
+  const labF = (rg.label || {}).flips || 0;
+  const diffTxt = rg.regressions
+    ? `${rg.regressions} 处差异${labF ? `（含结论级 ${labF} 处翻盘）` : ""}`
+    : "0 差异";
   $("#rel-chain").innerHTML = lastAct
     ? `最近一次激活链路：<b>${lastAct.rule}</b> v${lastAct.from}（${relShort(lastAct.from_sha)}）→ v${lastAct.to}（${relShort(lastAct.to_sha)}）`
-      + ` · 同 ${(lastAct.regression || {}).size || "—"} 组 / ${(lastAct.regression || {}).materials || "—"} 张材料 ·
-      ${(lastAct.regression || {}).regressions ? (lastAct.regression.regressions + " 处差异" + (((lastAct.regression || {}).label || {}).flips ? "（结论 " + lastAct.regression.label.flips + " 翻盘）" : "") + "（强制）") : "0 差异"}`
-      + ` · ${lastAct.force ? '<span style="color:#b54708">强制激活</span>' : "门禁通过"}`
+      + ` · 同 ${rg.size || "—"} 组 / ${rg.materials || "—"} 张材料 · ${diffTxt}`
+      + ` · ${lastAct.force ? '<span style="color:#b54708">强制激活（已记原因）</span>' : "门禁通过"}`
     : "还没有激活记录：初始指针直接取已构建产物，切一次才会出现链路。";
 }
 
@@ -2462,7 +2466,7 @@ function renderRelHist(){
             color:${h.action === "rollback" ? "#b54708" : "#0e9a6a"};
             border-color:${h.action === "rollback" ? "#f7ddb9" : "#c8ecdd"}">${h.action === "rollback" ? "回滚" : "激活"}</span>
       <span style="font-size:12.5px">${h.rule} v${h.from} → v${h.to}${h.n > 1 ? ` <span class="note">×${h.n}</span>` : ""}</span>
-      <span class="note" data-keep="1">${relShort(h.to_sha)}${h.regression ? ` · 同 ${h.regression.size} 组 ${h.regression.regressions ? h.regression.regressions + " 差异" : "0 差异"}` : ""}${h.force ? " · 强制" : ""}${h.reason ? " · " + h.reason : ""} · ${h.by || ""}</span>
+      <span class="note" data-keep="1">${relShort(h.to_sha)}${h.regression ? ` · 同 ${h.regression.size} 组 ${h.regression.regressions ? h.regression.regressions + " 差异" + (((h.regression.label || {}).flips) ? "（结论 " + h.regression.label.flips + " 翻盘）" : "") : "0 差异"}` : ""}${h.force ? " · 强制" : ""}${h.reason ? " · " + h.reason : ""} · ${h.by || ""}</span>
     </div>`).join("") : `<div class="note" style="padding:10px 0">还没有激活记录：初始指针直接取已构建产物，切一次才会出现日志。</div>`;
 }
 
@@ -2530,7 +2534,7 @@ async function relConfirmActivate(){
   try {
     const d = await actApi("/activate", body);
     ACT = d.payload;
-    toast(`${p.rule} v${d.from}→v${d.to} 已切 · 同 ${(d.regression || {}).size} 组材料 ${(d.regression || {}).regressions ? (d.regression.regressions + " 处差异（强制）") : "0 差异"}`);
+    toast(`${p.rule} v${d.from}→v${d.to} 已切 · 同 ${(d.regression || {}).size} 组材料 ${(d.regression || {}).regressions ? (d.regression.regressions + " 处差异" + ((((d.regression || {}).label || {}).flips) ? "（结论 " + d.regression.label.flips + " 翻盘）" : "") + "（强制）") : "0 差异"}`);
   } catch (err) { toast(err.message || "激活失败"); }
   ACT_PENDING = null; $("#rel-confirm").classList.add("hide");
   renderReleaseBody();
