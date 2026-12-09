@@ -2439,7 +2439,7 @@ function renderRelGate(){
   $("#rel-chain").innerHTML = lastAct
     ? `最近一次激活链路：<b>${lastAct.rule}</b> v${lastAct.from}（${relShort(lastAct.from_sha)}）→ v${lastAct.to}（${relShort(lastAct.to_sha)}）`
       + ` · 同 ${(lastAct.regression || {}).size || "—"} 组 / ${(lastAct.regression || {}).materials || "—"} 张材料 ·
-      ${(lastAct.regression || {}).regressions ? (lastAct.regression.regressions + " 处差异（强制）") : "0 差异"}`
+      ${(lastAct.regression || {}).regressions ? (lastAct.regression.regressions + " 处差异" + (((lastAct.regression || {}).label || {}).flips ? "（结论 " + lastAct.regression.label.flips + " 翻盘）" : "") + "（强制）") : "0 差异"}`
       + ` · ${lastAct.force ? '<span style="color:#b54708">强制激活</span>' : "门禁通过"}`
     : "还没有激活记录：初始指针直接取已构建产物，切一次才会出现链路。";
 }

@@ -80,7 +80,7 @@
         "reason": "完整清晰范围确认不满足：carrier violates size threshold"
       }
     ],
-    "ran_at": "2026-12-09T16:27:20"
+    "ran_at": "2026-12-09T16:28:25"
   },
   "deltas": [
     {
@@ -92,6 +92,6 @@
     }
   ],
   "regressions": 1,
-  "ran_at": "2026-12-09T16:27:20",
+  "ran_at": "2026-12-09T16:28:25",
   "by": "server"
 }
