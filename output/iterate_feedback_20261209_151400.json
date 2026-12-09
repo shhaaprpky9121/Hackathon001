@@ -1,0 +1,183 @@
+{
+ "generated_at": "2026-12-09T15:14:00",
+ "source": "cases/ 本机实时件",
+ "cases": 26,
+ "items": [
+  {
+   "rule_id": "R005",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "证据核验未通过",
+   "seen_in_cases": 7,
+   "supply_hint": "补一张能逐字读出该字段的清晰图，或转人工复核",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R002",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "实拍图覆盖全部指定检查面",
+   "seen_in_cases": 7,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R003",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "证明文件（整页、含型号与有效期）",
+   "seen_in_cases": 7,
+   "supply_hint": "按「证明文件（整页、含型号与有效期）」补交这类材料",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R006",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "证据核验未通过",
+   "seen_in_cases": 4,
+   "supply_hint": "补一张能逐字读出该字段的清晰图，或转人工复核",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R006",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "存在模拟实拍来源",
+   "seen_in_cases": 3,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R006",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "实拍可关联到目标批次号及序列号",
+   "seen_in_cases": 3,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R014",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "证据核验未通过",
+   "seen_in_cases": 5,
+   "supply_hint": "补一张能逐字读出该字段的清晰图，或转人工复核",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R014",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "文件日期",
+   "seen_in_cases": 2,
+   "supply_hint": "补交能看清相关日期的证明文件整页",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R010",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "包装型号",
+   "seen_in_cases": 6,
+   "supply_hint": "补一张包装型号的清晰特写，并说明它印在哪张标签上",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R007",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "包装型号",
+   "seen_in_cases": 4,
+   "supply_hint": "补一张包装型号的清晰特写，并说明它印在哪张标签上",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R007",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "证据核验未通过",
+   "seen_in_cases": 2,
+   "supply_hint": "补一张能逐字读出该字段的清晰图，或转人工复核",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R012",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "相似字符仍按原字符比较",
+   "seen_in_cases": 4,
+   "supply_hint": "补一张能明确这一点的清晰实拍，或补一条可核对的申报信息",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R012",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "证据核验未通过",
+   "seen_in_cases": 2,
+   "supply_hint": "补一张能逐字读出该字段的清晰图，或转人工复核",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R013",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "证据核验未通过",
+   "seen_in_cases": 5,
+   "supply_hint": "补一张能逐字读出该字段的清晰图，或转人工复核",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R013",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "材料编号",
+   "seen_in_cases": 1,
+   "supply_hint": "补一张材料编号的清晰特写，编号要能逐字读出",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  },
+  {
+   "rule_id": "R015",
+   "rule_version": null,
+   "kind": "evidence_gap",
+   "missing_item": "证据核验未通过",
+   "seen_in_cases": 6,
+   "supply_hint": "补一张能逐字读出该字段的清晰图，或转人工复核",
+   "suggested_action": "",
+   "threshold": null,
+   "note": "阈值与措辞留空：由规则负责人确认后写入，不让模型自补。"
+  }
+ ]
+}

@@ -16,6 +16,10 @@ from pathlib import Path
 
 import locate
 from contracts import safe_relative, strict_loads
+try:
+    import runtime_flags
+except Exception:  # noqa: BLE001
+    runtime_flags = None
 
 
 class ObservationError(RuntimeError):
@@ -240,6 +244,8 @@ def material_image(item, input_dir):
 
 
 def _cache_dir():
+    if runtime_flags is not None and not runtime_flags.enabled("o2.cache.observe"):
+        return None
     raw = os.environ.get(CACHE_ENV)
     if raw is not None and raw.strip().lower() in CACHE_OFF:
         return None

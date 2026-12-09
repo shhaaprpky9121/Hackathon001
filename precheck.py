@@ -16,6 +16,7 @@
 import base64
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -311,6 +312,59 @@ def required_items(policies, rule_keys=None):
         if rid not in entry["because_rule_ids"]:
             entry["because_rule_ids"].append(rid)
     return list(needs.values())
+
+
+KIND_RANK = {"identity": 0, "material": 1, "gap": 2, "missing": 3}
+
+
+def _action_key(text):
+    return re.sub(r"「.*?」|\s+", "", str(text or ""))
+
+
+def merge_tasks(pre, gaps=None):
+    """把材料体检的待办和判定的证据缺口合成一张清单。
+
+    商家不该看到“两张卡各说一半”：同一动作只留一条，涉及的规则号并进 resolves；
+    身份缺口（缺哪个唯一标识）排最前，因为它最具体、也最常是判不了的直接原因。
+    """
+    items = []
+    for task in (pre or {}).get("tasks") or []:
+        kind = "material" if task.get("kind") in ("issue", "image", "duplicate") else "missing"
+        items.append(dict(task, kind=kind))
+    for gap in gaps or []:
+        if not isinstance(gap, dict):
+            continue
+        body = gap.get("gap") or {}
+        rule = "%s@%s" % (gap.get("rule_id"), gap.get("rule_version"))
+        for miss in body.get("missing") or []:
+            text = str(miss.get("label") or miss.get("item") or "").strip()
+            if not text:
+                continue
+            items.append({
+                "kind": "identity" if miss.get("item") == "identity_gap" else "gap",
+                "action": "补「%s」" % text,
+                "why": str(miss.get("supply") or ""),
+                "hint": "",
+                "target": {},
+                "resolves": [rule],
+                "blocking": True,
+            })
+    merged, index = [], {}
+    for item in items:
+        key = _action_key(item.get("action"))
+        if key in index:
+            got = merged[index[key]]
+            got["resolves"] = sorted(set((got.get("resolves") or []) + (item.get("resolves") or [])))
+            got["blocking"] = bool(got.get("blocking") or item.get("blocking"))
+            if not got.get("why") and item.get("why"):
+                got["why"] = item["why"]
+            continue
+        index[key] = len(merged)
+        merged.append(dict(item))
+    merged.sort(key=lambda x: (KIND_RANK.get(x.get("kind"), 9), 0 if x.get("blocking") else 1))
+    for i, item in enumerate(merged, 1):
+        item["id"] = "t%d" % i
+    return merged
 
 
 def analyze(materials, declaration=None, policies=None, rule_keys=None,

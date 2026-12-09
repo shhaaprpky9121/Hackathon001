@@ -26,6 +26,11 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+try:
+    from policy.runtime_flags import enabled as _runtime_enabled
+except Exception:  # noqa: BLE001
+    _runtime_enabled = None
+
 MAX_FILE_MB = 20
 MAX_IMAGES = 12
 MAX_ZIP_ENTRIES = 60
@@ -149,6 +154,8 @@ def _heic_to_png(data):
 
 def _pdf_pages(data):
     """PDF → 每页一张 PNG。优先 PyMuPDF；缺库时退到 pdftoppm。"""
+    if _runtime_enabled is not None and not _runtime_enabled("o2.render.pdf"):
+        raise ValueError("PDF 单页渲染已在插件市场停用，先把 PDF 转成图片再提交")
     try:
         try:
             import pymupdf as fitz  # type: ignore

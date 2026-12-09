@@ -17,6 +17,11 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+try:
+    import runtime_flags
+except Exception:  # noqa: BLE001 - 独立被 import 时不阻塞
+    runtime_flags = None
+
 MIME = {"image/png": "image/png", "image/jpeg": "image/jpeg",
         "image/webp": "image/webp", "image/gif": "image/gif"}
 USAGE_FILE = Path(os.environ.get("O2_USAGE_FILE") or (Path(__file__).resolve().parent.parent / "var" / "model_usage.jsonl"))
@@ -171,6 +176,8 @@ def _material_content(task, inputdir, max_images=12):
 
 
 def call(prompt, task=None, inputdir=None, model=None, timeout=300, source="observe"):
+    if runtime_flags is not None and not runtime_flags.enabled("o2.gateway.openai"):
+        raise RuntimeError("gateway_disabled_by_registry")
     base = os.environ.get("OPENAI_BASE_URL")
     if not base:
         raise RuntimeError("gateway_not_configured")

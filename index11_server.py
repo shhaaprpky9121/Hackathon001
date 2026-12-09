@@ -26,6 +26,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,7 +36,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE
@@ -583,6 +584,7 @@ def handle_case_audit(body):
                  "coverage": coverage, "self_check": self_check,
                  "gaps": gap_by_rule, "usage": usage, "precheck": pre,
                  "tasks": pre.get("tasks") or [],
+                 "todo": precheck.merge_tasks(pre, gap_by_rule),
                  "ms": elapsed + self_check["ms"],
                  "observe_mode": MANIFEST.get("observe_mode")}
 
@@ -926,6 +928,7 @@ def handle_audit(body):
     usage = _usage_for(run_id)
     row["precheck"] = _precheck_for(case, workdir, gaps=gaps, rule_keys=[key])
     row["tasks"] = row["precheck"].get("tasks") or []
+    row["todo"] = precheck.merge_tasks(row["precheck"], gaps)
     case_store.add_run(case_id, run_id, rows, {key: row}, gaps,
                        MANIFEST["observe_mode"], elapsed, usage)
     return 200, row
@@ -1050,6 +1053,23 @@ class Handler(BaseHTTPRequestHandler):
             ctype = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
                      ".webp": "image/webp"}.get(target.suffix.lower(), "application/octet-stream")
             return self._send(200, target.read_bytes(), ctype)
+        saved_run = re.fullmatch(r"/api/cases/(C-\d{8}-[0-9a-f]{4,})/runs/(R-\d{14}-[0-9a-f]{4})", path)
+        if saved_run:
+            case_id, run_id = saved_run.groups()
+            try:
+                case, home = case_store.load(case_id)
+                if not any(run["run_id"] == run_id for run in case.get("runs", [])):
+                    raise KeyError(run_id)
+                rows = read_jsonl(home / "runs" / run_id / "prediction.jsonl")
+                if len(rows) != 1 or rows[0].get("run_id") != run_id or rows[0].get("case_id") != case_id:
+                    raise KeyError(run_id)
+                prediction = rows[0]
+                for material in prediction.get("materials_meta", []):
+                    filename = quote(Path(material["file"]).name)
+                    material["url"] = f"/api/cases/{case_id}/assets/{filename}"
+                return self._send(200, {"ok": True, "prediction": prediction})
+            except (KeyError, FileNotFoundError):
+                return self._send(404, {"ok": False, "error": "找不到这次单件审核结果"})
         if path.startswith("/api/cases/"):
             case_id = path[len("/api/cases/"):]
             try:
