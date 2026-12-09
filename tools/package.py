@@ -43,6 +43,7 @@ OUTPUT_ALLOW = {
     "README_提交.md", "requirements.txt",
     "O2_端到端识图实测_DeepSeek.md", "O2_B001自测_引擎判定核对.md",
     "selftest_b001.py", "演示脚本.md", "资源与耗时说明.md",
+    "lfunc_report.json",
 }
 OUTPUT_DIRS = {"runs"}
 

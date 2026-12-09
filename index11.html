@@ -1143,7 +1143,7 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
         <div class="sub" id="d-sub">选择规则版本，提交申报和材料，查看审核结论与证据。</div>
         <div id="d-service" class="note" role="status"></div>
         <div class="row" style="gap:8px;margin-top:8px">
-          <button class="sm" id="mb-toggle" onclick="openBatchBox()">批量审核已提交的件</button>
+          <button class="sm" id="mb-toggle" onclick="openBatchBox()">批量处理已提交的件</button>
           <span class="note">多件重跑 / 传新件</span>
         </div>
       </div>
@@ -1275,7 +1275,7 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
       </div>
 
       <details id="d-mbatch-box" class="mb-box" style="margin-top:16px">
-        <summary>批量审核：勾多件重跑，或一次传多件新件</summary>
+        <summary>批量处理：勾多件重跑，或一次传多件新件</summary>
         <div class="card" id="card-mbatch" style="margin-top:10px">
           <div class="card-hd"><span class="ttl">待处理的件</span>
             <span class="note" id="mb-hint"></span>
@@ -1566,8 +1566,8 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
 
     <section id="view-batch" class="hide">
       <div class="page-hd">
-        <h1>批量审核</h1>
-        <div class="sub">平台侧抽检：一次跑一批单元，跑完把结论推到群里。每个单元按它自己带的规则版本判。</div>
+        <h1>公开集批量评测</h1>
+        <div class="sub">一次跑公开开发集一批单元，跑完出一致率与耗时（可选推送）。每个单元按它自己带的规则版本判，不是线上抽检。</div>
       </div>
 
       <div class="card">
@@ -1604,7 +1604,7 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
 
     <section id="view-mdetail" class="hide">
       <div class="page-hd">
-        <h1>审核详情</h1>
+        <h1>审核历史</h1>
         <div class="sub">按时间归档自己提交的审核：按天折叠、可命名、可搜索。点开一条看结论、材料和证据。</div>
       </div>
       <div class="hist-toolbar">
@@ -1664,8 +1664,17 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
 
     <section id="view-build" class="hide">
       <div class="page-hd">
-        <h1 id="b-title">构建任务</h1>
-        <div class="sub" id="b-sub">每个规则版本对应一个已编译产物：版本号、sha256 与清单核对结果。打开即自动核对，不用逐个点。</div>
+        <h1 id="b-title">构建产物</h1>
+        <div class="sub" id="b-sub">核对现有产物，或启动独立的单条构建任务。</div>
+      </div>
+      <div class="card">
+        <div class="row" style="gap:10px;align-items:center">
+          <label for="single-build-rule">单条构建</label>
+          <select id="single-build-rule" aria-label="构建规则版本"></select>
+          <button class="primary" id="single-build-run">启动构建</button>
+          <span class="note" id="single-build-status" role="status"></span>
+        </div>
+        <div id="single-build-jobs"></div>
       </div>
       <div class="kpis" id="build-kpi"></div>
       <div class="card">
@@ -1677,6 +1686,16 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
           <span class="note" id="build-tip"></span>
         </div>
         <div class="bars" style="margin-top:16px"><i id="build-bar"></i></div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <strong style="font-size:13.5px">契约自检 · L-FUNC-01~16</strong>
+          <span class="note" id="lf-tip" data-keep="1">按官方判据逐项跑评测插件：边界用例、证据核验、插件异常、版本比较。</span>
+          <span class="grow"></span>
+          <button class="sm" id="lf-run" onclick="runLfunc()">重跑自检</button>
+        </div>
+        <div class="row" id="lf-chips" style="gap:6px;margin-top:10px"></div>
+        <div id="lf-detail" style="margin-top:10px"><div style="font-size:11.5px;color:var(--muted);line-height:1.7">点任意一项看它跑了什么、判据和实测值。</div></div>
       </div>
       <div class="card" style="padding:0">
         <table>
@@ -1690,13 +1709,13 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
     <section id="view-release" class="hide">
       <div class="page-hd">
         <h1>激活与回滚</h1>
-        <div class="sub">对外生效的是哪一份规则产物、它从哪个版本上来、能不能退回去 —— 三件事在这一页说完。</div>
+        <div class="sub">活动指针、候选、回滚点：切指针前服务端会跑同一批材料的回归，有差异就拒绝，退回不受限。</div>
       </div>
       <div class="kpis" id="rel-kpi"></div>
       <div class="card" style="padding:0">
         <div class="row" style="padding:14px 16px 10px">
           <div><strong style="font-size:13.5px">规则 · 活动版本 · 候选</strong>
-            <div class="note" style="margin-top:3px">审核只跑“当前活动”那一版；候选要人点激活才生效。</div></div>
+            <div class="note" style="margin-top:3px">审核只跑活动版；候选点激活才切指针，切换前过回归门禁。</div></div>
           <span class="grow"></span>
           <button class="sm" id="rel-fold" onclick="toggleRelFold()">展开全部</button>
         </div>
@@ -1706,8 +1725,9 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
         </table>
       </div>
       <div class="card">
-        <div class="row" style="margin-bottom:10px"><strong style="font-size:13.5px">激活前门禁</strong><span class="note">任何一条不过就只留在候选，不切指针</span></div>
+        <div class="row" style="margin-bottom:10px"><strong style="font-size:13.5px">激活前门禁</strong><span class="note" data-keep="1">服务端在切指针前跑同材料回归；有差异会 409 拒绝，除非写明原因强制激活</span></div>
         <div id="rel-gate"></div>
+        <div id="rel-chain" class="note" data-keep="1" style="margin-top:10px;line-height:1.9"></div>
       </div>
       <div class="card" style="padding:0">
         <div class="row" style="padding:14px 16px 8px"><strong style="font-size:13.5px">操作记录</strong><span class="note">每次激活/回滚都留 hash、操作人和结果，可对账</span></div>
@@ -1717,13 +1737,13 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
     </section>
     <section id="view-detail" class="hide">
       <div class="page-hd">
-        <h1>审核详情</h1>
-        <div class="sub">按时间归档每次审核：按天折叠、可命名、可搜索。点开一条看结论、材料和证据。</div>
+        <h1 id="detail-title">公开集结果</h1>
+        <div class="sub" id="detail-sub">公开开发集 64 单元逐条对照参考答案；切「审核历史」看本机跑过的件。</div>
       </div>
       <div class="row" style="margin-bottom:14px;align-items:center">
         <div class="seg" id="detail-modes">
           <button data-mode="history" class="on" onclick="setDetailMode('history')">审核历史</button>
-          <button data-mode="eval" onclick="setDetailMode('eval')">公开集评估 64</button>
+          <button data-mode="eval" onclick="setDetailMode('eval')">公开集 64 单元</button>
         </div>
         <span class="grow"></span>
         <span class="note" id="detail-mode-note"></span>
@@ -2142,6 +2162,48 @@ function downloadPredsCsv(){
 }
 
 
+
+/* ---------- 契约自检 L-FUNC-01~16 ---------- */
+let LFUNC = null, LF_SEL = null;
+
+async function loadLfunc(force){
+  const opt = force ? {method: "POST"} : undefined;
+  const r = await fetch(force ? "/api/lfunc/run" : "/api/lfunc", opt);
+  const d = await r.json();
+  if (!r.ok || d.error) throw new Error(d.error || "自检服务不可用");
+  LFUNC = d;
+  LF_SEL = null;
+  renderLfunc();
+  return d;
+}
+async function runLfunc(){
+  const btn = $("#lf-run");
+  if (btn) { btn.disabled = true; btn.textContent = "跑自检…"; }
+  try { await loadLfunc(true); } catch (err) { toast(err.message || "自检失败"); }
+  if (btn) { btn.disabled = false; btn.textContent = "重跑自检"; }
+}
+function renderLfunc(){
+  if (!LFUNC) return;
+  const checks = LFUNC.checks || [];
+  const passed = LFUNC.passed || 0, total = LFUNC.total || checks.length;
+  $("#lf-tip").innerHTML = `<strong style="color:${passed === total ? "#0e9a6a" : "#b54708"}">${passed}/${total} 通过</strong>`
+    + `<span style="margin-left:8px">${(LFUNC.generated_at || "").replace("T", " ")}</span>`;
+  $("#lf-chips").innerHTML = checks.map(c => {
+    const on = c.id === LF_SEL;
+    return `<button class="sm" onclick="lfSelect('${c.id}')" style="border-color:${c.ok ? "#c8ecdd" : "#f7ddb9"};
+      background:${on ? (c.ok ? "#e9f8f2" : "#fef4e6") : "var(--paper)"};
+      color:${c.ok ? "#0e9a6a" : "#b54708"}">${c.ok ? "✓" : "✗"} ${c.id.replace("L-FUNC-", "LF")}</button>`;
+  }).join("");
+  const sel = checks.find(c => c.id === LF_SEL);
+  $("#lf-detail").innerHTML = sel ? `
+    <div style="font-size:11.5px;color:var(--muted);line-height:1.9">
+      <strong style="color:var(--ink)">${sel.id} ${sel.title}</strong><br>
+      判据：${sel.expect}<br>
+      实跑：${JSON.stringify(sel.got)}${sel.note ? "<br>说明：" + sel.note : ""}
+    </div>` : `<div style="font-size:11.5px;color:var(--muted)">点任意一项看它跑了什么、判据和实测值。</div>`;
+}
+function lfSelect(id){ LF_SEL = id; renderLfunc(); }
+
 /* ---------- 激活与回滚 ---------- */
 let ACT = null, ACT_FOLD = true, ACT_PENDING = null;
 
@@ -2153,6 +2215,11 @@ async function actApi(path, body){
   return data;
 }
 function relShort(h){ return h ? h.slice(0, 8) + "…" : "—"; }
+function relReg(reg){
+  if (!reg) return "回归未跑";
+  const n = reg.regressions;
+  return `${reg.size || 0} 组 / ${reg.materials || 0} 张 · ${n ? n + " 处差异" : "0 差异"}`;
+}
 function relTime(t){ return t ? t.replace("T", " ").slice(5) : "初始加载"; }
 
 async function loadActivation(force){
@@ -2169,7 +2236,7 @@ function relRowHtml(r){
     <td><span class="tag" style="background:#e9f8f2;color:#0e9a6a;border-color:#c8ecdd">v${a.version}</span>
         <div class="note" style="margin-top:3px">${relShort(a.sha256)} · ${relTime(a.at)}</div></td>
     <td>${cand ? `<span class="tag" style="background:#f0ecff;color:#6a4cf5;border-color:#ded2ff">v${cand.version}</span>
-        <div class="note" style="margin-top:3px">${relShort(cand.sha256)} · ${cand.artifact_version || ""}</div>` : `<span class="note">无候选</span>`}</td>
+        <div class="note" data-keep="1" style="margin-top:3px">${relShort(cand.sha256)} · ${relReg(cand.regression)}</div>` : `<span class="note">无候选</span>`}</td>
     <td>${rollbackReady ? `<span class="note">v${r.baseline}</span>` : `<span class="note">同一版</span>`}</td>
     <td>${cand ? `<button class="primary sm" onclick="relAskActivate('${r.rule}','${cand.version}')">激活候选</button>` : ""}
         ${rollbackReady ? `<button class="sm" onclick="relRollback('${r.rule}')">退回 v${r.baseline}</button>` : (cand ? "" : `<span class="note">—</span>`)}</td>
@@ -2201,78 +2268,135 @@ function renderRelKpi(){
   if (!ACT) return;
   const last = (ACT.history || []).slice().reverse().find(h => h.action === "rollback");
   const candCount = ACT.candidate_count;
+  const gateBad = ACT.rows.reduce((n, r) => n + (r.candidates || []).filter(c =>
+    !c.regression || c.regression.regressions > 0).length, 0);
   $("#rel-kpi").innerHTML = `
     <div class="kpi"><div class="l">当前活动规则</div><div class="v">${ACT.active_count}</div><div class="s">每条规则一个活动版本指针</div></div>
     <div class="kpi"><div class="l">候选待激活</div><div class="v">${candCount}</div><div class="s">${candCount ? "构建完成、等人点激活" : "没有待激活候选"}</div></div>
     <div class="kpi"><div class="l">最近一次回滚</div><div class="v" style="font-size:16px">${last ? relTime(last.at) : "未发生"}</div><div class="s">${last ? `${last.rule} v${last.from} → v${last.to}` : "激活后可一键退回"}</div></div>
-    <div class="kpi"><div class="l">激活门禁</div><div class="v" style="font-size:16px">${candCount ? "1 项待确认" : "无待办"}</div><div class="s">${candCount ? "点激活后在下方确认区过门禁" : "当前无需切换"}</div></div>`;
+    <div class="kpi"><div class="l">激活门禁</div><div class="v" style="font-size:16px">${candCount ? (gateBad ? `${gateBad} 项需复核` : "候选已回归") : "无待办"}</div><div class="s">${candCount ? (gateBad ? "有差异或未跑：激活会被服务端拒绝，除非强制" : "同材料回归 0 差异，可直接激活") : "当前无需切换"}</div></div>`;
 }
 
 function renderRelGate(){
   if (!ACT) return;
   const withCand = ACT.rows.filter(r => (r.candidates || []).length);
   const depOk = ACT.active_count > 0;
-  const coexist = ACT.rows.every(r => (r.candidates || []).every(c => c.sha256));
   const shaOk = ACT.rows.every(r => r.active && r.active.sha256);
   const rbOk = withCand.every(r => r.baseline);
+  const candList = withCand.map(r => {
+    const c = r.candidates[0];
+    return `${r.rule} v${r.active.version}→v${c.version} ${relReg(c.regression)}`;
+  });
+  const regMissing = withCand.some(r => !r.candidates[0].regression);
+  const regDiff = withCand.some(r => r.candidates[0].regression && r.candidates[0].regression.regressions > 0);
   const items = [
-    ["产物可加载、依赖可解析", depOk, `${ACT.active_count} 条规则全部指到已构建产物`],
-    ["候选与活动版本共存", coexist, withCand.length ? `${withCand.map(r => r.rule + " v" + r.active.version + "/v" + r.candidates[0].version).join("、")} 同时在库` : "无候选，跳过"],
-    ["规则正文 SHA 与产物一致", shaOk, "每行的 sha256 由产物现算，改动会立刻对不上"],
-    ["回滚点就绪", rbOk, withCand.length ? withCand.map(r => r.rule + " 记录回滚点 v" + r.baseline + (r.baseline === r.active.version ? "（当前就在这版）" : "")).join("、") : "无候选，跳过"],
-    ["审核绑定活动指针", depOk, "路由只跑活动版本，切了指针下一件就用新产物"]
+    ["产物可加载", depOk, `${ACT.active_count} 条规则都指到已构建产物`],
+    ["候选回归已跑（同材料）", !regMissing && !regDiff, candList.length ? candList.join("；") : "无候选，跳过"],
+    ["回归无差异", !regDiff, regDiff ? "有差异：激活会被 409 拒绝，只能写明原因强制" : "路由判定一致（结论级需整件重跑，不在报告内）"],
+    ["规则正文 SHA 与产物一致", shaOk, "sha 由产物现算，改正文会立刻对不上"],
+    ["回滚点就绪", rbOk, withCand.length ? withCand.map(r => r.rule + " 可退回 v" + r.baseline).join("、") : "无候选，跳过"],
+    ["审核绑定活动指针", depOk, "下一件审核起用新产物；历史件不重算"]
   ];
   $("#rel-gate").innerHTML = items.map(([t, ok, d]) => `
     <div class="row" style="gap:8px;padding:7px 0;border-bottom:1px dashed var(--line)">
       <span style="color:${ok ? "#0e9a6a" : "#b54708"};font-weight:600">${ok ? "✓" : "!"}</span>
       <span style="font-size:12.5px;min-width:190px">${t}</span>
-      <span class="note">${d}</span>
+      <span class="note" data-keep="1">${d}</span>
     </div>`).join("");
+  const lastAct = (ACT.history || []).slice().reverse().find(h => h.action === "activate");
+  $("#rel-chain").innerHTML = lastAct
+    ? `最近一次激活链路：<b>${lastAct.rule}</b> v${lastAct.from}（${relShort(lastAct.from_sha)}）→ v${lastAct.to}（${relShort(lastAct.to_sha)}）`
+      + ` · 同 ${(lastAct.regression || {}).size || "—"} 组 / ${(lastAct.regression || {}).materials || "—"} 张材料 ·
+      ${(lastAct.regression || {}).regressions ? (lastAct.regression.regressions + " 处差异（强制）") : "0 差异"}`
+      + ` · ${lastAct.force ? '<span style="color:#b54708">强制激活</span>' : "门禁通过"}`
+    : "还没有激活记录：初始指针直接取已构建产物，切一次才会出现链路。";
 }
 
 function renderRelHist(){
   if (!ACT) return;
-  const hist = (ACT.history || []).slice().reverse().slice(0, 12);
+  const raw = (ACT.history || []).slice().reverse();
+  const seen = {}, merged = [];
+  raw.forEach(h => {
+    const k = [h.action, h.rule, h.from, h.to, h.force ? 1 : 0].join("|");
+    if (k in seen) { merged[seen[k]].n += 1; return; }
+    seen[k] = merged.length;
+    merged.push({...h, n: 1});
+  });
+  const hist = merged.slice(0, 12);
   $("#rel-hist").innerHTML = hist.length ? hist.map(h => `
     <div class="row" style="gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)">
       <span class="note" style="min-width:92px">${h.at ? h.at.replace("T", " ").slice(5) : ""}</span>
       <span class="tag" style="background:${h.action === "rollback" ? "#fef4e6" : "#e9f8f2"};
             color:${h.action === "rollback" ? "#b54708" : "#0e9a6a"};
             border-color:${h.action === "rollback" ? "#f7ddb9" : "#c8ecdd"}">${h.action === "rollback" ? "回滚" : "激活"}</span>
-      <span style="font-size:12.5px">${h.rule} v${h.from} → v${h.to}</span>
-      <span class="note">${relShort(h.to_sha)}${h.reason ? " · " + h.reason : ""} · ${h.by || ""}</span>
+      <span style="font-size:12.5px">${h.rule} v${h.from} → v${h.to}${h.n > 1 ? ` <span class="note">×${h.n}</span>` : ""}</span>
+      <span class="note" data-keep="1">${relShort(h.to_sha)}${h.regression ? ` · 同 ${h.regression.size} 组 ${h.regression.regressions ? h.regression.regressions + " 差异" : "0 差异"}` : ""}${h.force ? " · 强制" : ""}${h.reason ? " · " + h.reason : ""} · ${h.by || ""}</span>
     </div>`).join("") : `<div class="note" style="padding:10px 0">还没有激活记录：初始指针直接取已构建产物，切一次才会出现日志。</div>`;
 }
 
-function relAskActivate(rule, ver){
+async function relAskActivate(rule, ver){
   const row = ACT.rows.find(r => r.rule === rule);
   const cand = row && row.candidates.find(c => c.version === ver);
-  ACT_PENDING = {rule, ver, from: row.active.version, sha: cand ? cand.sha256 : ""};
+  ACT_PENDING = {rule, ver, from: row.active.version, sha: cand ? cand.sha256 : "",
+                 fromSha: row.active.sha256, baseline: row.baseline, report: null};
   const box = $("#rel-confirm");
   box.classList.remove("hide");
-  box.innerHTML = `
-    <div class="row" style="margin-bottom:8px"><strong style="font-size:13.5px">点了激活会发生什么</strong>
-      <span class="note">先看清再确认，确认后写一条 trace</span></div>
-    <div class="note" style="line-height:2">
-      1. 活动指针 ${rule} v${ACT_PENDING.from} 切成 ${rule} v${ver}（${relShort(ACT_PENDING.sha)}）；<br>
-      2. 下一件审核起用新产物，历史件保持原结论、不重算；<br>
-      3. 不满意随时点「退回 v${row.baseline}」，回滚也记一条账。
+  box.innerHTML = `<div class="note" style="padding:6px 0">正在跑同一批材料的回归…</div>`;
+  box.scrollIntoView({behavior: "smooth", block: "nearest"});
+  try {
+    const d = await fetch("/api/policy/regression", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({rule, version: ver})}).then(r => r.json());
+    if (!d.ok) throw new Error(d.error || "回归没跑起来");
+    ACT_PENDING.report = d.report;
+  } catch (err) {
+    ACT_PENDING.report = {error: err.message || "回归没跑起来"};
+  }
+  renderRelConfirm();
+}
+
+function renderRelConfirm(){
+  const p = ACT_PENDING;
+  if (!p) return;
+  const row = ACT.rows.find(r => r.rule === p.rule);
+  const rep = p.report || {};
+  const bad = rep.regressions > 0 || rep.error;
+  const deltas = (rep.deltas || []).map(d => `${d.case_id}：${d.from} → ${d.to}`).join("；");
+  $("#rel-confirm").innerHTML = `
+    <div class="row" style="margin-bottom:8px"><strong style="font-size:13.5px">激活前核对（服务端门禁）</strong>
+      <span class="note">切指针前先看这条链</span></div>
+    <div class="note" data-keep="1" style="line-height:2">
+      活动版本 <b>${p.rule} v${p.from}</b>（${relShort(p.fromSha)}）
+      → 候选 <b>v${p.ver}</b>（${relShort(p.sha)}）<br>
+      同 ${rep.set ? rep.set.size : "—"} 组材料 / ${rep.set ? rep.set.materials : "—"} 张图：
+      <b style="color:${bad ? "#b54708" : "#0e9a6a"}">${rep.error ? "回归失败" : (rep.regressions ? rep.regressions + " 处路由差异" : "0 差异")}</b>
+      ${rep.error ? `（${rep.error}）` : "（结论级回归需整件重跑，不在本报告内）"}<br>
+      ${deltas ? `差异：${deltas}<br>` : ""}
+      切完后下一件审核用新产物，历史件不重算；不满意可退回 v${row.baseline}。
     </div>
+    ${bad ? `<div class="row" style="gap:8px;margin-top:8px"><span class="note">有差异/失败，强制激活需写明原因：</span>
+      <input id="rel-force-reason" placeholder="为什么仍然要切" style="flex:1"></div>` : ""}
     <div class="row" style="margin-top:10px;justify-content:flex-end">
       <button class="sm" onclick="relCancel()">取消</button>
-      <button class="primary" onclick="relConfirmActivate()">确认激活（记一条 trace）</button>
+      <button class="primary" onclick="relConfirmActivate()">${bad ? "强制激活（记原因）" : "确认激活（记一条 trace）"}</button>
     </div>`;
-  box.scrollIntoView({behavior: "smooth", block: "nearest"});
 }
+
 function relCancel(){ ACT_PENDING = null; $("#rel-confirm").classList.add("hide"); }
 
 async function relConfirmActivate(){
   if (!ACT_PENDING) return;
   const p = ACT_PENDING;
+  const rep = p.report || {};
+  const bad = rep.regressions > 0 || rep.error;
+  const body = {rule: p.rule, version: p.ver, by: ROLE || "platform"};
+  if (bad) {
+    body.force = true;
+    body.reason = ($("#rel-force-reason") && $("#rel-force-reason").value.trim()) || "未填原因";
+  }
   try {
-    const d = await actApi("/activate", {rule: p.rule, version: p.ver, by: ROLE || "platform"});
+    const d = await actApi("/activate", body);
     ACT = d.payload;
-    toast(`${p.rule} 已切到 v${p.ver}：下一件审核起用新产物`);
+    toast(`${p.rule} v${d.from}→v${d.to} 已切 · 同 ${(d.regression || {}).size} 组材料 ${(d.regression || {}).regressions ? (d.regression.regressions + " 处差异（强制）") : "0 差异"}`);
   } catch (err) { toast(err.message || "激活失败"); }
   ACT_PENDING = null; $("#rel-confirm").classList.add("hide");
   renderReleaseBody();
@@ -2311,15 +2435,19 @@ function go(v){
   VIEWS.forEach(k => $("#view-" + k).classList.toggle("hide", k !== v));
   if (v === "release") renderRelease();
   if (v === "build") {
-    $("#b-title").textContent = ROLE === "merchant" ? "规则产物" : "构建任务";
+    $("#b-title").textContent = "构建产物";
     $("#b-sub").textContent = ROLE === "merchant"
       ? "核对版本号与产物摘要，对不上就是没发全。"
       : "每个版本一个产物：版本号、摘要、清单核对，打开即核。";
     loadAllBuilds().then(renderBuild).catch(() => renderBuild());
+    loadLfunc().catch(() => {});
+    refreshBuildReceipts();
   }
   if (v === "detail") {
-    if (!$("#hist-list").dataset.ready) { setDetailMode("history"); $("#hist-list").dataset.ready = "1"; }
-    else if (HIST_MODE === "history") loadHistory();
+    if (!$("#hist-list").dataset.ready) {
+      const first = ROLE === "platform" && (D.units || []).length ? "eval" : "history";
+      setDetailMode(first); $("#hist-list").dataset.ready = "1";
+    } else if (HIST_MODE === "history") loadHistory();
   }
   if (v === "diff") renderDiff();
   if (v === "market") renderMarket();
@@ -2600,8 +2728,42 @@ async function runBatch(){
 }
 $("#btn-build-all").onclick = $("#btn-resume").onclick = runBatch;
 
-/* ---------- 审核详情 ---------- */
-/* ---------- 审核详情 ---------- */
+async function refreshBuildReceipts(){
+  const select = $("#single-build-rule");
+  if (!select.options.length) {
+    select.innerHTML = D.rules.map(r => `<option value="${esc(key(r.id,r.version))}">${esc(r.id)} v${esc(r.version)} · ${esc(r.title || "")}</option>`).join("");
+  }
+  try {
+    const response = await fetch("/api/policy/build-jobs", {cache:"no-store"});
+    if (!response.ok) throw new Error("无法读取构建记录");
+    const {jobs} = await response.json();
+    $("#single-build-jobs").innerHTML = jobs.map((job, i) => `<details ${i === 0 ? "open" : ""} style="margin-top:10px">
+      <summary>${esc(job.rule_key)} · ${job.status === "completed" ? "构建成功" : "构建失败"} · ${esc(job.job_id)} · ${esc(job.elapsed_ms)} ms</summary>
+      ${job.error ? `<div class="note">${esc(job.error)}</div>` : ""}
+      ${job.artifact ? `<div class="note">产物 ${esc(job.artifact.artifact_version)} · SHA-256 <code>${esc(job.artifact.sha256)}</code></div>
+        <div class="note">清单 <code>${esc(job.manifest)}</code></div>` : ""}
+      <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(job.command)}\n${esc(job.log)}</pre></details>`).join("");
+  } catch (error) {
+    $("#single-build-jobs").textContent = error.message;
+  }
+}
+$("#single-build-run").onclick = async function(){
+  const status = $("#single-build-status");
+  this.disabled = true;
+  status.textContent = "正在构建…";
+  try {
+    const {job} = await postJSON("/api/policy/build-jobs", {rule_key:$("#single-build-rule").value});
+    status.textContent = job.status === "completed" ? "已构建并核验产物" : "构建失败，见任务日志";
+    await refreshBuildReceipts();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    this.disabled = false;
+  }
+};
+
+/* ---------- 公开集结果 / 审核历史 ---------- */
+/* ---------- 公开集结果 / 审核历史 ---------- */
 /* 审核历史：按天聚类、可折叠、可命名、可搜索；公开集 64 单元另开一档，不混在一起 */
 const HIST_NAMES_KEY = "o2.hist.names.v1", HIST_FOLD_KEY = "o2.hist.fold.v1";
 let HIST_NAMES = (() => { try { return JSON.parse(localStorage.getItem(HIST_NAMES_KEY) || "{}"); } catch (e) { return {}; } })();
@@ -2895,6 +3057,11 @@ function openGlobalHist(id){
 function setDetailMode(mode, opts){
   opts = opts || {};
   HIST_MODE = mode === "eval" ? "eval" : "history";
+  const h1 = $("#detail-title"), sub = $("#detail-sub");
+  if (h1) h1.textContent = HIST_MODE === "eval" ? "公开集结果" : "审核历史";
+  if (sub) sub.textContent = HIST_MODE === "eval"
+    ? "公开开发集 64 单元逐条对照参考答案；切「审核历史」看本机跑过的件。"
+    : "按时间归档本机每次审核：按天折叠、可命名、可搜索；切「公开集 64 单元」看官方公开集。";
   document.querySelectorAll("#detail-modes button").forEach(b => b.classList.toggle("on", b.dataset.mode === HIST_MODE));
   $("#hist-panel").classList.toggle("hide", HIST_MODE !== "history");
   $("#eval-panel").classList.toggle("hide", HIST_MODE !== "eval");
@@ -3391,7 +3558,7 @@ $("#btn-eval-offline").onclick = () => {
   out.innerHTML = evalBody(rep, {head, foot});
 };
 
-/* ---------- 批量审核 ---------- */
+/* ---------- 公开集批量评测 ---------- */
 async function pushApi(path, body){
     if (location.protocol === "file:") throw new Error("请通过本地审核服务打开此页");
   const response = await fetch("/api/push/" + path, body ? {
@@ -4095,7 +4262,10 @@ async function submitAuto(){
     let caseId, data, caseInfo;
     if (isRefill) {
       caseId = RETRY.caseId;
-      data = await postJSON("/api/cases/" + encodeURIComponent(caseId) + "/audit", {materials});
+      const refillRules = (RETRY.ruleIds || []).filter(Boolean);
+      const refillBody = {materials};
+      if (refillRules.length) { refillBody.rule_ids = refillRules; refillBody.merge = true; }
+      data = await postJSON("/api/cases/" + encodeURIComponent(caseId) + "/audit", refillBody);
       if (DS.revision !== revision) return;
       const detail = await (await fetch("/api/cases/" + encodeURIComponent(caseId))).json();
       caseInfo = detail.case || {};
@@ -4272,19 +4442,18 @@ const STATUS_TEXT = {
   need_material: "需要补材料", need_fix: "需要修改商品或包装",
   need_retry: "系统暂时无法完成", partial: "已完成部分检查", pass: "通过"
 };
-function renderStatus(v, caseId){
+function renderStatus(v, caseId, hideAction){
   if (!v || !v.code) return "";
   const tone = v.code === "pass" ? "ok" : (v.code === "need_retry" ? "err" : (v.code === "need_fix" ? "bad" : "warn"));
   const c = v.counts || {};
   const cov = v.coverage || {};
-  const left = (v.code === "partial" && cov.ran)
-    ? '覆盖 ' + cov.ran + '/' + (cov.applicable || "?") + ' 条' : "";
-  const btn = v.primary === "upload"
+  const left = coverageText(cov);
+  const btn = hideAction ? "" : (v.primary === "upload"
     ? '<button class="primary" onclick="startRefill(\'' + esc(caseId) + '\')">上传补拍图</button>'
     : v.primary === "retry"
-      ? '<button class="primary" onclick="retryCase(\'' + esc(caseId) + '\', this)">重试</button>'
+      ? '<button class="primary" onclick="retryOriginal(\'' + esc(caseId) + '\', this)">重试原件</button>'
       : v.primary === "detail"
-        ? '<button class="sm" onclick="openBasis()">看哪条没过</button>' : "";
+        ? '<button class="sm" onclick="openBasis()">看哪条没过</button>' : "");
   return '<div class="status-hero ' + tone + '">' +
     '<div class="sh-code">' + esc(STATUS_TEXT[v.code] || v.title || v.code) + '</div>' +
     '<div class="sh-act">' + esc(v.action || "") + '</div>' +
@@ -4293,21 +4462,27 @@ function renderStatus(v, caseId){
       ' · 待确认 ' + (c.ambiguous || 0) + (c.error ? ' · 未跑出 ' + c.error : '') +
       (left ? '　·　' + esc(left) : '') + '</span>' + btn + '</div></div>';
 }
-function startRefill(caseId){
+function startRefill(caseId, ruleKeys){
   if (!caseId) return;
+  const fallback = ((window.__RES && window.__RES.data && window.__RES.data.gaps) || [])
+    .map(g => (g.rule_id && g.rule_version) ? `${g.rule_id}@${g.rule_version}` : "")
+    .filter(Boolean);
+  const keys = (ruleKeys && ruleKeys.length ? ruleKeys : fallback);
   RETRY = {id: "refill-" + caseId, caseId: caseId, name: "这一件",
-           label: "待补材料", rule: "", ver: ""};
+           label: "待补材料", rule: "", ver: "",
+           ruleIds: [...new Set(keys)]};
   if (typeof renderRetryBar === "function") renderRetryBar();
   const drop = $("#d-drop");
   if (drop) { drop.scrollIntoView({behavior: "smooth", block: "center"}); drop.classList.add("pulse"); setTimeout(() => drop.classList.remove("pulse"), 1200); }
   toast("补拍或补件后直接提交：旧材料保留，同一件重审");
 }
-async function retryCase(caseId, button){
+async function retryOriginal(caseId, button){
   if (!caseId) return;
   if (button) { button.disabled = true; button.textContent = "重试中…"; }
   try {
+    // 只重跑这一件已有的材料与申报，不打开补材料流程、不追加任何文件
     const data = await postJSON("/api/cases/" + encodeURIComponent(caseId) + "/audit", {});
-    toast("重试完成：" + (data.matrix || []).length + " 条");
+    toast("原件重试完成：" + (data.matrix || []).length + " 条 · 件号与材料沿用");
     if (typeof openCase === "function") await openCase(caseId);
   } catch (e) {
     toast("重试失败：" + (e.message || e));
@@ -4315,9 +4490,128 @@ async function retryCase(caseId, button){
     if (button) { button.disabled = false; button.textContent = "重试"; }
   }
 }
+function coverageText(coverage){
+  if (!coverage || !Number.isInteger(coverage.applicable)) return "";
+  const checked = coverage.checked ?? coverage.ran;
+  const failed = coverage.ran - checked;
+  const remaining = coverage.applicable - coverage.ran;
+  return `已检查 ${checked} / ${coverage.applicable} 条适用规则`
+    + (remaining ? ` · ${remaining} 条未执行` : "")
+    + (failed ? ` · ${failed} 条执行失败` : "")
+    + (coverage.unknown_rules ? ` · ${coverage.unknown_rules} 条适用性待确认` : "");
+}
+
+function caseCoverage(run){
+  if (!run) return "";
+  const verdicts = run.verdicts || {};
+  const ready = Object.keys(verdicts).filter(k => verdicts[k].label);
+  const failed = Object.keys(verdicts).filter(k => !verdicts[k].label);
+  const pending = (run.routed || []).filter(r => !verdicts[r.key]);
+  const groups = [
+    ["已出结论", ready.map(k => `${k} · ${labelToken(verdicts[k].label)}`)],
+    ["执行失败", failed.map(k => `${k} · ${verdicts[k].reason || "观察未完成"}`)],
+    ["适用但未纳入本次执行范围", pending.filter(r => r.state === "applicable").map(r => r.key)],
+    ["适用条件待确认", pending.filter(r => r.state === "unknown").map(r => r.key)]
+  ];
+  const title = coverageText(run.coverage) || `已出结论 ${ready.length} 条 · 历史记录未保存适用范围`;
+  return `<details class="box" style="margin:10px 0"><summary>${esc(title)}</summary>${groups.filter(([, items]) => items.length)
+    .map(([name, items]) => `<div style="margin-top:8px"><b>${name}</b><div class="note">${items.map(esc).join("、")}</div></div>`).join("")}</details>`;
+}
+
+function caseEvidence(caseId, materials, evidence){
+  return evidence.map(e => {
+    const m = materials.find(x => x.material_id === e.material_id && Number(x.page_index || 1) === Number(e.page_index || 1));
+    const fact = esc(e.fact || "");
+    if (!m || !m.file || m.exists === false) return `<div class="note">${fact} · 找不到对应材料页</div>`;
+    const src = `/api/cases/${encodeURIComponent(caseId)}/assets/${encodeURIComponent(m.file.split("/").pop())}`;
+    const b = e.bbox;
+    const boxed = Array.isArray(b) && b.length === 4 && b.every(v => Number.isFinite(v) && v >= 0 && v <= 1)
+      && b[2] > b[0] && b[3] > b[1];
+    const overlay = boxed ? `<span aria-hidden="true" style="position:absolute;pointer-events:none;border:2px solid #c53c36;background:#c53c361c;left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%"></span>` : "";
+    return `<details class="ev" style="margin-top:6px"><summary>${fact} · ${esc(m.material_id)} 第 ${esc(e.page_index || 1)} 页</summary>
+      <a href="${src}" target="_blank" rel="noopener">打开原图</a>
+      ${boxed ? "" : '<div class="note">这条证据未记录区域坐标。</div>'}
+      <div style="position:relative;width:100%;max-width:720px"><img loading="lazy" src="${src}" alt="${esc(m.material_id)} 第 ${esc(e.page_index || 1)} 页" style="display:block;width:100%;height:auto">${overlay}</div></details>`;
+  }).join("");
+}
+
 function openBasis(){
   const d = document.querySelector("#d-result details.basis");
   if (d) { d.open = true; d.scrollIntoView({behavior: "smooth", block: "start"}); }
+}
+
+function renderNextShot(caseId, card, total){
+  const retry = card.action === "retry";
+  const rest = total > 1
+    ? `<details style="margin-top:10px"><summary class="note" style="cursor:pointer">还有 ${total - 1} 处可补，展开看清单</summary>
+        <div class="note" style="margin-top:6px">先只处理上面这一处，补完只复查 ${esc(card.rule_id)}；其余缺口按同样方式逐条补，不会整单重跑。</div>
+      </details>` : "";
+  return `<div class="next-shot" style="margin:12px 0;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--amb);border-radius:10px;background:#fffbf3">
+    <div class="row" style="align-items:center;gap:8px">
+      <b style="font-size:14px">下一步只补这一处</b>
+      <span class="st ambiguous" style="font-size:11px">${retry ? "重跑即可" : "可补拍"}</span>
+      <span class="note mono grow" style="text-align:right">${esc(card.rule_key || "")}</span>
+    </div>
+    <div style="margin-top:8px;font-size:13px;font-weight:600">${esc(card.title || "")}</div>
+    <div style="margin-top:4px;line-height:1.75;font-size:13px">${esc(card.shot || "")}</div>
+    <div class="note" style="margin-top:4px">${esc(card.why || "")}</div>
+    <div class="note" style="margin-top:4px">${esc(card.accept || "")}</div>
+    <div class="row" style="gap:10px;align-items:center;margin-top:10px">
+      ${retry
+        ? `<button class="primary sm" onclick="nextShotRerun('${esc(caseId)}','${esc(card.rule_key)}','${esc(card.id)}',this)">只重跑这一条</button>`
+        : `<button class="primary sm" onclick="nextShotPick('${esc(card.id)}')">＋ 按指引补拍</button>`}
+      <span class="note grow">${retry ? `不用重拍，只复查 ${esc(card.rule_id)}` : `传 1 张，上传后只复查 ${esc(card.rule_id)}；其他结论不动`}</span>
+    </div>
+    <div class="note" id="next-shot-stage-${esc(card.id)}" style="margin-top:6px;min-height:16px"></div>
+    ${retry ? "" : `<input type="file" id="next-shot-file-${esc(card.id)}" accept="image/*,.pdf" class="hide" onchange="nextShotUpload('${esc(caseId)}','${esc(card.id)}',this)">`}
+    ${rest}
+  </div>`;
+}
+function nextShotPick(cardId){
+  const input = document.getElementById("next-shot-file-" + cardId);
+  if (input) input.click();
+}
+async function nextShotUpload(caseId, cardId, input){
+  const file = (input.files || [])[0];
+  if (!file) return;
+  const card = (window.__NEXT_SHOTS || []).find(x => x.id === cardId);
+  if (!card) return toast("没找到这张补拍卡");
+  const stage = document.getElementById("next-shot-stage-" + cardId);
+  if (stage) stage.textContent = "上传中…";
+  try {
+    const materials = [{
+      id: "mat-next" + Date.now().toString(36),
+      media_type: file.type || "image/png",
+      role: card.role || "package_photos",
+      bytes: await fileBytes(file)
+    }];
+    const d = await postJSON(`/api/cases/${encodeURIComponent(caseId)}/rerun`, {
+      materials, rule_ids: [card.rule_key], merge: true, fresh: true
+    });
+    const detail = await (await fetch("/api/cases/" + encodeURIComponent(caseId))).json();
+    const got = (d.matrix || []).find(m => m.key === card.rule_key) || {};
+    if (stage) stage.textContent = `已补 1 张 · 只复查 ${card.rule_id} → ${got.label || "—"}`;
+    toast(`只复查 ${card.rule_id}：${got.label || "—"}，其余结论未动`);
+    renderAutoResult(caseId, d, detail.case || {});
+  } catch (e) {
+    if (stage) stage.textContent = "没跑通：" + e.message;
+    toast("补拍没跑通：" + e.message);
+  }
+}
+async function nextShotRerun(caseId, ruleKey, cardId, button){
+  if (button) { button.disabled = true; button.textContent = "重跑中…"; }
+  try {
+    const d = await postJSON(`/api/cases/${encodeURIComponent(caseId)}/rerun`, {
+      rule_ids: [ruleKey], merge: true, fresh: true
+    });
+    const detail = await (await fetch("/api/cases/" + encodeURIComponent(caseId))).json();
+    const got = (d.matrix || []).find(m => m.key === ruleKey) || {};
+    toast(`只复查 ${ruleKey.split("@")[0]}：${got.label || "—"}，其余结论未动`);
+    renderAutoResult(caseId, d, detail.case || {});
+  } catch (e) {
+    if (button) { button.disabled = false; button.textContent = "只重跑这一条"; }
+    toast("重跑没跑通：" + e.message);
+  }
 }
 
 function renderAutoResult(caseId, data, caseInfo){
@@ -4337,6 +4631,11 @@ function renderAutoResult(caseId, data, caseInfo){
     </div>`).join("");
   const allFailed = matrix.length && matrix.every(m => !m.label);
   const retryOnly = data.status_view && data.status_view.code === "need_retry";
+  const shots = (data.shot_cards && data.shot_cards.length)
+    ? data.shot_cards : ((caseInfo && caseInfo.shot_cards) || []);
+  window.__NEXT_SHOTS = shots;
+  const nextShots = shots.filter(c => c.action !== "wait");
+  const nextShot = nextShots[0] || null;
   const rows = matrix.map(m => {
     const facts = (m.evidence_facts || []).map(f => esc(f)).join("<br>");
     const failed = m.reason_code === "facts_unavailable" || !m.label;
@@ -4358,8 +4657,13 @@ function renderAutoResult(caseId, data, caseInfo){
   $("#d-result").innerHTML = `<div class="card">
       <div class="card-hd"><span class="ttl">审核结论</span>
         <span class="note">${esc(caseId)} · ${esc(retryOnly ? data.status_view.title : (CASE_STATUS_CN[data.status] || data.status || ""))}</span></div>
-      ${renderStatus(data.status_view, caseId)}
-      ${retryOnly ? "" : (data.todo && data.todo.length) ? renderTodo(data.precheck, data.todo, {caseId}) : renderPrecheck(data.precheck)}
+      ${renderStatus(data.status_view, caseId, !!nextShot)}
+      ${nextShot ? renderNextShot(caseId, nextShot, nextShots.length) : ""}
+      ${nextShot
+        ? ((data.todo && data.todo.length)
+          ? `<details style="margin-top:10px"><summary class="note" style="cursor:pointer">其他待办 ${data.todo.length} 项 · 展开</summary>${renderTodo(data.precheck, data.todo, {caseId})}</details>`
+          : "")
+        : (retryOnly ? "" : (data.todo && data.todo.length) ? renderTodo(data.precheck, data.todo, {caseId}) : renderPrecheck(data.precheck))}
       <details class="basis" style="margin-top:12px">
         <summary class="note">查看审核依据（逐条规则 · 证据 · 版本）</summary>
         <div class="row" style="gap:16px;flex-wrap:wrap;align-items:center;margin:10px 0 6px">
@@ -4367,8 +4671,8 @@ function renderAutoResult(caseId, data, caseInfo){
           <span style="color:var(--reject);font-weight:600">reject ${counts.reject}</span>
           <span style="color:var(--amb);font-weight:600">ambiguous ${counts.ambiguous}</span>
           <span class="note">不适用 ${counts.not_applicable || na} 条 · 申报不足 ${unk} 条 · 缺口 ${gaps.length} 项</span>
-          ${data.coverage && data.coverage.truncated ? '<span class="note" style="color:var(--amb)">覆盖 ' + data.coverage.ran + '/' + data.coverage.applicable + '：其余未跑</span>' : ''}
         </div>
+        ${caseCoverage({coverage:data.coverage, routed, verdicts:Object.fromEntries(matrix.map(m => [m.key,m]))})}
         ${allFailed ? '<div class="note" style="color:var(--amb)">这批判定没有出结论：识图整批失败（常见是网关余额或额度）。件已存，补额度后点重试即可，材料不用重传。</div>' : ""}
         ${(() => {
           const decl = caseInfo.declaration || {};
@@ -4386,7 +4690,7 @@ function renderAutoResult(caseId, data, caseInfo){
         ${matrix.length > 12 ? "</details>" : ""}
       </details>
       <div class="row" style="margin-top:12px;gap:10px">
-        ${retryOnly ? "" : '<button class="sm" onclick="setDeskFocus(false)">改材料重审</button>'}
+        ${retryOnly ? "" : `<button class="sm" onclick="startRefill('${esc(caseId)}')">改材料重审</button>`}
         <button class="sm" onclick="newSubmission()">再提一件</button>
         <button class="sm" onclick="openCase('${esc(caseId)}')">完整详情 ›</button>
         <button class="sm" onclick="go('mycases')">我的提交</button>
@@ -4675,20 +4979,23 @@ function renderDeskResult(result,artifact,photos,manual){
   }).join("");
   const todoRules = [...new Set((result.todo || []).flatMap(t => t.resolves || []))];
   const rerunWord = todoRules.length ? `补这张图，只复查 ${todoRules.length} 条` : "补材料重审";
+  const failed = result.execution_status === "failed" || !["pass", "reject", "ambiguous"].includes(result.label);
   $("#d-result").innerHTML = `
     ${caseStrip(result)}
     ${aiReadStrip(result, photos)}
     <div class="verdict ${esc(result.label || "error")}">
       <div class="vl">${esc(result.rule_id)} v${esc(result.rule_version)}</div>
-      <div class="vv mono">${esc(labelToken(result.label))}</div>
-      <div class="vs">${word.sub}</div>
+      <div class="vv mono">${failed ? "未出结论" : esc(labelToken(result.label))}</div>
+      <div class="vs">${failed ? "原件还在，直接重试就会重跑这批图；要补图再走补材料" : word.sub}</div>
       <div class="vs" style="color:#6c6c6c">${esc(ROLE === "merchant" ? zhReason(result.reason) : result.reason)}</div>
       <div class="row" style="margin-top:12px">
         ${result.label === "pass"
           ? `<button class="primary" onclick="go('mycases')">去审核件</button>`
-          : `<button class="primary" onclick="retryFromResult()">${esc(rerunWord)}</button>`}
+          : failed
+            ? `<button class="primary" onclick="retryOriginal('${esc(result.case_id || "")}', this)">重试原件</button>`
+            : `<button class="primary" onclick="retryFromResult()">${esc(rerunWord)}</button>`}
         <button onclick="openSource('${esc(result.rule_id)}','${esc(result.rule_version)}','${esc(result.reason_code || result.error_code || "")}','${esc(result.rule_id)} 本次结论')">查看规则原文</button>
-        <span class="note">补材料重审保留本次材料与申报，不清空</span>
+        <span class="note">${failed ? "重试只重跑这一件的原件，不加材料；要补图请走补材料" : "补材料重审保留本次材料与申报，不清空"}</span>
       </div>
     </div>
     <div class="note" style="margin:8px 0 0">识图来源：${esc({gateway:"在线识图",gateway_mock:"模拟识图（不识别图片）",cache:"观察缓存回放",none:"未接识图（手工事实）"}[result.observe_mode] || result.observe_mode || "—")}　｜　引擎判定 ${result.latency_ms != null ? Number(result.latency_ms).toFixed(1) : "—"} ms　｜　服务往返 ${result.server_ms != null ? (Number(result.server_ms)/1000).toFixed(2) : "—"} s</div>
@@ -4904,7 +5211,7 @@ function openHelp(){
     navSec,
     sec("查找与筛选", [
       "规则：搜索框按规则 ID 或标题过滤（如 B001、包装），右侧显示命中数；点一行展开适用条件与原文。",
-      "提交记录 / 审核详情：按件号与日期看，列表只列前 10 件，全选会把全部勾上。",
+      "提交记录 / 审核历史：按件号与日期看，列表只列前 10 件，全选会把全部勾上。",
       "我的待补：按命中次数排序，先补次数最多的那类，往往一件卡在同几类上。",
       "批量：勾选后点「重跑勾选的件」，按每件自己的申报条件重新路由，结论写回件里。"
     ]),
@@ -4944,9 +5251,9 @@ const ROLES = {
       {id:"audit", t:"作业", c:"#0e9a6a", cs:"#e9f8f2", items:[
         {v:"desk", t:"审核 · 抽检", d:"选规则版本，抽 1 件或 1 批来判"},
         {v:"review", t:"待复核", d:"人复核模型结论，改判写回同一件", tag:{t:"待办",c:"warn"}, n:()=> (typeof REVIEW_STATS !== "undefined" && REVIEW_STATS ? REVIEW_STATS.pending : ""), id:"n-review"},
-        {v:"detail", t:"审核详情", d:"公开集 64 单元逐条看结论与证据", n:()=> (D.units || []).length, id:"n-detail"},
+        {v:"detail", t:"公开集结果", d:"公开集 64 单元逐条看结论与证据", n:()=> (D.units || []).length, id:"n-detail"},
         {v:"mbatch", t:"批量处理", d:"勾多件重跑，或一次传多件新件"},
-        {v:"batch", t:"批量审核（评测）", d:"整批跑公开集，出一致率与耗时"}
+        {v:"batch", t:"公开集批量评测", d:"整批跑公开集，出一致率与耗时"}
       ]},
       {id:"insight", t:"洞察", c:"#b54708", cs:"#fef4e6", items:[
         {v:"charts", t:"数据看板", d:"一致率、耗时、缺口分布"},
@@ -4956,7 +5263,7 @@ const ROLES = {
         {v:"gaps", t:"缺口账本", d:"被拦原因归类，决定补材料还是改规则"},
         {v:"rules", t:"规则管理", d:"62 版规则、适用条件与原文", n:()=> D && D.rules ? D.rules.length : "", id:"n-rules"},
         {v:"release", t:"激活与回滚", d:"活动指针、候选、退回", tag:{t:"新",c:"warn"}},
-        {v:"build", t:"构建任务", d:"加载规则的已构建产物", id:"n-build"},
+        {v:"build", t:"构建产物", d:"核对现有产物或运行单条构建", id:"n-build"},
         {v:"market", t:"插件市场", d:"插件声明、上架与质量开关", tag:{t:"演示",c:"ghost"}, n:()=> MARKET ? (MARKET.platform || []).length : "", id:"n-plug"}
       ]}
     ]
@@ -5265,7 +5572,7 @@ async function loadCaseDb(force){
   try {
     const qs = new URLSearchParams({limit: "100", role: ROLE || "platform"});
     if (ROLE === "merchant") { qs.set("owner", MERCHANT_ID); qs.set("include_test", "0"); }
-    const r = await fetch("/api/cases?" + qs.toString());
+    const r = await fetch("/api/cases?" + qs.toString(), {cache:"no-store"});
     const d = await r.json();
     CASE_DB = Array.isArray(d.cases) ? d.cases : [];
     CASE_DB_AT = Date.now();
@@ -5277,13 +5584,16 @@ function dbRow(c){
   const key = (c.rules && c.rules[0]) || "";
   const rule = key.split("@")[0] || "—", ver = key.split("@")[1] || "—";
   const labels = Object.values(c.verdicts || {});
-  const label = labels.includes("reject") ? "reject" : labels.includes("ambiguous") ? "ambiguous" : labels.includes("pass") ? "pass" : "ambiguous";
-  const st = c.status === "closed" ? "closed" : c.status === "needs_evidence" ? "pending" : (labels.length ? statusFromLabel(label) : "review");
+  const incomplete = c.coverage && (c.coverage.checked < c.coverage.applicable || c.coverage.unknown_rules > 0);
+  const label = labels.includes("reject") ? "reject" : labels.includes("ambiguous") ? "ambiguous"
+    : !incomplete && labels.length && labels.every(l => l === "pass") ? "pass" : null;
+  const st = c.status === "closed" ? "closed" : label ? statusFromLabel(label) : "review";
   return {
     id: c.case_id, caseId: c.case_id, real: true,
     name: [decl.category, decl.declared_model].filter(Boolean).join(" ") || c.case_id,
     rule, ver, label, status: st,
-    reason: labels.length ? `${labels.length} 条规则已判` : "尚未判定",
+    reason: coverageText(c.coverage) || (labels.length ? `${labels.filter(Boolean).length} 条规则已判` : "尚未判定"),
+    coverage: c.coverage, reviewCount: c.review_count || 0,
     code: "", date: String(c.created_at || "").slice(0, 10),
     edge: decl.package_longest_edge_mm == null ? null : decl.package_longest_edge_mm,
     gaps: [], gapCount: c.gaps || 0, materialCount: c.materials || 0, evidence: 0,
@@ -5514,28 +5824,21 @@ async function openReviewQueueItem(id){
   const CN = {pass: "通过", reject: "不通过", ambiguous: "待定"};
   let detail = null;
   try { detail = await (await fetch("/api/cases/" + encodeURIComponent(id))).json(); } catch (e) {}
-  const c = (detail && detail.case) || {};
-  const pickRun = cc => {
-    const n = r => Object.values((r || {}).verdicts || {}).filter(v => v && v.label).length;
-    if (n(cc.latest)) return { run: cc.latest, fallback: false };
-    const runs = cc.runs || [];
-    for (let i = runs.length - 1; i >= 0; i--) if (n(runs[i])) return { run: runs[i], fallback: true };
-    return { run: cc.latest || {}, fallback: false };
-  };
-  const picked = pickRun(c);
-  const vs = picked.run.verdicts || {}, reviews = c.reviews || [];
-  const done = new Map(reviews.filter(r => r.rule_key).map(r => [r.rule_key, r]));
+  if (!detail?.case) return toast("审核件读取失败，请重试");
+  const c = detail.case;
+  const run = (c.runs || []).find(r => r.run_id === c.review_run_id) || c.latest || {};
+  const fallback = run.run_id !== c.latest?.run_id;
+  const vs = run.verdicts || {}, done = c.review_run_reviews || {};
   const rows = Object.keys(vs).map(k => {
-    const v = vs[k] || {}, r = done.get(k);
+    const v = vs[k] || {}, r = done[k];
     return `<tr>
       <td class="mono" style="padding:7px 4px">${esc(k)}</td>
       <td style="padding:7px 4px">${esc(v.label ? CN[v.label] : "无结论")}</td>
-      <td class="note" style="padding:7px 4px">${esc(String(v.reason || "—").slice(0, 90))}</td>
+      <td class="note" style="padding:7px 4px">${esc(v.reason || "—")}${caseEvidence(id, c.materials || [], v.evidence || [])}</td>
       <td style="padding:7px 4px">${r
         ? `<b style="color:var(--pass)">人：${esc(CN[r.verdict] || r.verdict)}</b><div class="note">${esc(r.note || "")}</div>`
-        : `<button class="sm" onclick="submitReview('${esc(id)}','${esc(k)}','${v.label || ""}','pass',this)">通过</button>
-           <button class="sm" onclick="submitReview('${esc(id)}','${esc(k)}','${v.label || ""}','reject',this)">不通过</button>
-           <button class="sm" onclick="submitReview('${esc(id)}','${esc(k)}','${v.label || ""}','ambiguous',this)">待定</button>`}</td></tr>`;
+        : v.label ? Object.entries(CN).map(([label, text]) => `<button class="sm" onclick="submitReview('${esc(id)}','${esc(k)}','${esc(run.run_id)}','${label}',this)">${text}</button>`).join(" ")
+        : '<span class="note">执行失败，待重跑</span>'}</td></tr>`;
   }).join("");
   const ov = document.createElement("div");
   ov.id = "ov-review";
@@ -5546,8 +5849,9 @@ async function openReviewQueueItem(id){
       <span class="grow"></span>
       <button class="sm" onclick="document.getElementById('ov-review').remove()">关闭</button></div>
     <div class="note" style="margin-bottom:6px">逐条改判：同意就点同结论，不同意就点另一个；理由写在下面，会跟着这条判定存进件。
-      ${picked.fallback ? '<b style="color:var(--amb)">（最新一轮整批无结论，这里显示的是上一轮有结论的判定）</b>' : ""}
-      ${picked.run.run_id ? '<br>判定轮次 ' + esc(picked.run.run_id) + ' · ' + esc(String(picked.run.at || "").slice(5, 16)) : ""}</div>
+      ${fallback ? '<b style="color:var(--amb)">最新一轮无结论，以下为上一轮判定。</b>' : ""}
+      ${run.run_id ? '<br>判定轮次 ' + esc(run.run_id) + ' · ' + esc(String(run.at || "").slice(5, 16)) : ""}</div>
+    ${fallback ? caseCoverage(c.latest) : ""}${caseCoverage(run.run_id ? run : null)}
     <input id="rv-note" placeholder="改判理由（可留空），例如：编号位数不足但证书第 2 页可读" style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;margin-bottom:10px">
     <table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">规则</th><th align="left">模型</th>
       <th align="left">理由</th><th align="left">人工复核</th></tr></thead><tbody>${rows || '<tr><td class="note" colspan="4">这件还没有判定</td></tr>'}</tbody></table>
@@ -5555,17 +5859,19 @@ async function openReviewQueueItem(id){
   document.body.appendChild(ov);
 }
 
-async function submitReview(id, ruleKey, modelLabel, verdict, btn){
+async function submitReview(id, ruleKey, runId, verdict, btn){
   const noteEl = $("#rv-note");
   try {
     await postJSON("/api/cases/" + encodeURIComponent(id) + "/review", {
-      rule_key: ruleKey, model_label: modelLabel || null, verdict,
+      rule_key: ruleKey, run_id: runId, verdict,
       reviewer: "平台运营", note: noteEl ? noteEl.value : ""
     });
     if (btn && btn.parentElement) {
       btn.parentElement.innerHTML = `<b style="color:var(--pass)">人：${{pass:"通过",reject:"不通过",ambiguous:"待定"}[verdict]}</b>`
         + `<div class="note">${esc((noteEl && noteEl.value) || "")}</div>`;
     }
+    CASE_DB = null;
+    renderReview();
     toast("已复核 " + ruleKey + " → " + ({pass:"通过",reject:"不通过",ambiguous:"待定"}[verdict]));
   } catch (e) {
     toast("复核没写进去：" + e.message);
@@ -5574,7 +5880,7 @@ async function submitReview(id, ruleKey, modelLabel, verdict, btn){
 
 function renderMBatch(){
   const mt = $("#mbatch-title"), msub = $("#mbatch-sub");
-  if (mt) mt.textContent = ROLE === "merchant" ? "批量审核" : "批量处理";
+  if (mt) mt.textContent = ROLE === "merchant" ? "批量重跑" : "批量处理";
   if (msub) msub.textContent = ROLE === "merchant"
     ? "勾选自己的件，只重跑受影响的那几条并写回结论。"
     : "勾选要重跑的件，一次重跑并写回结论。"
@@ -5708,7 +6014,7 @@ function renderMerchantDetail(){
         }).join("")}</tbody>
       </table>
     </div>
-    <div class="note" style="margin-top:10px">点整行打开件抽屉：历次结论、未解缺口和每次 run 的证据都在里面；批量重跑去「批量审核」。</div>`;
+    <div class="note" style="margin-top:10px">点整行打开件抽屉：历次结论、未解缺口和每次 run 的证据都在里面；批量重跑去「批量处理」。</div>`;
   });
 }
 function detailWhy(c){
@@ -5743,7 +6049,8 @@ function renderMyCases(){
       `<div class="case-grid">${list.map(c => {
         const st = statusOf(c), metaWord = CASE_META[st] || ["—", "review"];
         return `<div class="case" onclick="openCase('${c.id}')">
-          <div class="ch"><span class="nm">${esc(c.name)}${ROLE !== "merchant" && c.channel === "test" ? '<span class="ru-pill dup">测试数据</span>' : ""}${ROLE !== "merchant" && c.channel === "platform" ? '<span class="ru-pill">平台抽检</span>' : ""}</span><span class="st ${metaWord[1]}">${metaWord[0]}</span></div>
+          <div class="ch"><span class="nm">${esc(c.name)}${ROLE !== "merchant" && c.channel === "test" ? '<span class="ru-pill dup">测试数据</span>' : ""}${ROLE !== "merchant" && c.channel === "platform" ? '<span class="ru-pill">平台抽检</span>' : ""}</span><span class="st ${metaWord[1]}">${st === "review" && c.coverage ? "检查未完成" : metaWord[0]}</span></div>
+          ${c.coverage || c.reviewCount ? `<div class="note">${esc(coverageText(c.coverage))}${c.reviewCount ? ` · 平台已复核 ${c.reviewCount} 条` : ""}</div>` : ""}
           <div class="mono-meta">${esc(c.rule)} v${esc(c.ver)}　·　${esc(c.date || "—")}　·　${c.materialCount} 张材料</div>
           <div class="why">${esc(caseWhy(c))}</div>
           <div class="foot2">
@@ -5770,8 +6077,12 @@ function setCaseTab(k){ CASE_VIEW = { tab: k, rule: null, impact: false }; rende
 let OPEN_CASE_OBJ = null;
 function mergeCaseDetail(row, detail){
   const runs = detail.runs || [];
-  const latest = runs[runs.length - 1] || null;
+  const latest = detail.latest || runs[runs.length - 1] || null;
   const verdicts = Object.values(latest?.verdicts || {});
+  const reviews = detail.latest_reviews || {};
+  const summary = dbRow({...detail, rules:latest?.rules, coverage:latest?.coverage,
+    verdicts:Object.fromEntries(Object.entries(latest?.verdicts || {}).map(([k,v]) => [k,reviews[k]?.verdict || v.label])),
+    review_count:Object.keys(reviews).length});
   const firstVerdict = verdicts[0] || {};
   const evidenceCount = verdicts.reduce((sum, verdict) => sum + (Array.isArray(verdict.evidence)
     ? verdict.evidence.length : Number.isInteger(verdict.evidence) ? verdict.evidence : 0), 0);
@@ -5787,7 +6098,8 @@ function mergeCaseDetail(row, detail){
     seen.add(k); return true;
   });
   return Object.assign({}, row, {
-    reason: firstVerdict.reason || row.reason,
+    label: summary.label, status: summary.status,
+    reason: summary.coverage || summary.reviewCount ? summary.reason : firstVerdict.reason || row.reason,
     code: firstVerdict.reason_code || row.code,
     materialCount: (detail.materials || []).length,
     evidence: verdicts.length ? evidenceCount : row.evidence,
@@ -5801,13 +6113,17 @@ function mergeCaseDetail(row, detail){
 }
 async function openCase(id){
   let c = caseList().find(x => x.id === id);
+  if (!c && /^C-\d{8}-[0-9a-f]{4,}$/.test(id)) {
+    await loadCaseDb(true);
+    c = dbRows().find(x => x.id === id);
+  }
   if (!c) return;
   let mats = [], detailCase = null, evItems = [];
   if (c.real) {
     $("#cd-body").innerHTML = '<div class="note">正在读这件的历史…</div>';
     $("#case-drawer").classList.remove("hide");
     try {
-      const d = await (await fetch("/api/cases/" + encodeURIComponent(id))).json();
+      const d = await (await fetch("/api/cases/" + encodeURIComponent(id), {cache:"no-store"})).json();
       if (d && d.case) {
         c = mergeCaseDetail(c, d.case); mats = d.case.materials || []; detailCase = d.case;
         // 证据取最近一次“真的有证据”的 run；最新那次失败（无观察）时不至于什么都看不到
@@ -5829,7 +6145,7 @@ async function openCase(id){
   $("#cd-rule").textContent = `${c.rule} · v${c.ver}　${st === "closed" ? "· 已归档" : ""}`;
   const histRow = historyRows().find(r => r.id === c.id);
   $("#cd-name").textContent = HIST_NAMES[c.id] || (histRow && histRow.defaultName) || c.name;
-  const shownLabel = labelToken(c.label);
+  const shownLabel = c.real && !c.label && c.runsDetail?.length ? "检查未完成" : labelToken(c.label);
   const shownCls = shownLabel === "pass" ? "pass" : shownLabel === "reject" ? "reject" : shownLabel === "ambiguous" ? "ambiguous" : "review";
   $("#cd-sub").innerHTML = `<span class="st ${shownCls}">${esc(shownLabel || "—")}</span>　<span class="note">${esc(c.date || "")}　${c.materialCount} 张材料 / ${c.evidence} 条证据</span>`;
   const shotCards = (detailCase && detailCase.shot_cards) || [];
@@ -5934,6 +6250,9 @@ async function openCase(id){
           <div class="note" style="font-size:11px;margin-top:4px">${esc(m.role || "")} · ${esc(m.material_id)}</div></a>`;
       }).join("")}</div>` : "";
   $("#cd-body").innerHTML = `
+    ${detailCase ? `<div class="lbl">审核件 ${esc(id)}</div>${caseCoverage(detailCase.latest)}
+      ${Object.keys(detailCase.latest_reviews || {}).length ? `<div class="box"><b>平台复核 · 本轮</b>
+        ${Object.entries(detailCase.latest_reviews).map(([k,r]) => `<div class="note">${esc(k)} · 模型 ${esc(r.model_label)} → 平台 ${esc(r.verdict)}${r.note ? ` · ${esc(r.note)}` : ""}</div>`).join("")}</div>` : ""}` : ""}
     ${matsHtml}
     ${observedHtml}
     ${(st === "pending" || st === "reject") ? `
@@ -5945,7 +6264,7 @@ async function openCase(id){
       </div>
       <div class="row" style="margin-top:8px;align-items:center;gap:8px">
         <button class="primary sm" id="refill-run" onclick="refillAndRerun('${esc(id)}')">补材料并重审</button>
-        <button class="sm" onclick="retryCase('${esc(id)}')">去提交页补 ›</button>
+        <button class="sm" onclick="refillCase('${esc(id)}')">去提交页补 ›</button>
       </div>
       <div class="note" id="refill-stage" style="margin-top:8px;min-height:16px"></div>
       <div class="row" id="refill-thumbs" style="gap:6px;flex-wrap:wrap;margin-top:8px"></div>
@@ -5953,7 +6272,7 @@ async function openCase(id){
     </div>` : ""}
     <div class="lbl">结论</div>
     <div class="box" style="border-left:3px solid var(--${st === "pending" ? "amb" : st === "pass" ? "pass" : st === "reject" ? "reject" : "muted"})">
-      <div class="mono" style="font-size:18px;font-weight:600">${esc(labelToken(c.label))}</div>
+      <div class="mono" style="font-size:18px;font-weight:600">${esc(shownLabel)}</div>
       <div style="margin-top:6px">${esc(zhReason(c.reason) || "—")}</div>
     </div>
     ${st === "reject" ? `<div class="lbl">怎么改</div><div class="box">${esc(String(c.reason || "").split("：")[0] && /[\u4e00-\u9fa5]/.test(String(c.reason || "").split("：")[0]) ? "按「" + String(c.reason).split("：")[0] + "」改材料或货物，改完只重跑这一件。" : (RULE_NEXT[c.rule] || "按理由改材料或货物；改完只重跑这一件。"))}</div>` : ""}
@@ -5969,15 +6288,14 @@ async function openCase(id){
         <span class="fd-a">▾</span></summary>
       <div class="fd-bd">
         <div class="note" style="margin-bottom:6px">每条证据都来自你上面提交的图${evItems[0] && evItems[0].at ? "（取自 " + esc(String(evItems[0].at).slice(5, 16)) + " 那次判定）" : ""}；平台侧看到的是同一份，商家与平台共用一个件号。</div>
-        ${evItems.map((e, i) => `<div class="ev"><div>${esc(e.fact)}</div>
-          <div class="src">${esc(e.rule)} · 材料 ${esc(e.mid)} · 第 ${esc(e.page)} 页 · 编号 ${i + 1}</div></div>`).join("")}
+        ${caseEvidence(id, mats, evItems.map(e => ({fact:`${e.rule} · ${e.fact}`, material_id:e.mid, page_index:e.page, bbox:e.bbox})))}
       </div></details></div>` : ""}
     ${runsHtml}
     <div class="lbl">label 口径</div>
     <div class="box note" style="border:0;padding:0;font-size:11.5px">结论只有 pass / reject / ambiguous 三种；closed 是归档，不是第四类；执行失败记 label=null。</div>`;
   const pending = st === "pending" || st === "reject";
   $("#cd-foot").innerHTML = `
-    ${pending ? `<button class="primary" onclick="retryCase('${c.id}')">补材料重审 · 带上下文</button>` : ""}
+    ${pending ? `<button class="primary" onclick="refillCase('${c.id}')">补材料重审 · 带上下文</button>` : ""}
     ${st === "pass" ? `<button class="primary" onclick="closeCaseFile('${c.id}')">结案归档</button>` : ""}
     ${st === "closed" ? `<button onclick="reopenCaseFile('${c.id}')">重新打开</button>` : ""}
     ${c.real ? `<button class="sm" onclick="runMatrix('${c.id}')">跑判定矩阵</button>
@@ -6108,9 +6426,14 @@ async function refillAndRerun(id){
       media_type: f.type || "image/png",
       role: "package_photos",
       bytes: await fileBytes(f)})));
-    const d = await postJSON(`/api/cases/${encodeURIComponent(id)}/audit`, {materials});
+    const affected = ((window.__openCaseDetail && window.__openCaseDetail.gaps) || [])
+      .map(g => (g.rule_id && g.rule_version) ? `${g.rule_id}@${g.rule_version}` : "")
+      .filter(Boolean);
+    const body = {materials};
+    if (affected.length) { body.rule_ids = [...new Set(affected)]; body.merge = true; }
+    const d = await postJSON(`/api/cases/${encodeURIComponent(id)}/rerun`, body);
     REFILL.files = []; CASE_DB = null;
-    toast(`已补 ${files.length} 张，重跑 ${(d.matrix || []).length} 条规则`);
+    toast(`已补 ${files.length} 张，只复查 ${(d.coverage && d.coverage.rerun) || affected.length || "受影响"} 条规则`);
     await openCase(id);
     renderMyCases();
   } catch (e) {
@@ -6223,7 +6546,7 @@ function newSubmission(){
   syncDeclState();
   toast("新建提交：从选规则开始");
 }
-async function retryCase(id){
+async function refillCase(id){
   const c = caseList().find(x => x.id === id);
   if (!c) return;
   RETRY = c;
@@ -6680,7 +7003,7 @@ function downloadTemplate(){
 
 
 /* ---------- 缺口账本 ---------- */
-let GAPS_DATA = null;
+let GAPS_DATA = null, OPS_DATA = null;
 async function loadGaps(){
   const host = $("#gaps-body");
   if (!host) return;
@@ -6690,6 +7013,9 @@ async function loadGaps(){
     if (ROLE === "merchant") { qs.set("owner", MERCHANT_ID); qs.set("include_test", "0"); }
     const r = await fetch("/api/gaps?" + qs.toString());
     GAPS_DATA = await r.json();
+    try {
+      OPS_DATA = await (await fetch("/api/ops/metrics" + (ROLE === "merchant" ? "?role=merchant" : ""))).json();
+    } catch (e) { OPS_DATA = null; }
     paintGaps();
   } catch (e) {
     host.innerHTML = `<div class="card"><div class="note">账本取不到：${esc(e.message)}</div></card>`;
@@ -6701,6 +7027,15 @@ function paintGaps(){
   if (!host) return;
   if (!g.ok) { host.innerHTML = `<div class="card"><div class="note">账本读失败：${esc(g.error || "未知原因")}</div></div>`; return; }
   const hardest = g.hardest || [], cases = g.merchant || [];
+  const ops = OPS_DATA && OPS_DATA.ok ? `<div class="card" style="margin-top:12px">
+    <div class="card-hd"><span class="ttl">运营口径</span><span class="note">按件库现算 · 不用埋点</span></div>
+    <div class="kpis" style="margin-top:8px">
+      <div class="kpi"><div class="l">首次材料齐全率</div><div class="v">${Math.round((OPS_DATA.first_clean_rate || 0) * 100)}%</div></div>
+      <div class="kpi"><div class="l">每件补交次数</div><div class="v">${OPS_DATA.resubmits_per_case || 0}</div></div>
+      <div class="kpi"><div class="l">补交后重跑成功率</div><div class="v">${Math.round((OPS_DATA.recovery_rate || 0) * 100)}%</div></div>
+      <div class="kpi"><div class="l">样本件数</div><div class="v">${OPS_DATA.cases || 0}</div></div>
+    </div>
+  </div>` : "";
   const kpi = `<div class="kpis">
     <div class="kpi"><div class="l">带缺口的件</div><div class="v">${g.cases_with_gap}</div><div class="note">共 ${g.cases} 件</div></div>
     <div class="kpi"><div class="l">证据缺口</div><div class="v">${(g.summary || {}).evidence || 0}</div><div class="note">补材料能解</div></div>
@@ -6727,7 +7062,7 @@ function paintGaps(){
       <div class="gap-mid"><div class="note">${esc(m.supply)}</div>
         <div class="note" style="margin-top:3px;color:var(--muted)">命中 ${m.n} 次 · 涉及 ${m.rules.length} 条规则（${esc(m.rules.slice(0, 3).join(" / "))}${m.rules.length > 3 ? " 等" : ""}）</div></div>
     </div>`).join("");
-    host.innerHTML = kpi + `<div class="vz-grid"><div class="card">
+    host.innerHTML = kpi + ops + `<div class="vz-grid"><div class="card">
       <div class="card-hd"><span class="ttl">要补的材料</span><span class="note">${mats.length} 类 · 按命中次数排</span></div>
       ${matRows || '<div class="note">这一批没有需要补材料的地方。</div>'}
       <div class="note" style="margin-top:10px">这里只答“总共要交什么”</div>
@@ -7552,7 +7887,7 @@ function renderMerchantCharts(){
       <div class="card">
         <div class="card-hd"><span class="ttl">数据口径</span></div>
         <div class="note" style="line-height:1.9">只统计商家 ID <b>${esc(MERCHANT_ID)}</b> 自己提交的件，按服务端件库现算；平台公开集 64 单元、别家商家的件都不在商家侧展示。<br>
-          当前区间：<b>${esc(dashBounds().from ? dashBounds().from + " → " + dashBounds().to : "全部时间")}</b>；看逐件明细去「审核详情」，重跑受影响的件去「批量审核」。</div>
+          当前区间：<b>${esc(dashBounds().from ? dashBounds().from + " → " + dashBounds().to : "全部时间")}</b>；看逐件明细去「提交记录」，重跑受影响的件去「批量重跑」。</div>
       </div>
     </div>`;
   });
@@ -7712,5 +8047,47 @@ if (location.protocol === "file:") {
 </script>
 
 
+
+<script>
+/* 去灰字提示：把长说明类小字统一收起（不动数据区与状态条） */
+(function hideLongHints(){
+  if (window.__HLH_ready) return; window.__HLH_ready = true;
+  const MIN = 10;
+  const SEL = ".note,.sub,.fine,.desc,.hint,.tip,.drop .s";
+  function hide(el){
+    if (!el || el.nodeType !== 1) return;
+    if (el.dataset && el.dataset.keep) return;
+    if (el.id === "d-service" || el.closest("#d-service")) return;
+    const t = (el.textContent || "").trim();
+    if (t.length >= MIN) el.style.display = "none";
+  }
+  function sweep(root){
+    if (!root || root.nodeType !== 1) return;
+    if (root.matches && root.matches(SEL)) hide(root);
+    if (root.querySelectorAll) root.querySelectorAll(SEL).forEach(hide);
+  }
+  function collapseEmptyCards(){
+    document.querySelectorAll(".card").forEach(card => {
+      if (card.closest("section.hide")) return;
+      const hd = card.querySelector(":scope > .card-hd");
+      if (!hd) return;
+      const others = [...card.children].filter(el => el !== hd);
+      if (!others.length) return;
+      if (others.every(el => el.style.display === "none")) card.style.display = "none";
+    });
+  }
+  function boot(){ sweep(document.body); collapseEmptyCards(); }
+  if (document.body) boot(); else document.addEventListener("DOMContentLoaded", boot);
+  new MutationObserver(muts=>{
+    for (const m of muts){
+      const node = m.target && m.target.nodeType === 1 ? m.target : (m.target && m.target.parentElement);
+      sweep(node);
+    }
+    clearTimeout(window.__hintTimer);
+    window.__hintTimer = setTimeout(collapseEmptyCards, 150);
+  }).observe(document.documentElement, {childList:true, subtree:true, characterData:true});
+  setTimeout(boot, 400);
+})();
+</script>
 </body>
 </html>

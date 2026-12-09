@@ -1,0 +1,213 @@
+{
+  "ok": true,
+  "passed": 16,
+  "total": 16,
+  "generated_at": "2026-12-09T16:17:30",
+  "checks": [
+    {
+      "id": "L-FUNC-01",
+      "title": "常规指标",
+      "expect": "accuracy=0.6 / machine_review_rate=0.6 / machine_accuracy=5/6",
+      "got": {
+        "accuracy": 0.6,
+        "machine_review_rate": 0.6,
+        "machine_accuracy": 0.8333333333333334
+      },
+      "ok": true,
+      "note": "10 个单元：5 条判对 + 1 条判反 + 1 条真值该 ambiguous 的判对 + 3 条脱手机审"
+    },
+    {
+      "id": "L-FUNC-02",
+      "title": "全不确定输出",
+      "expect": "all=64 correct=12 invalid=0 accuracy=0.1875 machine_review_rate=0 machine_accuracy=null U=0 quality=0.13125",
+      "got": {
+        "all": 64,
+        "correct": 12,
+        "invalid": 0,
+        "accuracy": 0.1875,
+        "machine_review_rate": 0.0,
+        "machine_accuracy": null,
+        "correct_decisive_coverage": 0.0,
+        "quality": 0.13124999999999998
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "L-FUNC-03",
+      "title": "全缺失",
+      "expect": "all 不变、accuracy=0、machine_review_rate=0",
+      "got": {
+        "all": 64,
+        "missing": 64,
+        "accuracy": 0.0,
+        "machine_review_rate": 0.0
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "L-FUNC-04",
+      "title": "重复输出",
+      "expect": "该单元 invalid、不挑最佳结果",
+      "got": {
+        "invalid": 1,
+        "all": 1,
+        "correct": 0
+      },
+      "ok": true,
+      "note": "同一单元三条（含两条合法但结论相反）：整单元作废，不选最好那条"
+    },
+    {
+      "id": "L-FUNC-05",
+      "title": "执行错误",
+      "expect": "不计入正确或机审分子，仍保留在 all",
+      "got": {
+        "error": 1,
+        "all": 4,
+        "correct": 3,
+        "machine_review_rate": 0.75
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "L-FUNC-06",
+      "title": "非法标签",
+      "expect": "invalid=1、all 不变",
+      "got": {
+        "invalid": 1,
+        "all": 4,
+        "correct": 3
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "L-FUNC-07",
+      "title": "错规则版本",
+      "expect": "该单元 invalid",
+      "got": {
+        "invalid": 1,
+        "all": 4
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "L-FUNC-08",
+      "title": "额外单元",
+      "expect": "额外项单列、不扩大分母",
+      "got": {
+        "extraneous": 1,
+        "all": 4
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "L-FUNC-09",
+      "title": "空集合",
+      "expect": "两核心指标为 null/N/A，不填 0 或 1",
+      "got": {
+        "all": 0,
+        "accuracy": null,
+        "machine_review_rate": null
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "L-FUNC-10",
+      "title": "合法证据引用",
+      "expect": "引用全部可回查；内容核验与引用核验分开两列",
+      "got": {
+        "reference_validity_rate": 1.0,
+        "reference_invalid_count": 0,
+        "verification_coverage": 0.0,
+        "grounded_rate": null
+      },
+      "ok": true,
+      "note": "引用核验 100% 通过，但内容核验是 0 覆盖 —— 两个指标独立，不能拿引用通过冒充结论有据"
+    },
+    {
+      "id": "L-FUNC-11",
+      "title": "无效证据引用",
+      "expect": "分别报「不存在」和「坐标/页错误」，不静默修正",
+      "got": {
+        "material_missing_count": 1,
+        "page_out_of_range_count": 1,
+        "reference_invalid_count": 2
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "L-FUNC-12",
+      "title": "内容不支持",
+      "expect": "不能仅因文件存在就报 grounded=true",
+      "got": {
+        "reference_validity_rate": 1.0,
+        "grounded_rate": null,
+        "content_verified_count": 0,
+        "grounded_claim_without_verification": 0
+      },
+      "ok": true,
+      "note": "文件全在、引用全合法，但内容读不出：报 unverifiable，不报 grounded"
+    },
+    {
+      "id": "L-FUNC-13",
+      "title": "插件崩溃",
+      "expect": "框架记评估异常、原结论不改、健康插件继续",
+      "got": {
+        "error_code": "plugin_failed",
+        "errors": 1,
+        "quality_accuracy": 1.0
+      },
+      "ok": true,
+      "note": "同一轮里 o2.quality 照常算出 64/64，崩溃只影响它自己那一格"
+    },
+    {
+      "id": "L-FUNC-14",
+      "title": "插件超时",
+      "expect": "记 plugin_timeout、不卡死、不伪造标签",
+      "got": {
+        "error_code": "plugin_timeout",
+        "duration_ms": 506.4,
+        "slow_metrics": {},
+        "wall_s": 0.71
+      },
+      "ok": true,
+      "note": "超时被 0.5s 掐断，报告照出，整轮没有卡在 sleep(3) 上"
+    },
+    {
+      "id": "L-FUNC-15",
+      "title": "插件禁用",
+      "expect": "调用次数=0、其他插件不受影响",
+      "got": {
+        "evidence_invocations": 0,
+        "quality_accuracy": 0.96875,
+        "baseline_accuracy": 0.96875
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "L-FUNC-16",
+      "title": "版本比较",
+      "expect": "修复/新增错误/未变化三集合与标准一致，规则版本不混算",
+      "got": {
+        "counts": {
+          "fixed": 1,
+          "new_error": 1,
+          "unchanged": 62,
+          "changed_still_wrong": 0,
+          "missing_in_baseline": 0
+        },
+        "groups_keyed_by_rule_version": true
+      },
+      "ok": true,
+      "note": "三集合相加正好 64，分组键都是 规则@版本"
+    }
+  ]
+}

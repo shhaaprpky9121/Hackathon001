@@ -27,6 +27,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -145,6 +146,128 @@ def _build_entry(key):
             "artifact_version": (policy.get("artifact") or {}).get("version")}
 
 
+REGRESSION_DIR = ROOT / "state" / "regression"
+REGRESSION_LIMIT = 8
+
+
+def _regression_test_set():
+    """固定回归集：同一批材料 + 申报，取件库里最早的前 N 组（内容签名去重）。"""
+    picked, seen = [], set()
+    for path in sorted((ROOT / "cases").glob("*/case.json")):
+        try:
+            case = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        shas = [m.get("sha256") for m in (case.get("materials") or []) if m.get("sha256")]
+        if not shas:
+            continue
+        decl = case.get("declaration") or {}
+        sig = sha256_text(canon({"materials": sorted(shas), "declaration": decl}))
+        if sig in seen:
+            continue
+        seen.add(sig)
+        picked.append({"case_id": case.get("case_id"), "materials": sorted(shas),
+                       "declaration": decl, "sig": sig})
+        if len(picked) >= REGRESSION_LIMIT:
+            break
+    return {"cases": picked,
+            "signature": sha256_text(canon([x["sig"] for x in picked])) if picked else ""}
+
+
+def _routing_states(rid, ver, cases):
+    policy = POLICIES.get("%s@%s" % (rid, ver))
+    if not policy:
+        return None
+    return [{"case_id": c["case_id"], "materials": c["materials"],
+             "state": _applies(policy, c["declaration"])} for c in cases]
+
+
+def _regression_path(rid, ver):
+    return REGRESSION_DIR / ("%s@%s.json" % (rid, ver))
+
+
+def _regression_build(rid, base_ver, cand_ver):
+    test_set = _regression_test_set()
+    base = _routing_states(rid, base_ver, test_set["cases"])
+    cand = _routing_states(rid, cand_ver, test_set["cases"])
+    if base is None or cand is None:
+        raise ValueError("没有这个规则版本：%s@%s / %s@%s" % (rid, base_ver, rid, cand_ver))
+    deltas = [{"case_id": b["case_id"], "materials": b["materials"][:1],
+               "from": b["state"], "to": c["state"]}
+              for b, c in zip(base, cand) if b["state"] != c["state"]]
+    report = {
+        "schema": "regression-1",
+        "rule": rid,
+        "baseline_version": str(base_ver),
+        "candidate_version": str(cand_ver),
+        "baseline_sha": (_build_entry("%s@%s" % (rid, base_ver)) or {}).get("sha256"),
+        "candidate_sha": (_build_entry("%s@%s" % (rid, cand_ver)) or {}).get("sha256"),
+        "coverage": "routing",
+        "coverage_note": "只比同一批材料与申报的路由判定（适用/不适用/条件未知）；结论级回归要整件重跑，不在本报告内",
+        "set": {"signature": test_set["signature"],
+                "cases": [c["case_id"] for c in test_set["cases"]],
+                "size": len(test_set["cases"]),
+                "materials": len({m for c in test_set["cases"] for m in c["materials"]})},
+        "rows": [{"case_id": b["case_id"], "from": b["state"], "to": c["state"]} for b, c in zip(base, cand)],
+        "deltas": deltas,
+        "regressions": len(deltas),
+        "ran_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "by": "server",
+    }
+    REGRESSION_DIR.mkdir(parents=True, exist_ok=True)
+    _regression_path(rid, cand_ver).write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return report
+
+
+def _regression_ensure(rid, base_ver, cand_ver):
+    """有可用报告就复用（sha 与集合签名都对得上），否则现算一份。"""
+    report = None
+    path = _regression_path(rid, cand_ver)
+    if path.is_file():
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            report = None
+    if report:
+        set_sig = _regression_test_set()["signature"]
+        cur_sha = (_build_entry("%s@%s" % (rid, cand_ver)) or {}).get("sha256")
+        if (report.get("candidate_sha") == cur_sha
+                and (report.get("set") or {}).get("signature") == set_sig
+                and report.get("baseline_version") == str(base_ver)):
+            return report
+    return _regression_build(rid, base_ver, cand_ver)
+
+
+def _regression_summary(rid, ver):
+    path = _regression_path(rid, ver)
+    if not path.is_file():
+        return None
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return {"regressions": report.get("regressions"),
+            "size": (report.get("set") or {}).get("size"),
+            "materials": (report.get("set") or {}).get("materials"),
+            "coverage": report.get("coverage"), "ran_at": report.get("ran_at"),
+            "baseline_version": report.get("baseline_version"),
+            "deltas": report.get("deltas") or []}
+
+
+def handle_regression(body):
+    rid = str(body.get("rule") or "")
+    ver = str(body.get("version") or "")
+    baseline = str(body.get("baseline") or (_active_versions().get(rid) or ""))
+    if rid not in _rule_versions() or ver not in _rule_versions()[rid]:
+        return 400, {"ok": False, "error": "没有这个规则版本：%s@%s" % (rid, ver)}
+    try:
+        report = _regression_ensure(rid, baseline, ver) if not body.get("fresh") else _regression_build(rid, baseline, ver)
+    except ValueError as err:
+        return 400, {"ok": False, "error": str(err)}
+    return 200, {"ok": True, "report": report}
+
+
 def activation_payload():
     state = _act_load()
     rv = _rule_versions()
@@ -164,6 +287,7 @@ def activation_payload():
                 continue  # 只把“比活动版本更新”的算候选；旧的留给回滚点
             e = _build_entry(rid + "@" + ver) or {}
             e["version"] = ver
+            e["regression"] = _regression_summary(rid, ver)
             cands.append(e)
         rows.append({"rule": rid, "versions": rv[rid],
                      "active": {"version": cur["version"], "at": cur.get("at"),
@@ -196,6 +320,16 @@ def activation_activate(body):
     if before["version"] == ver:
         return 409, {"ok": False, "error": "这个版本已经是活动版本"}
     entry = _build_entry(rid + "@" + ver) or {}
+    try:
+        report = _regression_ensure(rid, before["version"], ver)
+    except ValueError as err:
+        return 500, {"ok": False, "error": "回归报告算不出来：%s" % err}
+    force = bool(body.get("force"))
+    if report.get("regressions") and not force:
+        return 409, {"ok": False, "gate": "regression",
+                     "error": "同 %s 组材料的路由回归有 %s 项差异，未切指针"
+                              % ((report.get("set") or {}).get("size"), report.get("regressions")),
+                     "regression": report}
     active[rid] = {"version": ver, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "by": body.get("by") or "platform"}
     state["active"] = active
     state["baseline"] = baseline
@@ -203,11 +337,23 @@ def activation_activate(body):
     hist.append({"action": "activate", "rule": rid, "from": before["version"], "to": ver,
                  "from_sha": (_build_entry(rid + "@" + before["version"]) or {}).get("sha256"),
                  "to_sha": entry.get("sha256"),
-                 "at": active[rid]["at"], "by": body.get("by") or "platform"})
+                 "at": active[rid]["at"], "by": body.get("by") or "platform",
+                 "force": force, "reason": body.get("reason") or "",
+                 "regression": {"size": (report.get("set") or {}).get("size"),
+                                "materials": (report.get("set") or {}).get("materials"),
+                                "regressions": report.get("regressions"),
+                                "coverage": report.get("coverage"),
+                                "set_signature": (report.get("set") or {}).get("signature")}})
     state["history"] = hist[-200:]
     _act_save(state)
     return 200, {"ok": True, "rule": rid, "from": before["version"], "to": ver,
-                 "sha256": entry.get("sha256"), "payload": activation_payload()}
+                 "sha256": entry.get("sha256"),
+                 "from_sha": (_build_entry("%s@%s" % (rid, before["version"])) or {}).get("sha256"),
+                 "regression": {"size": (report.get("set") or {}).get("size"),
+                                "materials": (report.get("set") or {}).get("materials"),
+                                "regressions": report.get("regressions"),
+                                "coverage": report.get("coverage")},
+                 "force": force, "payload": activation_payload()}
 
 
 def activation_rollback(body):
@@ -237,6 +383,7 @@ def activation_rollback(body):
     active[rid] = {"version": target, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "by": body.get("by") or "platform"}
     state["active"] = active
     hist.append({"action": "rollback", "rule": rid, "from": cur["version"], "to": target,
+                 "gate": "bypass (回滚不受门禁限制)",
                  "from_sha": (_build_entry(rid + "@" + cur["version"]) or {}).get("sha256"),
                  "to_sha": entry.get("sha256"), "at": active[rid]["at"],
                  "by": body.get("by") or "platform", "reason": body.get("reason") or ""})
@@ -244,6 +391,69 @@ def activation_rollback(body):
     _act_save(state)
     return 200, {"ok": True, "rule": rid, "from": cur["version"], "to": target,
                  "sha256": entry.get("sha256"), "payload": activation_payload()}
+
+BUILD_JOBS = Path(os.environ.get("O2_BUILD_JOBS_DIR") or ROOT / "var" / "build-jobs")
+
+
+def run_rule_build(rule_key):
+    if rule_key not in POLICIES:
+        return 400, {"ok": False, "error": "请选择已登记的规则版本"}
+    demo = find_package() / "04_最小对接样例"
+    job_id = "B-" + uuid.uuid4().hex[:12]
+    home = BUILD_JOBS / job_id
+    home.mkdir(parents=True)
+    out = home / "artifact"
+    args = [sys.executable, "-B", str(POLICY / "app.py"), "build", "--rules", str(demo / "rules.jsonl"),
+            "--config", str(demo / "config.json"), "--out", str(out), "--only-rule", rule_key]
+    job = {"job_id": job_id, "rule_key": rule_key, "command": shlex.join(args),
+           "started_at": time.strftime("%Y-%m-%d %H:%M:%S"), "status": "failed"}
+    started = time.monotonic()
+    log = home / "build.log"
+    try:
+        with log.open("w", encoding="utf-8") as stream:
+            proc = subprocess.run(args, stdout=stream, stderr=subprocess.STDOUT, timeout=60)
+        job["exit_code"] = proc.returncode
+        if proc.returncode:
+            raise ValueError("构建进程失败，请查看日志")
+        manifest_path = out / "artifact_manifest.json"
+        entries = json.loads(manifest_path.read_text(encoding="utf-8"))["entries"]
+        if len(entries) != 1 or f"{entries[0]['rule_id']}@{entries[0]['rule_version']}" != rule_key:
+            raise ValueError("产物清单与本次规则版本不一致")
+        entry = entries[0]
+        from policy.artifact_hash import path_digest
+        if path_digest(out / entry["path"]) != entry["sha256"]:
+            raise ValueError("构建产物与清单 SHA-256 不一致")
+        job.update(status="completed", artifact=entry, manifest=str(manifest_path))
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+        job["error"] = "构建超时" if isinstance(error, subprocess.TimeoutExpired) else str(error)
+    job["elapsed_ms"] = round((time.monotonic() - started) * 1000)
+    job["log"] = log.read_text(encoding="utf-8", errors="replace")[-6000:] if log.is_file() else ""
+    receipt = home / "job.tmp"
+    receipt.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+    receipt.replace(home / "job.json")
+    return 200, {"ok": True, "job": job}
+
+
+
+# ---------- 契约自检 L-FUNC-01~16 ----------
+LFUNC_OUT = ROOT / "output" / "lfunc_report.json"
+LFUNC_CLI = ROOT / "tools" / "lfunc_check.py"
+
+
+def lfunc_payload(run=False):
+    """读自检报告；没有、太旧或要求重跑时现场跑一遍（约 3 秒）。"""
+    fresh = LFUNC_OUT.is_file() and (time.time() - LFUNC_OUT.stat().st_mtime) < 300
+    if run or not fresh:
+        proc = subprocess.run([sys.executable, "-B", str(LFUNC_CLI), "--json"],
+                              cwd=str(ROOT), capture_output=True, text=True, timeout=300)
+        if not LFUNC_OUT.is_file():
+            return {"ok": False, "error": "自检没出报告：%s"
+                    % (proc.stderr or proc.stdout or "")[-400:]}
+    try:
+        return json.loads(LFUNC_OUT.read_text(encoding="utf-8"))
+    except ValueError:
+        return {"ok": False, "error": "自检报告不是合法 JSON"}
+
 
 def build_manifest():
     builds = {}
@@ -851,6 +1061,7 @@ def handle_case_audit(body):
     # 只重跑受影响规则：把这次几条的结果并回上一次完整运行，矩阵不留“半张”。
     # 商家改完材料点一下，只花这几条的识图钱，不必整单重跑。
     if requested and body.get("merge") and case.get("latest"):
+        rerun_count = len(keys)
         prev_run = case["latest"].get("run_id")
         prev_rows = []
         try:
@@ -859,16 +1070,28 @@ def handle_case_audit(body):
                          prev_file.read_text(encoding="utf-8").splitlines() if x.strip()]
         except Exception:  # noqa: BLE001
             prev_rows = []
+        rerun_keys = set(per_rule)
         kept = [r for r in prev_rows
-                if f"{r.get('rule_id')}@{r.get('rule_version')}" not in per_rule]
+                if f"{r.get('rule_id')}@{r.get('rule_version')}" not in rerun_keys]
         rows = kept + rows
         per_rule = {f"{r.get('rule_id')}@{r.get('rule_version')}": r for r in rows}
+        # 只替换这次重跑的缺口，不能把没重跑的旧缺口一起清掉
         kept_gaps = [g for g in (case["latest"].get("gaps") or [])
                      if isinstance(g, dict)
-                     and f"{g.get('rule_id')}@{g.get('rule_version')}" not in per_rule]
+                     and f"{g.get('rule_id')}@{g.get('rule_version')}" not in rerun_keys]
         gaps = kept_gaps + [g for g in gaps if isinstance(g, dict)]
         keys = sorted(per_rule)
-        coverage.update({"merged": True, "rerun": len(per_rule)})
+        coverage.update({"merged": True, "rerun": rerun_count})
+    if requested:
+        scope = ((case.get("latest") or {}).get("routed") if coverage.get("merged") else None)
+        scope = scope or route_rules(case.get("declaration") or {})
+        routed = list({r["key"]: r for r in [*scope, *routed]}.values())
+    applicable = {r["key"] for r in routed if r["state"] == "applicable"}
+    attempted = applicable.intersection(per_rule)
+    coverage.update(applicable=len(applicable), ran=len(attempted),
+                    checked=sum(per_rule[k].get("label") is not None for k in attempted),
+                    unknown_rules=sum(r["state"] == "unknown" and r["key"] not in per_rule for r in routed),
+                    truncated=bool(applicable - attempted))
     gaps = [g for g in gaps if isinstance(g, dict)]
     gap_by_rule = gaps
     usage = _usage_for(run_id)
@@ -876,7 +1099,8 @@ def handle_case_audit(body):
     # 落盘的预测要与矩阵里看到的同一条：降级过的行也要写进 prediction.jsonl
     merged_rows = [per_rule.get(f"{r.get('rule_id')}@{r.get('rule_version')}", r) for r in rows]
     case = case_store.add_run(case_id, run_id, merged_rows, per_rule, gap_by_rule,
-                              MANIFEST.get("observe_mode"), elapsed + self_check["ms"], usage)
+                              MANIFEST.get("observe_mode"), elapsed + self_check["ms"], usage,
+                              coverage=coverage, routed=routed, self_check=self_check)
     try:
         case_store.log_event(case_id, "audited", run_id=run_id, rules=len(per_rule),
                              gaps=len(gap_by_rule), rerun=bool(requested),
@@ -897,13 +1121,22 @@ def handle_case_audit(body):
                                           (row.get("evidence") or []) if e.get("fact")][:3],
                        "self_check": row.get("self_check"),
                        "gap": row.get("gap")})
+    shot_cards = shot_guide.cards({"gaps": gap_by_rule})
+    status_view = _status_view(merged_rows, gap_by_rule, coverage, pre)
+    # 结论页第一眼就给“具体补哪一处”，不要只说“补一张清晰实拍”
+    first_upload = next((c for c in shot_cards if c.get("action") == "upload"), None)
+    if first_upload and status_view.get("primary") == "upload":
+        status_view["action"] = "下一步：补 1 处证据（%s）" % (
+            first_upload.get("title") or "补一张关键实拍")
+        status_view["detail"] = ""
     return 200, {"ok": True, "case_id": case_id, "run_id": run_id,
                  "status": case.get("status"), "matrix": matrix, "routed": routed,
                  "coverage": coverage, "self_check": self_check,
                  "gaps": gap_by_rule, "usage": usage, "precheck": pre,
                  "tasks": pre.get("tasks") or [],
                  "todo": precheck.merge_tasks(pre, gap_by_rule),
-                 "status_view": _status_view(merged_rows, gap_by_rule, coverage, pre),
+                 "shot_cards": shot_cards,
+                 "status_view": status_view,
                  "ms": elapsed + self_check["ms"],
                  "observe_mode": MANIFEST.get("observe_mode")}
 
@@ -1309,6 +1542,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "config": push_config()})
         if path == "/api/policy/builds":
             return self._send(200, build_manifest())
+        if path == "/api/policy/build-jobs":
+            receipts = sorted(BUILD_JOBS.glob("B-*/job.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+            return self._send(200, {"ok": True, "jobs": [json.loads(p.read_text(encoding="utf-8")) for p in receipts[:5]]})
+        if path == "/api/lfunc":
+            try:
+                return self._send(200, lfunc_payload())
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
         if path == "/api/activation":
             return self._send(200, activation_payload())
         if path == "/api/registry":
@@ -1479,6 +1720,23 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length) or b"{}")
         except ValueError:
             return self._send(400, {"ok": False, "error": "请求不是合法 JSON"})
+        if path == "/api/policy/build-jobs":
+            try:
+                code, payload = run_rule_build(str(body.get("rule_key") or ""))
+            except (OSError, ValueError) as err:
+                code, payload = 500, {"ok": False, "error": str(err)[:400]}
+            return self._send(code, payload)
+        if path == "/api/policy/regression":
+            try:
+                code, payload = handle_regression(body)
+            except Exception as err:
+                code, payload = 500, {"ok": False, "error": str(err)[:300]}
+            return self._send(code, payload)
+        if path == "/api/lfunc/run":
+            try:
+                return self._send(200, lfunc_payload(True))
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
         if path == "/api/activation/activate":
             try:
                 code, payload = activation_activate(body)
