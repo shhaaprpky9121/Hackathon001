@@ -1486,6 +1486,7 @@ body[data-role="merchant"]{
 .sub-chip .x:hover{background:transparent;color:var(--reject)}
 #sub-text{width:100%;border:0;height:auto;min-height:26px;max-height:120px;padding:6px 4px;font-size:13px;line-height:1.6;resize:none;outline:none;background:transparent}
 .sub-compose-bar{display:flex;align-items:center;gap:10px;margin-top:2px}
+.sub-compose-bar #sub-send{margin-left:auto}
 .sub-link{border:0;background:transparent;padding:0;height:22px;font-size:11.5px;color:var(--muted2);border-bottom:1px dashed var(--line2)}
 .sub-link:hover{background:transparent;color:var(--accent);border-color:var(--accent)}
 .sub-link b{font-weight:600;color:var(--accent);margin-left:2px}
@@ -1821,8 +1822,8 @@ body[data-role="merchant"],body[data-role="platform"]{
       <div class="sub-shell" id="sub-shell">
         <aside class="sub-rail">
           <div class="sub-rail-hd">
-            <span class="sub-lbl">品类分组</span>
-            <button class="sub-ico" type="button" onclick="subNewGroup()" title="新建品类分组" aria-label="新建品类分组">＋</button>
+            <span class="sub-lbl">项目分组</span>
+            <button class="sub-ico" type="button" onclick="subNewGroup()" title="新建项目" aria-label="新建项目">＋</button>
           </div>
           <div class="sub-groups" id="sub-groups"></div>
 
@@ -1861,9 +1862,10 @@ body[data-role="merchant"],body[data-role="platform"]{
             </div>
             <div class="sub-compose-main">
               <div class="sub-attach" id="sub-attach"></div>
-              <textarea id="sub-text" rows="1" placeholder="点左边＋上传包装实拍，或写型号／备注；Enter 提交，Shift+Enter 换行"></textarea>
+              <textarea id="sub-text" rows="1" placeholder=""></textarea>
               <div class="sub-compose-bar">
                 <button class="sub-link" type="button" onclick="subToggleDecl()">申报信息 <b id="sub-decl-tag">默认</b></button>
+                <span class="sub-hint" id="sub-hint" data-keep="1"></span>
                 <button class="primary" type="button" id="sub-send" onclick="subSend()">提交审核</button>
               </div>
               <div class="sub-decl hide" id="sub-decl">
@@ -11107,22 +11109,23 @@ const SUB_GATE = {max: 4, active: 0, q: []};
 
 function subUid(p){ return (p || "B") + "-" + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2,4); }
 function subSeed(){
-  /* 提交台只按品类分组组织：不写死任何品牌或品类，项目一/二/三，名字用户自己改，
-     件提交后按实际 shop_id / group_id 归集到看板（看板侧仍按店铺/项目分列）。 */
-  return {activeShop:"S1", shops:[
-    {id:"S1", name:"店铺 A", code:"SHOP-A", activeGroup:"G1", groups:[
-      {id:"G1", name:"项目一", cat:"", batches:[]},
-      {id:"G2", name:"项目二", cat:"", batches:[]},
-      {id:"G3", name:"项目三", cat:"", batches:[]}
-    ]}
-  ]};
+  /* 一开始什么都没有：店铺、项目都由用户自己建，交件时按当前店铺与项目归集。 */
+  return {activeShop:"", shops:[]};
 }
-const SUB_MIGRATE = {
-  "SHEIN 女装旗舰店":"店铺 A", "SHEIN 家居专营店":"店铺 B",
-  "SH-2281":"SHOP-A", "SH-3374":"SHOP-B"
-};
+
+const SUB_MIGRATE = {};   /* 老演示店铺名到新名字的映射已不需要，留空即可 */
 function subMigrate(d){
   const seen = {};
+  /* 老版本预置的演示店铺（S1/S2、SHOP-A/B、店铺 A/B）：没有批次就清掉，让初始状态是空的 */
+  const demo = {S1:1, S2:1};
+  d.shops = (d.shops || []).filter(sh => {
+    const isDemo = demo[sh.id] || /^SHOP-[AB]$/.test(sh.code || "") || /^店铺 [AB]$/.test(sh.name || "");
+    if (!isDemo) return true;
+    const busy = (sh.groups || []).some(g => (g.batches || []).length);
+    return busy;
+  });
+  if (!d.shops.some(sh => sh.id === d.activeShop)) d.activeShop = d.shops[0] ? d.shops[0].id : "";
+
   (d.shops || []).forEach(sh => {
     if (SUB_MIGRATE[sh.name]) sh.name = SUB_MIGRATE[sh.name];
     if (SUB_MIGRATE[sh.code]) sh.code = SUB_MIGRATE[sh.code];
@@ -11182,9 +11185,10 @@ function subSave(){
   if (!SUB) return;
   try { localStorage.setItem(SUB_LS, JSON.stringify(SUB)); } catch (e) {}
 }
-function subShop(){ return SUB.shops.find(s => s.id === SUB.activeShop) || SUB.shops[0]; }
+function subShop(){ if (!SUB || !SUB.shops.length) return null; return SUB.shops.find(s => s.id === SUB.activeShop) || SUB.shops[0]; }
 function subGroup(){
   const s = subShop();
+  if (!s) return null;
   return (s.groups || []).find(g => g.id === s.activeGroup) || (s.groups || [])[0] || null;
 }
 function subFindBatch(bid){
@@ -11297,9 +11301,24 @@ function subScopeSave(){
   try { localStorage.setItem(SUB_SCOPE_KEY, subScope()); } catch (e) {}
   subHintScope();
 }
+/* 首次提交前的引导：只要这个提交台里还没有任何批次，才算"第一次"；
+   一旦交过一批，输入框提示与右侧说明全部收掉，之后不再出现 */
+function subFirstRun(){
+  if (!SUB) return true;
+  return !SUB.shops.some(sh => (sh.groups || []).some(g => (g.batches || []).length));
+}
+function subOnboard(){
+  const ta = $("#sub-text");
+  if (ta) ta.placeholder = subFirstRun()
+    ? "点左边＋上传包装实拍，或写型号／备注；Enter 提交，Shift+Enter 换行"
+    : "";
+  subHintScope();
+}
 function subHintScope(){
   const hint = $("#sub-hint");
   if (!hint) return;
+  if (!subFirstRun()){ hint.textContent = ""; hint.classList.add("hide"); return; }
+  hint.classList.remove("hide");
   hint.textContent = subScope() === "all"
     ? "全量：该商品所有适用规则都判，单件约 5–8 分钟，可以切走等"
     : "快速抽检：只跑 12 条，结论会标「检查未完成」，适合先看个大概";
@@ -11354,7 +11373,22 @@ function subCloseMenus(){
 }
 function subRender(){
   if (!SUB) subLoad();
-  if (!SUB.shops.length) return;
+  const th = $("#sub-thread"), comp = $("#sub-composer");
+  if (!SUB.shops.length) {
+    if ($("#sub-groups")) $("#sub-groups").innerHTML = "";
+    if ($("#sub-gname")) $("#sub-gname").textContent = "还没有项目";
+    if ($("#sub-gmeta")) $("#sub-gmeta").textContent = "";
+    if (th) th.innerHTML = `<div class="sub-empty">
+      <div class="big">＋</div>
+      <div class="t" data-keep="1">还没有项目</div>
+      <div style="margin-top:16px"><button class="primary" type="button" onclick="subNewGroup()">＋ 新建项目</button></div>
+    </div>`;
+    if (comp) comp.classList.add("hide");
+    const tr = document.querySelector(".sub-top-r"); if (tr) tr.classList.add("hide");
+    return;
+  }
+  if (comp) comp.classList.remove("hide");
+  const tr2 = document.querySelector(".sub-top-r"); if (tr2) tr2.classList.remove("hide");
   const s = subShop();
   const gl = $("#sub-groups");
   if (gl) gl.innerHTML = (s.groups || []).map(g => {
@@ -11364,8 +11398,17 @@ function subRender(){
       <span class="ct">${(g.batches || []).length}</span></div>`;
   }).join("");
   const g = subGroup();
-  if (!g) return;
-  $("#sub-gname").textContent = g.name;
+  if (!g) {
+    if ($("#sub-gname")) $("#sub-gname").textContent = "还没有项目";
+    if ($("#sub-gmeta")) $("#sub-gmeta").textContent = "";
+    if (th) th.innerHTML = `<div class="sub-empty"><div class="big">＋</div>
+      <div class="t" data-keep="1">还没有项目</div>
+      <div style="margin-top:16px"><button class="primary" type="button" onclick="subNewGroup()">＋ 新建项目</button></div></div>`;
+    if (comp) comp.classList.add("hide");
+    const tr3 = document.querySelector(".sub-top-r"); if (tr3) tr3.classList.add("hide");
+    return;
+  }
+  if ($("#sub-gname")) $("#sub-gname").textContent = g.name;
   const rows = (g.batches || []).reduce((a, b) => a.concat(subRows(b)), []);
   const c = subCounts(rows);
   const running = (g.batches || []).filter(b => b.state === "run").length;
@@ -11392,6 +11435,7 @@ function subRenderAttach(){
       <button class="x" type="button" onclick="subDropFile(${i})" title="移除" aria-label="移除">✕</button></span>`;
   }).join("");
   if (typeof subSelfCheck === "function") subSelfCheck();
+  if (typeof subOnboard === "function") subOnboard();
 }
 function subRenderThread(){
   const host = $("#sub-thread"), g = subGroup();
@@ -11530,9 +11574,14 @@ function subPickGroup(id){
   s.activeGroup = id; subSave(); subCloseReport(); subRender();
 }
 function subNewGroup(){
-  const name = (prompt("新建项目（例：项目四）") || "").trim();
-  if (!name) return;
-  const s = subShop();
+  let s = subShop();
+  if (!s) {
+    /* 店铺只是件的归属容器，界面上不单列；第一次建项目时静默建一个 */
+    s = {id: subUid("S"), name: "我的店铺", code: "", activeGroup: "", groups: []};
+    SUB.shops.push(s); SUB.activeShop = s.id;
+  }
+  const name = (prompt("新建项目（例：项目一）") || "").trim();
+  if (!name) { subSave(); subRender(); return; }
   const g = {id: subUid("G"), name: name, cat: "", batches: []};
   s.groups.push(g); s.activeGroup = g.id; subSave(); subRender();
   toast("已新建 " + g.name);
@@ -12204,7 +12253,7 @@ body[data-role="merchant"],body[data-role="platform"]{
 /* ═════════════ 店铺 / 项目 → 件库口径打通 ═════════════
    件提交时就带上 shop_id / group_id；服务端没重启前用本地映射兜底，
    字段一到位就以服务端为准。看板、提交台、提交记录按同一个口径数件。 */
-const SHOPMAP_LS = "o2.case.shop.v2";
+const SHOPMAP_LS = "o2.case.shop.v3";
 let SHOPMAP = null;
 function shopMapLoad(){
   if (SHOPMAP) return SHOPMAP;
@@ -12237,8 +12286,7 @@ function shopFallback(c){
   return shopMapOf(c.case_id);
 }
 function shopBindRow(r, c){
-  let rec = shopMapOf(c.case_id);
-  if (!c.shop_id && !rec) rec = shopFallback(c);
+  const rec = shopMapOf(c.case_id);
   r.shopId = c.shop_id || (rec && rec.shop_id) || "";
   r.shopName = c.shop_name || (rec && rec.shop_name) || "";
   r.groupId = c.group_id || (rec && rec.group_id) || "";
@@ -12308,12 +12356,15 @@ function dashShopCard(){
   ensureSub();
   const win = dashFilterRows(dashRows().rows);
   const gs = dashShopGroups(win);
-  const total = win.length;
+  const multiShop = new Set(gs.map(g => g.shopId || "_none")).size > 1;
+  const cols = multiShop ? 10 : 9;
   const rows = gs.map(g => {
     const biz = g.n.pass + g.n.reject + g.n.ambiguous + g.n.error;
     const key = g.shopId + "|" + g.groupId;
+    const nameCell = '<td>' + esc(g.shopId ? g.group : (g.group === "未分组" ? "未归项目" : g.group))
+      + (g.legacy ? ' <span class="note" style="display:inline">建项目前交的件</span>' : "") + '</td>';
     return '<tr style="cursor:pointer" onclick="dashSetShop(\'' + esc(key) + '\')" title="只看这一组">'
-      + '<td>' + esc(g.shop) + '</td><td>' + esc(g.group) + (g.legacy ? ' <span class="note" style="display:inline">含接入前的历史件</span>' : "") + '</td>'
+      + (multiShop ? '<td>' + esc(g.shop) + '</td>' : '') + nameCell
       + '<td class="num">' + (g.n.pass + g.n.reject + g.n.ambiguous + g.n.error + g.n.none) + '</td>'
       + '<td class="num">' + g.n.pass + '</td><td class="num">' + g.n.reject + '</td>'
       + '<td class="num">' + g.n.ambiguous + '</td><td class="num">' + g.n.error + '</td>'
@@ -12321,13 +12372,12 @@ function dashShopCard(){
       + '<td>' + (biz ? pctOf(g.n.pass, biz) + "%" : "—") + '</td>'
       + '<td>' + (biz ? pctOf(g.n.reject, biz) + "%" : "—") + '</td></tr>';
   }).join("");
+  const hasProject = gs.some(g => g.shopId && g.groupId !== "_none");
   return '<div class="card" id="dash-shop-card">'
-    + '<div class="card-hd"><span class="ttl">每家店、每个项目自己的结论</span>'
-    + '<span class="note">按提交时选的店铺与项目归集 · 点一行只看这一组</span></div>'
-    + '<table class="dash-table"><thead><tr><th>店铺</th><th>项目</th><th>送审</th><th>通过</th><th>不通过</th>'
+    + '<div class="card-hd"><span class="ttl">' + (multiShop ? "每家店、每个项目自己的结论" : "每个项目自己的结论") + '</span></div>'
+    + '<table class="dash-table"><thead><tr>' + (multiShop ? '<th>店铺</th>' : '') + '<th>项目</th><th>送审</th><th>通过</th><th>不通过</th>'
     + '<th>待补证</th><th>执行错误</th><th>未出结论</th><th>通过率</th><th>不通过率</th></tr></thead>'
-    + '<tbody>' + (rows || '<tr><td colspan="10" class="note">这个区间还没有带店铺归属的件</td></tr>') + '</tbody></table>'
-    + '<div class="note" style="margin-top:10px">通过率/不通过率的分母是这一组已出结论的件；未出结论单独一列，不混进比例。</div>'
+    + '<tbody>' + (rows || '<tr><td colspan="' + cols + '" class="note">这个区间还没有件</td></tr>') + '</tbody></table>'
     + '</div>';
 }
 (function dashShopInject(){
@@ -12384,10 +12434,7 @@ function subPatchCounts(){
     if (typeof loadCaseDb === "function") loadCaseDb(false).then(() => { try { subRender(); } catch (e) {} });
     return;
   }
-  if (typeof CASE_DB !== "undefined" && CASE_DB) {
-    /* 先给历史件补上归属（第一次补齐后写进本地映射，之后直接读） */
-    CASE_DB.forEach(c => { if (!c.shop_id && !shopMapOf(c.case_id)) { try { shopBindRow({}, c); } catch (e) {} } });
-  }
+
   const s = (typeof subShop === "function") ? subShop() : null;
   if (!s) return;
   const gl = document.getElementById("sub-groups");

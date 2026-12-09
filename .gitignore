@@ -71,3 +71,6 @@ cases/
 启动预览.command
 改完推上去.command
 修改指南.md
+
+# 误建的二次克隆（早期重复 checkout，不进版本库）
+Hackathon001/
