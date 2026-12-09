@@ -208,6 +208,9 @@ tr:hover td{background:#fcfcfc}
 
 /* 通用 */
 .note{font-size:11.5px;color:var(--muted);line-height:1.7}
+.cov-box{margin:10px 0;border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:12px}
+.cov-box summary{cursor:pointer;font-weight:600;color:var(--ink)}
+#ov-review td{vertical-align:top}
 .err{color:var(--reject)}
 .bars{height:2px;background:var(--line);overflow:hidden}
 .bars i{display:block;height:100%;width:0;background:var(--ink);transition:width .25s}
@@ -4598,7 +4601,7 @@ function renderStatus(v, caseId, hideAction){
     '<div class="sh-code">' + esc(STATUS_TEXT[v.code] || v.title || v.code) + '</div>' +
     '<div class="sh-act">' + esc(v.action || "") + '</div>' +
     (v.detail ? '<div class="sh-detail">' + esc(v.detail) + '</div>' : "") +
-    '<div class="sh-foot"><span class="note">pass ' + (c.pass || 0) + ' · reject ' + (c.reject || 0) +
+    '<div class="sh-foot"><span class="note" data-keep="1">pass ' + (c.pass || 0) + ' · reject ' + (c.reject || 0) +
       ' · 待确认 ' + (c.ambiguous || 0) + (c.error ? ' · 未跑出 ' + c.error : '') +
       (left ? '　·　' + esc(left) : '') + '</span>' + btn + '</div></div>';
 }
@@ -4654,8 +4657,8 @@ function caseCoverage(run){
     ["适用条件待确认", pending.filter(r => r.state === "unknown").map(r => r.key)]
   ];
   const title = coverageText(run.coverage) || `已出结论 ${ready.length} 条 · 历史记录未保存适用范围`;
-  return `<details class="box" style="margin:10px 0"><summary>${esc(title)}</summary>${groups.filter(([, items]) => items.length)
-    .map(([name, items]) => `<div style="margin-top:8px"><b>${name}</b><div class="note">${items.map(esc).join("、")}</div></div>`).join("")}</details>`;
+  return `<details class="cov-box"><summary>${esc(title)}</summary>${groups.filter(([, items]) => items.length)
+    .map(([name, items]) => `<div style="margin-top:8px"><b>${name}</b><div class="note" data-keep="1">${items.map(esc).join("、")}</div></div>`).join("")}</details>`;
 }
 
 function caseEvidence(caseId, materials, evidence){
@@ -4671,7 +4674,7 @@ function caseEvidence(caseId, materials, evidence){
     return `<details class="ev" style="margin-top:6px"><summary>${fact} · ${esc(m.material_id)} 第 ${esc(e.page_index || 1)} 页</summary>
       <a href="${src}" target="_blank" rel="noopener">打开原图</a>
       ${boxed ? "" : '<div class="note">这条证据未记录区域坐标。</div>'}
-      <div style="position:relative;width:100%;max-width:720px"><img loading="lazy" src="${src}" alt="${esc(m.material_id)} 第 ${esc(e.page_index || 1)} 页" style="display:block;width:100%;height:auto">${overlay}</div></details>`;
+      <div style="position:relative;width:100%;max-width:380px"><img loading="lazy" src="${src}" alt="${esc(m.material_id)} 第 ${esc(e.page_index || 1)} 页" style="display:block;width:100%;height:auto">${overlay}</div></details>`;
   }).join("");
 }
 
@@ -5712,7 +5715,16 @@ function caseWhy(c){
   const st = statusOf(c);
   if (st === "pass") return "全部适用要求满足，材料齐了。";
   if (st === "closed") return "closed，归档不再跟踪。";
-  if (st === "review") return "引擎正在跑：识图中 → 判定中 → 装配解释。";
+  if (st === "review") {
+    if (c.finished && c.coverage) {
+      const cov = c.coverage, checked = cov.checked ?? cov.ran;
+      return "检查未完成：已检查 " + checked + " / " + cov.applicable + " 条适用规则"
+        + (cov.unknown_rules ? "，" + cov.unknown_rules + " 条适用性待确认" : "")
+        + "；补材料或整单重跑后再判。";
+    }
+    if (c.finished) return "检查未完成：这一轮没有留下覆盖度记录，去详情看已出结论的规则；建议整单重跑一遍。";
+    return "引擎正在跑：识图中 → 判定中 → 装配解释。";
+  }
   if (st === "pending") {
     if (c.gaps.length) return "缺 " + c.gaps.map(g => g.item).join("、") + "；补上就能重判。";
     if (gapCountOf(c)) return `缺 ${gapCountOf(c)} 项材料；补上就能重判（点开看清单）。`;
@@ -5750,12 +5762,13 @@ function dbRow(c){
   const label = labels.includes("reject") ? "reject" : labels.includes("ambiguous") ? "ambiguous"
     : !incomplete && labels.length && labels.every(l => l === "pass") ? "pass" : null;
   const st = c.status === "closed" ? "closed" : label ? statusFromLabel(label) : "review";
+  const finished = !!c.status && c.status !== "review";
   return {
     id: c.case_id, caseId: c.case_id, real: true,
     name: [decl.category, decl.declared_model].filter(Boolean).join(" ") || c.case_id,
     rule, ver, label, status: st,
     reason: coverageText(c.coverage) || (labels.length ? `${labels.filter(Boolean).length} 条规则已判` : "尚未判定"),
-    coverage: c.coverage, reviewCount: c.review_count || 0,
+    coverage: c.coverage, reviewCount: c.review_count || 0, finished,
     code: "", date: String(c.created_at || "").slice(0, 10),
     edge: decl.package_longest_edge_mm == null ? null : decl.package_longest_edge_mm,
     gaps: [], gapCount: c.gaps || 0, materialCount: c.materials || 0, evidence: 0,
@@ -6211,8 +6224,8 @@ function renderMyCases(){
       `<div class="case-grid">${list.map(c => {
         const st = statusOf(c), metaWord = CASE_META[st] || ["—", "review"];
         return `<div class="case" onclick="openCase('${c.id}')">
-          <div class="ch"><span class="nm">${esc(c.name)}${ROLE !== "merchant" && c.channel === "test" ? '<span class="ru-pill dup">测试数据</span>' : ""}${ROLE !== "merchant" && c.channel === "platform" ? '<span class="ru-pill">平台抽检</span>' : ""}</span><span class="st ${metaWord[1]}">${st === "review" && c.coverage ? "检查未完成" : metaWord[0]}</span></div>
-          ${c.coverage || c.reviewCount ? `<div class="note">${esc(coverageText(c.coverage))}${c.reviewCount ? ` · 平台已复核 ${c.reviewCount} 条` : ""}</div>` : ""}
+          <div class="ch"><span class="nm">${esc(c.name)}${ROLE !== "merchant" && c.channel === "test" ? '<span class="ru-pill dup">测试数据</span>' : ""}${ROLE !== "merchant" && c.channel === "platform" ? '<span class="ru-pill">平台抽检</span>' : ""}</span><span class="st ${metaWord[1]}">${st === "review" && (c.coverage || c.finished) ? "检查未完成" : metaWord[0]}</span></div>
+          ${c.coverage || c.reviewCount ? `<div class="note" data-keep="1">${esc(coverageText(c.coverage))}${c.reviewCount ? ` · 平台已复核 ${c.reviewCount} 条` : ""}</div>` : ""}
           <div class="mono-meta">${esc(c.rule)} v${esc(c.ver)}　·　${esc(c.date || "—")}　·　${c.materialCount} 张材料</div>
           <div class="why">${esc(caseWhy(c))}</div>
           <div class="foot2">
@@ -6220,7 +6233,7 @@ function renderMyCases(){
               : c.code === "insufficient_evidence" ? `<span style="color:var(--amb)">补拍可重判</span>`
               : `<span style="color:var(--amb)">等平台口径</span>`) : ""}
             ${st === "reject" ? "按这条改" : ""}
-            ${st === "review" ? '<span style="color:#4f46e5">正在跑，出结论自动替换</span>' : ""}
+            ${st === "review" && c.finished ? '<span style="color:var(--amb)">检查未完成，可补材料或重跑</span>' : st === "review" ? '<span style="color:#4f46e5">正在跑，出结论自动替换</span>' : ""}
             ${st === "closed" ? "已归档" : ""}
             <span class="link">查看 ›</span>
           </div>
@@ -6414,7 +6427,7 @@ async function openCase(id){
   $("#cd-body").innerHTML = `
     ${detailCase ? `<div class="lbl">审核件 ${esc(id)}</div>${caseCoverage(detailCase.latest)}
       ${Object.keys(detailCase.latest_reviews || {}).length ? `<div class="box"><b>平台复核 · 本轮</b>
-        ${Object.entries(detailCase.latest_reviews).map(([k,r]) => `<div class="note">${esc(k)} · 模型 ${esc(r.model_label)} → 平台 ${esc(r.verdict)}${r.note ? ` · ${esc(r.note)}` : ""}</div>`).join("")}</div>` : ""}` : ""}
+        ${Object.entries(detailCase.latest_reviews).map(([k,r]) => `<div class="note" data-keep="1">${esc(k)} · 模型 ${esc(r.model_label)} → 平台 ${esc(r.verdict)}${r.note ? ` · ${esc(r.note)}` : ""}</div>`).join("")}</div>` : ""}` : ""}
     ${matsHtml}
     ${observedHtml}
     ${(st === "pending" || st === "reject") ? `
