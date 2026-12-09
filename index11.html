@@ -1637,6 +1637,8 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
       <div class="card">
         <div class="row">
           <button class="primary" id="btn-rule-upload">上传规则</button>
+          <button id="btn-import-all" onclick="importAllRules()">导入全部规则 · 62</button>
+          <button id="btn-demo-import" onclick="demoImportBad()">演练：坏行导入</button>
           <button id="btn-import">刷新目录</button>
           <button id="btn-import-again">核对版本</button>
           <input type="text" id="q-rules" placeholder="搜索规则 ID 或标题" style="flex:1;min-width:180px">
@@ -1647,6 +1649,7 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
         <div id="rule-coverage" style="margin-top:12px"></div>
         <div id="imp-diag" class="hide" style="margin-top:14px"></div>
       </div>
+      <div class="card hide" id="imp-panel"></div>
       <div class="card" style="padding:0">
         <table>
           <thead><tr><th style="width:86px">规则</th><th style="width:66px">版本</th><th>标题</th><th style="width:96px">状态</th><th style="width:108px"></th></tr></thead>
@@ -1697,6 +1700,19 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
         <div class="row" id="lf-chips" style="gap:6px;margin-top:10px"></div>
         <div id="lf-detail" style="margin-top:10px"><div style="font-size:11.5px;color:var(--muted);line-height:1.7">点任意一项看它跑了什么、判据和实测值。</div></div>
       </div>
+      <div class="card">
+        <div class="row">
+          <strong style="font-size:13.5px">异常演练 · 三个场景</strong>
+          <button class="sm" onclick="runScenario('import_bad')">坏规则导入</button>
+          <button class="sm" onclick="runScenario('build_fail')">构建失败 → 重试恢复</button>
+          <button class="sm" onclick="runScenario('plugin_fail')">插件崩溃</button>
+          <span class="grow"></span>
+          <span style="font-size:11.5px;color:var(--muted)">每个按钮都真调后端，结果写在下面</span>
+        </div>
+        <div id="sc-log" style="margin-top:10px;font-size:11.5px;color:var(--muted);line-height:1.9">
+          点一个场景跑起来。三个场景分别对应 P-UX-03 的三条：导入坏行、构建失败、插件失败。
+        </div>
+      </div>
       <div class="card" style="padding:0">
         <table>
           <thead><tr><th style="width:86px">规则</th><th style="width:66px">版本</th><th style="width:110px">状态</th><th style="width:100px">耗时</th><th style="width:130px">产物版本</th><th>sha256</th><th style="width:70px"></th></tr></thead>
@@ -1709,7 +1725,7 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
     <section id="view-release" class="hide">
       <div class="page-hd">
         <h1>激活与回滚</h1>
-        <div class="sub">活动指针、候选、回滚点：切指针前服务端会跑同一批材料的回归，有差异就拒绝，退回不受限。</div>
+        <div class="sub">活动指针、候选、回滚点：切指针前服务端跑同一批材料的路由与结论回归，有差异就拒绝，退回不受限。</div>
       </div>
       <div class="kpis" id="rel-kpi"></div>
       <div class="card" style="padding:0">
@@ -1725,7 +1741,7 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
         </table>
       </div>
       <div class="card">
-        <div class="row" style="margin-bottom:10px"><strong style="font-size:13.5px">激活前门禁</strong><span class="note" data-keep="1">服务端在切指针前跑同材料回归；有差异会 409 拒绝，除非写明原因强制激活</span></div>
+        <div class="row" style="margin-bottom:10px"><strong style="font-size:13.5px">激活前门禁</strong><span class="note" data-keep="1">切指针前跑同一批材料：路由判定 + 公开集 10 单元同观察重判结论；有差异 409，除非写明原因强制</span></div>
         <div id="rel-gate"></div>
         <div id="rel-chain" class="note" data-keep="1" style="margin-top:10px;line-height:1.9"></div>
       </div>
@@ -2163,6 +2179,106 @@ function downloadPredsCsv(){
 
 
 
+
+/* ---------- 规则导入（P-UX-01 入口）+ 异常演练（P-UX-03） ---------- */
+async function rulePost(path, body){
+  const r = await fetch("/api/" + path, {method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(body || {})});
+  const d = await r.json();
+  if (!r.ok || d.error) throw new Error(d.error || "请求失败");
+  return d;
+}
+function impRowHtml(r){
+  const bad = !r.ok;
+  return `<tr>
+    <td class="mono" style="width:60px">第 ${r.line} 行</td>
+    <td class="mono" style="width:78px">${r.rule || "—"}</td>
+    <td style="width:66px;color:${bad ? "#b54708" : "#0e9a6a"}">${bad ? "拒绝" : "入库"}</td>
+    <td>${bad ? (r.errors || []).join("；") : (r.note || "成活 · 字段齐，口径待构建")}</td>
+  </tr>`;
+}
+function renderImpPanel(d, title){
+  const panel = $("#imp-panel");
+  if (!panel) return;
+  panel.classList.remove("hide");
+  const fails = (d.rows || []).filter(r => !r.ok);
+  const head = d.head || (d.rows || []).slice(0, 16);
+  panel.innerHTML = `
+    <div class="row" style="margin-bottom:8px">
+      <strong style="font-size:13.5px">${title}</strong>
+      <span style="font-size:11.5px;color:var(--muted)">共 ${d.lines} 行 · 入库 ${d.imported} · 拒绝 ${d.failed}</span>
+      <span class="grow"></span>
+      <button class="sm" onclick="document.getElementById('imp-panel').classList.add('hide')">收起</button>
+    </div>
+    ${fails.length ? `<div style="font-size:11.5px;color:#b54708;line-height:1.8;margin:2px 0 10px">
+      被拒 ${fails.length} 条：${fails.map(f => `第 ${f.line} 行 ${f.rule || ""} ${(f.errors || []).join("；")}`).join(" · ")}</div>` : ""}
+    <table>
+      <thead><tr><th style="width:80px">行号</th><th style="width:92px">规则</th><th style="width:70px">结果</th><th>原因 / 备注</th></tr></thead>
+      <tbody>${head.map(impRowHtml).join("")}</tbody>
+    </table>
+    ${d.lines > head.length ? `<div style="font-size:11.5px;color:var(--muted);margin-top:8px">只列前 ${head.length} 行，共 ${d.lines} 行；被拒的 ${fails.length} 条全部在上面。</div>` : ""}`;
+}
+async function importAllRules(){
+  try {
+    const d = await rulePost("rules/import", {catalog: true});
+    renderImpPanel(d, "导入全部规则 · 规则包 62 行");
+    toast(`导入 ${d.imported}/${d.lines} 行；同版本只登记不覆盖`);
+  } catch (err) { toast(err.message || "导入失败"); }
+  renderImpPanelSafe();
+}
+async function demoImportBad(){
+  try {
+    const d = await rulePost("demo/scenario", {name: "import_bad"});
+    renderImpPanel(d, "演练 · 规则包 62 行里掺 2 条坏行");
+    toast(`演练：入库 ${d.imported} 行，拒绝 ${d.failed} 行（行号 + 原因）`);
+  } catch (err) { toast(err.message || "演练失败"); }
+  renderImpPanelSafe();
+}
+function renderImpPanelSafe(){ if (CUR === "build") loadRuleState(); }
+
+async function runScenario(name){
+  const log = $("#sc-log");
+  if (log) log.innerHTML = "跑起来了…";
+  const titles = {import_bad:"坏规则导入", build_fail:"构建失败 → 重试恢复", plugin_fail:"插件崩溃"};
+  try {
+    const d = await rulePost("demo/scenario", {name});
+    if (!log) return;
+    if (name === "import_bad") {
+      log.innerHTML = `
+        <div style="color:var(--ink);font-weight:600">${titles[name]} · 共 ${d.lines} 行，入库 ${d.imported}，拒绝 ${d.failed}</div>
+        <div style="margin-top:6px">${(d.failures || []).map(f =>
+          `第 ${f.line} 行 <span class="mono">${f.rule || "—"}</span>：<span style="color:#b54708">${(f.errors || []).join("；")}</span>`).join("<br>")}</div>
+        <div>合法的 ${d.imported} 行照常入库，坏行不连坐。</div>`;
+    } else if (name === "build_fail") {
+      const stepHtml = st => st.map(x => `${x.ok ? "✓" : "✗"} ${x.step}${x.ok ? "" : "：" + (x.error || "")}`).join("<br>");
+      log.innerHTML = `
+        <div style="color:var(--ink);font-weight:600">${titles[name]} · ${d.rule}</div>
+        <div style="margin-top:6px">第一次：<span style="color:#b54708">${d.first.ok ? "成功" : "失败于「" + d.first.failed_step + "」"}</span></div>
+        <div style="margin-left:12px">${stepHtml(d.first.steps || [])}</div>
+        <div style="margin-top:6px">补齐口径后重试：<span style="color:#0e9a6a">${d.retry.ok ? "成功" : "仍失败"}</span>
+          ${d.retry.sha256 ? "· sha256 " + d.retry.sha256.slice(0, 12) + "…" : ""}</div>
+        <div style="margin-left:12px">${stepHtml(d.retry.steps || [])}</div>`;
+    } else {
+      log.innerHTML = `
+        <div style="color:var(--ink);font-weight:600">${titles[name]} · ${d.plugin}</div>
+        <div style="margin-top:6px">框架记 <span class="mono" style="color:#b54708">${d.error_code}</span>；
+          报错 ${(d.errors || []).length} 条：${((d.errors || [])[0] || {}).detail || (d.errors || [])[0]?.message || ""}</div>
+        <div>同一轮里 o2.quality 照常算完：accuracy=${d.quality_accuracy}、all=${d.quality_all}；
+          其他插件继续跑 = ${d.others_continue}。崩溃插件不改任何一条审核结论。</div>`;
+    }
+  } catch (err) { if (log) log.textContent = err.message || "演练失败"; }
+}
+async function loadRuleState(){
+  try {
+    const r = await fetch("/api/rules/state");
+    const d = await r.json();
+    if (!r.ok) return;
+    const n = Object.keys(d.builds || {}).length;
+    const span = $("#imp-state");
+    if (span) span.textContent = `已导入 ${d.imported} 条 · 构建 ${n} 条`;
+  } catch (e) {}
+}
+
 /* ---------- 契约自检 L-FUNC-01~16 ---------- */
 let LFUNC = null, LF_SEL = null;
 
@@ -2217,8 +2333,11 @@ async function actApi(path, body){
 function relShort(h){ return h ? h.slice(0, 8) + "…" : "—"; }
 function relReg(reg){
   if (!reg) return "回归未跑";
-  const n = reg.regressions;
-  return `${reg.size || 0} 组 / ${reg.materials || 0} 张 · ${n ? n + " 处差异" : "0 差异"}`;
+  const lab = reg.label;
+  const route = (reg.regressions || 0) - (lab ? lab.flips || 0 : 0);
+  const base = `${reg.size || 0} 组 / ${reg.materials || 0} 张 · ${route > 0 ? route + " 处路由差异" : "路由 0 差异"}`;
+  if (!lab) return base + " · 结论未跑";
+  return base + (lab.flips ? ` · 结论 ${lab.flips} 翻盘` : ` · 结论 ${lab.size} 单元 0 翻盘`);
 }
 function relTime(t){ return t ? t.replace("T", " ").slice(5) : "初始加载"; }
 
@@ -2274,7 +2393,7 @@ function renderRelKpi(){
     <div class="kpi"><div class="l">当前活动规则</div><div class="v">${ACT.active_count}</div><div class="s">每条规则一个活动版本指针</div></div>
     <div class="kpi"><div class="l">候选待激活</div><div class="v">${candCount}</div><div class="s">${candCount ? "构建完成、等人点激活" : "没有待激活候选"}</div></div>
     <div class="kpi"><div class="l">最近一次回滚</div><div class="v" style="font-size:16px">${last ? relTime(last.at) : "未发生"}</div><div class="s">${last ? `${last.rule} v${last.from} → v${last.to}` : "激活后可一键退回"}</div></div>
-    <div class="kpi"><div class="l">激活门禁</div><div class="v" style="font-size:16px">${candCount ? (gateBad ? `${gateBad} 项需复核` : "候选已回归") : "无待办"}</div><div class="s">${candCount ? (gateBad ? "有差异或未跑：激活会被服务端拒绝，除非强制" : "同材料回归 0 差异，可直接激活") : "当前无需切换"}</div></div>`;
+    <div class="kpi"><div class="l">激活门禁</div><div class="v" style="font-size:16px">${candCount ? (gateBad ? `${gateBad} 项需复核` : "候选已回归") : "无待办"}</div><div class="s">${candCount ? (gateBad ? "有差异或未跑：激活会被服务端拒绝，除非强制" : "路由与结论都 0 差异，可直接激活") : "当前无需切换"}</div></div>`;
 }
 
 function renderRelGate(){
@@ -2288,11 +2407,24 @@ function renderRelGate(){
     return `${r.rule} v${r.active.version}→v${c.version} ${relReg(c.regression)}`;
   });
   const regMissing = withCand.some(r => !r.candidates[0].regression);
-  const regDiff = withCand.some(r => r.candidates[0].regression && r.candidates[0].regression.regressions > 0);
+  const regDiff = withCand.some(r => {
+    const g = r.candidates[0].regression;
+    if (!g) return true;
+    const f = g.label ? g.label.flips || 0 : 0;
+    return (g.regressions || 0) - f > 0;
+  });
+  const firstLab = (withCand.map(r => r.candidates[0].regression).filter(Boolean).find(g => g.label) || {}).label || null;
+  const labMissing = withCand.some(r => r.candidates[0].regression && !r.candidates[0].regression.label);
+  const labDiff = withCand.some(r => (r.candidates[0].regression || {}).label && (r.candidates[0].regression.label.flips || 0) > 0);
+  const labSize = firstLab ? firstLab.size : "—";
+  const labFlips = withCand.reduce((n, r) => n + (((r.candidates[0].regression || {}).label || {}).flips || 0), 0);
   const items = [
     ["产物可加载", depOk, `${ACT.active_count} 条规则都指到已构建产物`],
     ["候选回归已跑（同材料）", !regMissing && !regDiff, candList.length ? candList.join("；") : "无候选，跳过"],
-    ["回归无差异", !regDiff, regDiff ? "有差异：激活会被 409 拒绝，只能写明原因强制" : "路由判定一致（结论级需整件重跑，不在报告内）"],
+    ["路由回归无差异", !regDiff, regDiff ? "有差异：激活会被 409 拒绝，只能写明原因强制" : "同材料同申报，适用/不适用判定一致"],
+    ["结论级回归（同观察重判）", !labMissing && !labDiff,
+     labMissing ? "本次没能回放观察，结论级未覆盖"
+       : (labDiff ? `公开集 ${labSize} 单元里 ${labFlips} 处结论翻盘：激活会 409` : `公开集 ${labSize} 单元，同一次观察换候选规则，结论一致`)],
     ["规则正文 SHA 与产物一致", shaOk, "sha 由产物现算，改正文会立刻对不上"],
     ["回滚点就绪", rbOk, withCand.length ? withCand.map(r => r.rule + " 可退回 v" + r.baseline).join("、") : "无候选，跳过"],
     ["审核绑定活动指针", depOk, "下一件审核起用新产物；历史件不重算"]
@@ -2360,7 +2492,9 @@ function renderRelConfirm(){
   const row = ACT.rows.find(r => r.rule === p.rule);
   const rep = p.report || {};
   const bad = rep.regressions > 0 || rep.error;
-  const deltas = (rep.deltas || []).map(d => `${d.case_id}：${d.from} → ${d.to}`).join("；");
+  const deltas = (rep.deltas || []).map(d => d.kind === "label"
+    ? `结论 ${d.unit}：${d.from} → ${d.to}`
+    : `${d.case_id}：${d.from} → ${d.to}`).join("；");
   $("#rel-confirm").innerHTML = `
     <div class="row" style="margin-bottom:8px"><strong style="font-size:13.5px">激活前核对（服务端门禁）</strong>
       <span class="note">切指针前先看这条链</span></div>
@@ -2368,8 +2502,8 @@ function renderRelConfirm(){
       活动版本 <b>${p.rule} v${p.from}</b>（${relShort(p.fromSha)}）
       → 候选 <b>v${p.ver}</b>（${relShort(p.sha)}）<br>
       同 ${rep.set ? rep.set.size : "—"} 组材料 / ${rep.set ? rep.set.materials : "—"} 张图：
-      <b style="color:${bad ? "#b54708" : "#0e9a6a"}">${rep.error ? "回归失败" : (rep.regressions ? rep.regressions + " 处路由差异" : "0 差异")}</b>
-      ${rep.error ? `（${rep.error}）` : "（结论级回归需整件重跑，不在本报告内）"}<br>
+      <b style="color:${bad ? "#b54708" : "#0e9a6a"}">${rep.error ? "回归失败" : (rep.regressions ? rep.regressions + " 处差异" : "0 差异")}</b>
+      ${rep.error ? `（${rep.error}）` : (rep.label ? `（路由 ${(rep.regressions || 0) - (rep.label.flips || 0)} 处 + 结论级 ${rep.label.flips} 翻盘 / 公开集 ${rep.label.size} 单元）` : "（结论级本次未覆盖）")}<br>
       ${deltas ? `差异：${deltas}<br>` : ""}
       切完后下一件审核用新产物，历史件不重算；不满意可退回 v${row.baseline}。
     </div>
@@ -2434,6 +2568,7 @@ function go(v){
   document.querySelectorAll(".nav").forEach(x => x.classList.toggle("on", x.dataset.v === v));
   VIEWS.forEach(k => $("#view-" + k).classList.toggle("hide", k !== v));
   if (v === "release") renderRelease();
+  if (v === "rules") loadRuleState();
   if (v === "build") {
     $("#b-title").textContent = "构建产物";
     $("#b-sub").textContent = ROLE === "merchant"
@@ -4397,6 +4532,7 @@ function renderTodo(pre, todo, opts){
                 : '<span class="pchk-flag">' + items.length + ' 项建议处理</span>');
   const kindTag = t => {
     if (t.kind === "identity") return '<span class="pchk-tag blocking">补同一标识</span>';
+    if (t.kind === "conflict") return '<span class="pchk-tag blocking">对照冲突</span>';
     if (t.kind === "material") return '<span class="pchk-tag blocking">换材料</span>';
     if (t.kind === "gap") return '<span class="pchk-tag warn">补证据</span>';
     return '<span class="pchk-tag warn">补申报</span>';
@@ -4624,11 +4760,27 @@ function renderAutoResult(caseId, data, caseInfo){
   });
   const na = routed.filter(r => r.state === "not_applicable").length;
   const unk = routed.filter(r => r.state === "unknown").length;
-  const imgs = (caseInfo.materials || []).map(m => `<div style="flex:0 0 88px">
+  const PRE_ROLE_CN = {packaging_front:"包装正面", packaging_back:"包装背面",
+    label_closeup:"标签特写", certificate:"证明文件", manual:"说明书/警示",
+    declaration:"申报表", product_photo:"商品实拍", other:"其他", unreadable:"看不清"};
+  const preRoles = {};
+  ((data.precheck || {}).materials || []).forEach(m => {
+    preRoles[m.material_id] = m.role_model || "";
+  });
+  const roleCounts = {};
+  ((data.precheck || {}).materials || []).forEach(m => {
+    const k = PRE_ROLE_CN[m.role_model] || roleNames[m.role] || m.role || "未归类";
+    roleCounts[k] = (roleCounts[k] || 0) + 1;
+  });
+  const roleSummary = Object.entries(roleCounts).map(([k,n]) => `${k} ${n}`).join(" · ");
+  const imgs = (caseInfo.materials || []).map(m => {
+    const role = PRE_ROLE_CN[preRoles[m.material_id]] || roleNames[m.role] || m.role || "";
+    return `<div style="flex:0 0 88px">
       <img src="/api/cases/${encodeURIComponent(caseId)}/assets/${encodeURIComponent(m.file.split("/").pop())}"
            alt="${esc(m.material_id)}" style="width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">
-      <div class="note" style="font-size:11px;margin-top:4px">${esc(m.role || "")} · ${esc(m.material_id)}</div>
-    </div>`).join("");
+      <div class="note" style="font-size:11px;margin-top:4px">${esc(role)} · ${esc(m.material_id)}</div>
+    </div>`;
+  }).join("");
   const allFailed = matrix.length && matrix.every(m => !m.label);
   const retryOnly = data.status_view && data.status_view.code === "need_retry";
   const shots = (data.shot_cards && data.shot_cards.length)
@@ -4636,6 +4788,11 @@ function renderAutoResult(caseId, data, caseInfo){
   window.__NEXT_SHOTS = shots;
   const nextShots = shots.filter(c => c.action !== "wait");
   const nextShot = nextShots[0] || null;
+  const conflicts = (((data.precheck || {}).tasks) || []).filter(t => t.kind === "conflict");
+  const conflictHtml = conflicts.length ? `<div class="note" style="margin:10px 0;padding:10px 12px;border-left:3px solid var(--reject);background:#fff5f3">
+      <b>材料对照发现 ${conflicts.length} 处冲突</b>：${conflicts.map(t => esc(t.action) + "（" + esc(t.why || "") + "）").join("；")}
+      <div style="margin-top:4px">先把型号/版本统一，再继续补拍；否则后面每条规则都可能按不同型号判。</div>
+    </div>` : "";
   const rows = matrix.map(m => {
     const facts = (m.evidence_facts || []).map(f => esc(f)).join("<br>");
     const failed = m.reason_code === "facts_unavailable" || !m.label;
@@ -4658,6 +4815,7 @@ function renderAutoResult(caseId, data, caseInfo){
       <div class="card-hd"><span class="ttl">审核结论</span>
         <span class="note">${esc(caseId)} · ${esc(retryOnly ? data.status_view.title : (CASE_STATUS_CN[data.status] || data.status || ""))}</span></div>
       ${renderStatus(data.status_view, caseId, !!nextShot)}
+      ${conflictHtml}
       ${nextShot ? renderNextShot(caseId, nextShot, nextShots.length) : ""}
       ${nextShot
         ? ((data.todo && data.todo.length)
@@ -4681,7 +4839,7 @@ function renderAutoResult(caseId, data, caseInfo){
           const applicable = routed.filter(r => r.state === "applicable");
           return `<div style="margin:10px 0 6px;font-size:12.5px">按申报（${esc(dm)}）路由：<b>${applicable.length}</b> 条适用 · ${na} 条不适用 · ${unk} 条申报不足；本次实跑 ${matrix.length} 条。</div>`
         })()}
-        <div class="note">你这次提交的材料（${(caseInfo.materials || []).length} 张）：</div>
+        <div class="note">你这次提交的材料（${(caseInfo.materials || []).length} 张）${roleSummary ? " · 自动归类：" + esc(roleSummary) : ""}：</div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 4px">${imgs}</div>
         ${matrix.length > 12 ? `<details class="mx-fold" style="margin-top:10px"><summary>逐条矩阵 ${matrix.length} 条 · 展开</summary>` : ""}
         <table style="width:100%;margin-top:10px;border-collapse:collapse">

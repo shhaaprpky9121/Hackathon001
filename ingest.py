@@ -77,6 +77,7 @@ ALIASES = {
     "declared_material_number": ["declared_material_number", "材料编号", "申报材料编号"],
     "expected_page_count": ["expected_page_count", "总页数", "规定页数"],
     "withdrawal_date": ["withdrawal_date", "撤回日", "撤回日期"],
+    "review_date": ["review_date", "审核基准日期"],
     "production_date": ["production_date", "生产日", "生产日期"],
     "scenario.can_disassemble_in_storage": ["scenario.can_disassemble_in_storage",
                                             "可拆解存放", "能否拆解存放"],

@@ -1,0 +1,97 @@
+{
+  "schema": "regression-1",
+  "rule": "B001",
+  "baseline_version": "3.0",
+  "candidate_version": "3.1",
+  "baseline_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+  "candidate_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+  "coverage": "routing+label",
+  "coverage_note": "同一批材料与申报：路由判定 + 公开集 10 个单元同观察换规则重判的结论",
+  "set": {
+    "signature": "30ad3b40daa02faec43defe3f14a95afcddf615445f47145020c47b9b89a85c1",
+    "cases": [
+      "C-20261208-0001",
+      "C-20261208-0002",
+      "C-20261208-0003",
+      "C-20261208-0004",
+      "C-20261208-0005",
+      "C-20261208-0007",
+      "C-20261208-0009",
+      "C-20261208-0011"
+    ],
+    "size": 8,
+    "materials": 10
+  },
+  "rows": [
+    {
+      "case_id": "C-20261208-0001",
+      "from": "applicable",
+      "to": "applicable"
+    },
+    {
+      "case_id": "C-20261208-0002",
+      "from": "applicable",
+      "to": "applicable"
+    },
+    {
+      "case_id": "C-20261208-0003",
+      "from": "applicable",
+      "to": "applicable"
+    },
+    {
+      "case_id": "C-20261208-0004",
+      "from": "applicable",
+      "to": "applicable"
+    },
+    {
+      "case_id": "C-20261208-0005",
+      "from": "applicable",
+      "to": "applicable"
+    },
+    {
+      "case_id": "C-20261208-0007",
+      "from": "applicable",
+      "to": "applicable"
+    },
+    {
+      "case_id": "C-20261208-0009",
+      "from": "applicable",
+      "to": "applicable"
+    },
+    {
+      "case_id": "C-20261208-0011",
+      "from": "applicable",
+      "to": "applicable"
+    }
+  ],
+  "routing": {
+    "deltas": [],
+    "regressions": 0
+  },
+  "label": {
+    "set": "公开开发集 · 同材料同观察",
+    "size": 10,
+    "flips": 1,
+    "deltas": [
+      {
+        "unit": "u463143f504a",
+        "from": "pass",
+        "to": "reject",
+        "reason": "完整清晰范围确认不满足：carrier violates size threshold"
+      }
+    ],
+    "ran_at": "2026-12-09T16:27:20"
+  },
+  "deltas": [
+    {
+      "kind": "label",
+      "unit": "u463143f504a",
+      "from": "pass",
+      "to": "reject",
+      "reason": "完整清晰范围确认不满足：carrier violates size threshold"
+    }
+  ],
+  "regressions": 1,
+  "ran_at": "2026-12-09T16:27:20",
+  "by": "server"
+}

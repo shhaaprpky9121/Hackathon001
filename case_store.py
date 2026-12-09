@@ -113,6 +113,7 @@ def append_materials(case_id, materials):
 
     case, home = load(case_id)
     known = {m["sha256"] for m in case["materials"]}
+    used_ids = {m["material_id"] for m in case["materials"]}
     added = []
     for i, m in enumerate(materials, 1):
         data = base64.b64decode(m.get("bytes") or "")
@@ -122,6 +123,8 @@ def append_materials(case_id, materials):
         if digest in known:
             continue
         mid = m.get("id") or f"m{len(case['materials']) + i}"
+        if mid in used_ids:
+            mid = "m" + uuid.uuid4().hex
         ext = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}.get(
             (m.get("media_type") or "image/png").split(";")[0], ".png")
         name = f"{mid}{ext}"
@@ -132,6 +135,7 @@ def append_materials(case_id, materials):
                 "file": f"assets/{name}", "sha256": digest, "bytes": len(data)}
         case["materials"].append(meta)
         known.add(digest)
+        used_ids.add(mid)
         added.append(meta)
     if added:
         case.setdefault("history", []).append(
@@ -153,7 +157,8 @@ def save(case, home):
     _atomic_write(home / "case.json", case)
 
 
-def add_run(case_id, run_id, rows, per_rule, gaps, observe_mode, ms, usage=None):
+def add_run(case_id, run_id, rows, per_rule, gaps, observe_mode, ms, usage=None,
+            *, coverage=None, routed=None, self_check=None):
     """记一次审核：结论快照 + 缺口 + 用量，并推导 case 状态。"""
     case, home = load(case_id)
     run_dir = home / "runs" / run_id
@@ -166,18 +171,17 @@ def add_run(case_id, run_id, rows, per_rule, gaps, observe_mode, ms, usage=None)
     verdicts = {}
     for key, row in per_rule.items():
         verdicts[key] = {k: row.get(k) for k in
-                         ("label", "applicability", "reason_code", "reason",
+                         ("label", "applicability", "execution_status", "error_code", "reason_code", "reason",
                           "evidence", "artifact_version", "trace_id", "latency_ms")}
     run = {"run_id": run_id, "at": _now(), "rules": sorted(per_rule),
            "verdicts": verdicts, "gaps": gaps or [],
            "observe_mode": observe_mode, "ms": ms,
-           "usage": usage or {}, "artifact_version": rows[0].get("artifact_version") if rows else None}
+           "usage": usage or {}, "artifact_version": rows[0].get("artifact_version") if rows else None,
+           "coverage": coverage, "routed": routed or [], "self_check": self_check or {}}
     case["runs"].append(run)
     case["latest"] = run
     case["gaps"] = gaps or []
-    case["status"] = "needs_evidence" if gaps else (
-        "closed" if verdicts and all(v.get("label") in ("pass", "reject") for v in verdicts.values())
-        else "audited")
+    case["status"] = "needs_evidence" if gaps else "audited"
     calls = int((usage or {}).get("calls") or 0)
     tokens = int((usage or {}).get("tokens") or 0)
     case["cost"]["calls"] += calls
@@ -226,7 +230,9 @@ def list_cases(status=None, rule=None, day=None, limit=200, owner=None, channel=
             "declaration": case.get("declaration") or {},
             "materials": len(case.get("materials") or []),
             "rules": latest.get("rules") or [],
-            "verdicts": {k: v.get("label") for k, v in (latest.get("verdicts") or {}).items()},
+            "verdicts": {k: v.get("verdict", v.get("label")) for k, v in reviewed_verdicts(case, latest).items()},
+            "coverage": latest.get("coverage"),
+            "review_count": len(reviews_for_run(case, latest)),
             "gaps": len(case.get("gaps") or []),
             "cost": case.get("cost") or {},
             "owner": case.get("owner") or "",
@@ -294,14 +300,36 @@ def effective_run(case):
     return latest, False
 
 
+def reviews_for_run(case, run):
+    return {r["rule_key"]: r for r in case.get("reviews", [])
+            if r.get("rule_key") in (run.get("verdicts") or {})
+            and r.get("verdict") in ("pass", "reject", "ambiguous")
+            and (r.get("run_id") == run.get("run_id") if r.get("run_id")
+                 else r.get("at", "") >= run.get("at", ""))}
+
+
+def reviewed_verdicts(case, run):
+    reviews = reviews_for_run(case, run)
+    return {key: {**value, **({"verdict": reviews[key]["verdict"]} if key in reviews else {})}
+            for key, value in (run.get("verdicts") or {}).items()}
+
+
 def add_review(case_id, payload):
     """记一条人工复核：改判值、理由、复核人与时间，全挂在件上。"""
     case, home = load(case_id)
+    run, fallback = effective_run(case)
+    rule_key = str(payload.get("rule_key") or "")[:80]
+    model = (run.get("verdicts") or {}).get(rule_key)
+    if payload.get("run_id") and payload["run_id"] != run.get("run_id"):
+        raise ValueError("审核已更新，请重新打开这件再复核")
+    if not model or model.get("label") is None:
+        raise ValueError("该规则尚无可复核的结论")
     item = {
         "at": _now(),
         "reviewer": str(payload.get("reviewer") or "platform")[:40],
-        "rule_key": str(payload.get("rule_key") or "")[:80],
-        "model_label": payload.get("model_label"),
+        "rule_key": rule_key,
+        "run_id": run.get("run_id"),
+        "model_label": model.get("label"),
         "verdict": payload.get("verdict"),
         "note": str(payload.get("note") or "")[:400],
     }
@@ -309,9 +337,8 @@ def add_review(case_id, payload):
         raise ValueError("verdict 只能是 pass / reject / ambiguous / close / reopen")
     case.setdefault("reviews", []).append(item)
     # 整件被人工看过一遍就标 reviewed；不足以覆盖时保持原状态
-    model_keys = set(effective_run(case)[0].get("verdicts") or {})
-    reviewed_keys = {r.get("rule_key") for r in case["reviews"] if r.get("rule_key")}
-    if model_keys and model_keys.issubset(reviewed_keys):
+    model_keys = set(run.get("verdicts") or {})
+    if not fallback and case.get("status") != "closed" and model_keys.issubset(reviews_for_run(case, run)):
         case["status"] = "reviewed"
     save(case, home)
     return case
@@ -348,8 +375,8 @@ def review_queue(owner=None, channel=None, include_test=True):
         self_check = latest.get("self_check") or {}
         unstable = int(self_check.get("unstable") or 0)
         reviews = case.get("reviews") or []
-        reviewed_keys = {r.get("rule_key") for r in reviews if r.get("rule_key")}
-        pending_keys = [k for k in verdicts if k not in reviewed_keys]
+        reviewed_keys = reviews_for_run(case, latest)
+        pending_keys = [k for k, v in verdicts.items() if v.get("label") and k not in reviewed_keys]
         gaps = len(case.get("gaps") or [])
         decl = case.get("declaration") or {}
         # 整批没结论（模型欠费/超时）不是靠人逐条看得出来的，单列“待重跑”，排到最后
@@ -478,7 +505,10 @@ def detail(case_id):
     materials = []
     for m in case.get("materials") or []:
         materials.append({**m, "exists": (home / m["file"]).is_file()})
-    return {**case, "materials": materials}
+    latest = case.get("latest") or {}
+    review_run, _ = effective_run(case)
+    return {**case, "materials": materials, "latest_reviews": reviews_for_run(case, latest),
+            "review_run_id": review_run.get("run_id"), "review_run_reviews": reviews_for_run(case, review_run)}
 
 
 def run_dir(case_id, run_id):
@@ -528,3 +558,85 @@ def reopen_case(case_id, note=None):
         {"at": _now(), "event": "reopened", "detail": note or "商家重新打开"})
     save(case, home)
     return case
+
+
+# ---------------------------------------------------------------- 事件与运营口径
+def log_event(case_id, kind, **fields):
+    """一件一行事件流：补拍、重跑、重试成败都能按时间还原。
+
+    与 case.json.history 的区别：history 给人看，events 给口径算。
+    """
+    try:
+        case, home = load(case_id)
+    except KeyError:
+        return
+    row = {"at": _now(), "case_id": case_id, "event": kind,
+           "channel": case.get("channel"), "owner": case.get("owner"),
+           "status": case.get("status"), **fields}
+    path = home / "events.jsonl"
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def events(case_id):
+    home = CASES / case_id
+    path = home / "events.jsonl"
+    if not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            continue
+    return rows
+
+
+def ops_metrics(channel="merchant", include_test=False):
+    """三个运营指标：首次齐全率、每件补交次数、补交后重跑成功率。
+
+    全部从件库现算，不依赖埋点，历史件也能回填。
+    """
+    buckets = {"cases": 0, "first_clean": 0, "resubmits": 0,
+               "needs_evidence": 0, "recovered": 0, "failed": 0}
+    for d in sorted(CASES.iterdir()) if CASES.is_dir() else []:
+        if not d.is_dir():
+            continue
+        try:
+            case = json.loads((d / "case.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if channel and case.get("channel") != channel:
+            continue
+        if not include_test and case.get("channel") == "test":
+            continue
+        runs = case.get("runs") or []
+        if not runs:
+            continue
+        buckets["cases"] += 1
+        if not (runs[0].get("gaps") or []):
+            buckets["first_clean"] += 1
+        resub = sum(1 for ev in (case.get("history") or [])
+                    if ev.get("event") == "materials_added")
+        buckets["resubmits"] += resub
+        if len(runs) > 1 or resub:
+            buckets["needs_evidence"] += 1
+            last = runs[-1]
+            if not (last.get("gaps") or []):
+                buckets["recovered"] += 1
+        for r in runs:
+            if any((v or {}).get("execution_status") == "error"
+                   for v in (r.get("verdicts") or {}).values()):
+                buckets["failed"] += 1
+                break
+    total = buckets["cases"] or 1
+    attempted = buckets["needs_evidence"] or 1
+    return {
+        "ok": True,
+        "channel": channel,
+        "cases": buckets["cases"],
+        "first_clean_rate": round(buckets["first_clean"] / total, 3),
+        "resubmits_per_case": round(buckets["resubmits"] / total, 2),
+        "recovery_rate": round(buckets["recovered"] / attempted, 3),
+        "counts": buckets,
+    }

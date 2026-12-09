@@ -1,0 +1,305 @@
+{
+  "schema_version": "1.3.1",
+  "generated_at": "2026-12-09T16:27:03+0800",
+  "duration_ms": 175.2,
+  "registry": {
+    "discovered": {
+      "demo.crash": {
+        "plugin_id": "demo.crash",
+        "plugin_version": "1.0.0",
+        "input_schema_version": "1.3.1",
+        "dir": "demo.crash"
+      },
+      "o2.evidence": {
+        "plugin_id": "o2.evidence",
+        "plugin_version": "1.2.0",
+        "input_schema_version": "1.3.1",
+        "dir": "o2.evidence"
+      },
+      "o2.quality": {
+        "plugin_id": "o2.quality",
+        "plugin_version": "1.2.0",
+        "input_schema_version": "1.3.1",
+        "dir": "o2.quality"
+      }
+    },
+    "broken": []
+  },
+  "inputs": {
+    "files": {
+      "inputs": "audit_inputs.jsonl",
+      "outputs": "plugin_demo_out.jsonl",
+      "references": "plugin_demo_ref.jsonl"
+    },
+    "sha256_before": {
+      "inputs": "96ef0116ad40d1e8303c6da4249cbdeebef571ad3ecc1ba49b82daafcac081e5",
+      "outputs": "b6d21aeedcc3f636ab883f5ea24fbebf0143df98bf30cd75234899b6562eaa3d",
+      "references": "b6d21aeedcc3f636ab883f5ea24fbebf0143df98bf30cd75234899b6562eaa3d"
+    },
+    "sha256_after": {
+      "inputs": "96ef0116ad40d1e8303c6da4249cbdeebef571ad3ecc1ba49b82daafcac081e5",
+      "outputs": "b6d21aeedcc3f636ab883f5ea24fbebf0143df98bf30cd75234899b6562eaa3d",
+      "references": "b6d21aeedcc3f636ab883f5ea24fbebf0143df98bf30cd75234899b6562eaa3d"
+    },
+    "readonly_ok": true,
+    "counts": {
+      "inputs": 64,
+      "outputs": 4,
+      "references": 4
+    }
+  },
+  "plugins": {
+    "demo.crash": {
+      "report": {
+        "plugin_id": "demo.crash",
+        "plugin_version": "1.0.0",
+        "input_schema_version": "1.3.1",
+        "metrics": {},
+        "diagnostics": [],
+        "errors": [
+          {
+            "code": "plugin_failed",
+            "detail": "RuntimeError: 演练：插件内部崩了"
+          }
+        ]
+      },
+      "meta": {
+        "invocations": 1,
+        "duration_ms": 56.8,
+        "error_code": "plugin_failed",
+        "readonly_ok": null
+      }
+    },
+    "o2.evidence": {
+      "report": {
+        "plugin_id": "o2.evidence",
+        "plugin_version": "1.2.0",
+        "input_schema_version": "1.3.1",
+        "metrics": {},
+        "diagnostics": [],
+        "errors": [
+          {
+            "code": "plugin_failed",
+            "detail": "ModuleNotFoundError: No module named 'checks'"
+          }
+        ]
+      },
+      "meta": {
+        "invocations": 1,
+        "duration_ms": 70.4,
+        "error_code": "plugin_failed",
+        "readonly_ok": null
+      }
+    },
+    "o2.quality": {
+      "report": {
+        "plugin_id": "o2.quality",
+        "plugin_version": "1.2.0",
+        "input_schema_version": "1.3.1",
+        "metrics": {
+          "accuracy": 1.0,
+          "machine_review_rate": 1.0,
+          "machine_accuracy": 1.0,
+          "applicability_accuracy": 1.0,
+          "label_only_accuracy": 1.0,
+          "quality": 1.0,
+          "correct_decisive_coverage": 1.0,
+          "counts": {
+            "all": 4,
+            "correct": 4,
+            "invalid": 0,
+            "missing": 0,
+            "error": 0,
+            "extraneous": 0,
+            "binary_truth": 4,
+            "binary_correct": 4,
+            "unidentified_invalid_records": 0
+          }
+        },
+        "rule_versions": [
+          {
+            "rule_id": "B001",
+            "rule_version": "3.0",
+            "metrics": {
+              "accuracy": 1.0,
+              "machine_review_rate": 1.0,
+              "machine_accuracy": 1.0,
+              "applicability_accuracy": 1.0,
+              "label_only_accuracy": 1.0,
+              "quality": 1.0,
+              "correct_decisive_coverage": 1.0,
+              "counts": {
+                "all": 2,
+                "correct": 2,
+                "invalid": 0,
+                "missing": 0,
+                "error": 0,
+                "extraneous": 0,
+                "binary_truth": 2,
+                "binary_correct": 2,
+                "unidentified_invalid_records": 0
+              }
+            }
+          },
+          {
+            "rule_id": "B001",
+            "rule_version": "3.1",
+            "metrics": {
+              "accuracy": 1.0,
+              "machine_review_rate": 1.0,
+              "machine_accuracy": 1.0,
+              "applicability_accuracy": 1.0,
+              "label_only_accuracy": 1.0,
+              "quality": 1.0,
+              "correct_decisive_coverage": 1.0,
+              "counts": {
+                "all": 2,
+                "correct": 2,
+                "invalid": 0,
+                "missing": 0,
+                "error": 0,
+                "extraneous": 0,
+                "binary_truth": 2,
+                "binary_correct": 2,
+                "unidentified_invalid_records": 0
+              }
+            }
+          }
+        ],
+        "diagnostics": [
+          {
+            "audit_unit_id": "ua9df5148546838d9e1ba5e1f51fd00de",
+            "rule_id": "B001",
+            "rule_version": "3.0",
+            "outcome": "pass",
+            "correct": true,
+            "issues": [],
+            "expected": {
+              "label": "pass",
+              "applicability": "applicable"
+            },
+            "actual": {
+              "label": "pass",
+              "applicability": "applicable",
+              "reason_code": "reference",
+              "reason": "全部适用要求满足。",
+              "execution_status": "completed"
+            },
+            "prediction_count": 1
+          },
+          {
+            "audit_unit_id": "u30afcc842eaf7f1127eeb334cf9962ce",
+            "rule_id": "B001",
+            "rule_version": "3.1",
+            "outcome": "pass",
+            "correct": true,
+            "issues": [],
+            "expected": {
+              "label": "pass",
+              "applicability": "applicable"
+            },
+            "actual": {
+              "label": "pass",
+              "applicability": "applicable",
+              "reason_code": "reference",
+              "reason": "全部适用要求满足。",
+              "execution_status": "completed"
+            },
+            "prediction_count": 1
+          },
+          {
+            "audit_unit_id": "u43262e78e45325ad844bb28d7b4613dd",
+            "rule_id": "B001",
+            "rule_version": "3.0",
+            "outcome": "reject",
+            "correct": true,
+            "issues": [],
+            "expected": {
+              "label": "reject",
+              "applicability": "applicable"
+            },
+            "actual": {
+              "label": "reject",
+              "applicability": "applicable",
+              "reason_code": "reference",
+              "reason": "包装标签没有型号字段。",
+              "execution_status": "completed"
+            },
+            "prediction_count": 1
+          },
+          {
+            "audit_unit_id": "u3a3d5fd62ff5da3a356dc0298488938e",
+            "rule_id": "B001",
+            "rule_version": "3.1",
+            "outcome": "reject",
+            "correct": true,
+            "issues": [],
+            "expected": {
+              "label": "reject",
+              "applicability": "applicable"
+            },
+            "actual": {
+              "label": "reject",
+              "applicability": "applicable",
+              "reason_code": "reference",
+              "reason": "包装标签没有型号字段。",
+              "execution_status": "completed"
+            },
+            "prediction_count": 1
+          }
+        ],
+        "errors": []
+      },
+      "meta": {
+        "invocations": 1,
+        "duration_ms": 47.0,
+        "error_code": null,
+        "readonly_ok": true
+      }
+    }
+  },
+  "disabled": {},
+  "summary": {
+    "demo.crash": {
+      "metrics": {},
+      "errors": [
+        {
+          "code": "plugin_failed",
+          "detail": "RuntimeError: 演练：插件内部崩了"
+        }
+      ]
+    },
+    "o2.evidence": {
+      "metrics": {},
+      "errors": [
+        {
+          "code": "plugin_failed",
+          "detail": "ModuleNotFoundError: No module named 'checks'"
+        }
+      ]
+    },
+    "o2.quality": {
+      "metrics": {
+        "accuracy": 1.0,
+        "machine_review_rate": 1.0,
+        "machine_accuracy": 1.0,
+        "applicability_accuracy": 1.0,
+        "label_only_accuracy": 1.0,
+        "quality": 1.0,
+        "correct_decisive_coverage": 1.0,
+        "counts": {
+          "all": 4,
+          "correct": 4,
+          "invalid": 0,
+          "missing": 0,
+          "error": 0,
+          "extraneous": 0,
+          "binary_truth": 4,
+          "binary_correct": 4,
+          "unidentified_invalid_records": 0
+        }
+      },
+      "errors": []
+    }
+  }
+}

@@ -15,7 +15,7 @@ def error_result(code, reason):
             "reason_code": code, "error_code": code, "reason": reason}
 
 
-def run(artifacts, input_path, facts_path, output_path, gaps_path=None):
+def run(artifacts, input_path, facts_path, output_path, gaps_path=None, obs_path=None):
     engine = artifacts / "engine"
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(engine.resolve()))
@@ -48,6 +48,7 @@ def run(artifacts, input_path, facts_path, output_path, gaps_path=None):
             gap_call = True
 
     predictions = []
+    observed_rows = []
     tasks = list(read_rows(input_path, missing_ok=False))
     # 批量审核（一张审核件×多条规则）时，识图是最贵的一步：并发取观察，判定仍串行。
     # 评测 CLI 不设这个变量，默认 1，行为与原来完全一致。
@@ -84,6 +85,7 @@ def run(artifacts, input_path, facts_path, output_path, gaps_path=None):
             raise ValueError(f"产物版本与清单不一致：{rid}@{ver}")
         evidence = []
         facts = {}
+        record = {}
         decide = decide_b001 if rid == "B001" else decide_generic
         try:
             if facts_by_id is not None:
@@ -131,6 +133,9 @@ def run(artifacts, input_path, facts_path, output_path, gaps_path=None):
         if errors:
             prediction.update(error_result(errors[0], "审核结果未通过公开输出校验"), evidence=[])
         predictions.append(prediction)
+        observed_rows.append({"audit_unit_id": uid, "rule_id": rid, "rule_version": ver,
+                              "facts": facts, "source": (record or {}).get("source", "model"),
+                              "evidence": evidence})
         if gaps_path is not None and (prediction["label"] == "ambiguous"
                                       or prediction["execution_status"] == "error"):
             gap = gaps_mod.explain(task, policy, facts, result)
@@ -142,6 +147,10 @@ def run(artifacts, input_path, facts_path, output_path, gaps_path=None):
                                  "rule_version": ver, "label": prediction["label"],
                                  "gap": gap})
 
+    if obs_path is not None:
+        obs_path.parent.mkdir(parents=True, exist_ok=True)
+        obs_path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n"
+                                    for row in observed_rows), encoding="utf-8")
     if gaps_path is not None:
         gaps_path.parent.mkdir(parents=True, exist_ok=True)
         gaps_path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n"
@@ -158,5 +167,6 @@ if __name__ == "__main__":
     parser.add_argument("--facts", type=Path)
     parser.add_argument("--out", "--output", dest="output", type=Path, required=True)
     parser.add_argument("--gaps", type=Path, default=None)
+    parser.add_argument("--obs", dest="obs", type=Path, default=None)
     args = parser.parse_args()
-    run(args.artifacts, args.input, args.facts, args.output, args.gaps)
+    run(args.artifacts, args.input, args.facts, args.output, args.gaps, args.obs)

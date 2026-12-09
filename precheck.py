@@ -211,8 +211,10 @@ def _model_roles(items, timeout=40):
                 "role 只能取 %s；readable=false 表示文字区域模糊/过曝/被遮挡到读不出；\n"
                 "issues 只能取 blur / glare / cropped / occluded / unreadable_text / "
                 "wrong_doc_type 之一，没问题给空数组。\n"
+                "同时给 model_no：图里可读的型号原文（如 EDU-753），没有或读不清给空字符串。\n"
                 "只返回 JSON：{\"materials\":[{\"material_id\":\"m1\",\"role\":\"label_closeup\","
-                "\"readable\":true,\"issues\":[],\"note\":\"型号区在画面右下，字偏小\"}]}"
+                "\"readable\":true,\"model_no\":\"EDU-753\",\"issues\":[],"
+                "\"note\":\"型号区在画面右下，字偏小\"}]}"
                 % "|".join(ROLE_ENUM)}]
     for item in usable:
         content.append({"type": "text", "text": "material_id=%s page=%s 声明类型=%s" % (
@@ -314,7 +316,7 @@ def required_items(policies, rule_keys=None):
     return list(needs.values())
 
 
-KIND_RANK = {"identity": 0, "material": 1, "gap": 2, "missing": 3}
+KIND_RANK = {"identity": 0, "conflict": 1, "material": 2, "gap": 3, "missing": 4}
 
 
 def _action_key(text):
@@ -322,33 +324,17 @@ def _action_key(text):
 
 
 def merge_tasks(pre, gaps=None):
-    """把材料体检的待办和判定的证据缺口合成一张清单。
+    """把体检待办整理成一张清单：同动作合并、身份缺口排最前、规则号并进 resolves。
 
-    商家不该看到“两张卡各说一半”：同一动作只留一条，涉及的规则号并进 resolves；
-    身份缺口（缺哪个唯一标识）排最前，因为它最具体、也最常是判不了的直接原因。
+    证据缺口在 precheck 里已经并进来了（kind=gap / identity），这里只做排序与去重，
+    避免同一条缺口出现两次。
     """
     items = []
     for task in (pre or {}).get("tasks") or []:
-        kind = "material" if task.get("kind") in ("issue", "image", "duplicate") else "missing"
-        items.append(dict(task, kind=kind))
-    for gap in gaps or []:
-        if not isinstance(gap, dict):
-            continue
-        body = gap.get("gap") or {}
-        rule = "%s@%s" % (gap.get("rule_id"), gap.get("rule_version"))
-        for miss in body.get("missing") or []:
-            text = str(miss.get("label") or miss.get("item") or "").strip()
-            if not text:
-                continue
-            items.append({
-                "kind": "identity" if miss.get("item") == "identity_gap" else "gap",
-                "action": "补「%s」" % text,
-                "why": str(miss.get("supply") or ""),
-                "hint": "",
-                "target": {},
-                "resolves": [rule],
-                "blocking": True,
-            })
+        kind = task.get("kind") if task.get("kind") in ("identity", "material", "gap", "missing", "conflict") else "material"
+        row = dict(task, kind=kind)
+        row.pop("_key", None)
+        items.append(row)
     merged, index = [], {}
     for item in items:
         key = _action_key(item.get("action"))
@@ -360,7 +346,7 @@ def merge_tasks(pre, gaps=None):
                 got["why"] = item["why"]
             continue
         index[key] = len(merged)
-        merged.append(dict(item))
+        merged.append(item)
     merged.sort(key=lambda x: (KIND_RANK.get(x.get("kind"), 9), 0 if x.get("blocking") else 1))
     for i, item in enumerate(merged, 1):
         item["id"] = "t%d" % i
@@ -421,6 +407,9 @@ def analyze(materials, declaration=None, policies=None, rule_keys=None,
             role = str(row.get("role") or "")
             if role in ROLE_ENUM and role != "other":
                 item["role_model"] = role
+            model_no = str(row.get("model_no") or "").strip()
+            if model_no and len(model_no) <= 32:
+                item["model_no"] = model_no
             for code in row.get("issues") or []:
                 if code in ISSUE_ACTIONS and not any(i["code"] == code for i in item["issues"]):
                     item["issues"].append(_issue(code, "warn" if code == "duplicate" else "blocking",
@@ -516,8 +505,43 @@ def analyze(materials, declaration=None, policies=None, rule_keys=None,
                 continue
             add(supply, "%s 判不了，缺：%s" % (rid, entry.get("label") or supply),
                 resolves=[rid] if rid else [],
-                blocking=str(gap.get("label")) == "ambiguous", kind="gap")
+                blocking=str(gap.get("label")) == "ambiguous",
+                kind="identity" if entry.get("item") == "identity_gap" else "gap")
 
+    # 多文档对照：同一件里不同材料的型号必须一致；不一致先让商家确认，
+    # 否则后面按哪个型号判断都可能踩错规则。
+    model_map = {}
+    for item in items:
+        role = item.get("role_model") or _declared_role(item.get("role")) or ""
+        if role == "certificate":
+            continue  # 证明文件可能覆盖多个型号，不拿它和包装标签互相对照
+        no = str(item.get("model_no") or "").strip()
+        if no:
+            model_map.setdefault(no.lower(), {"model": no, "ids": []})["ids"].append(
+                str(item.get("material_id") or ""))
+    if len(model_map) > 1:
+        shown = "；".join("%s ← %s" % (v["model"], "、".join(v["ids"]))
+                         for v in model_map.values())
+        first_item = next((i for i in items if str(i.get("model_no") or "").strip()), {})
+        add("确认这一件到底是哪一个型号",
+            "多份材料读到不同型号：" + shown,
+            target={"material_id": first_item.get("material_id"),
+                    "page": first_item.get("page_index"),
+                    "url": first_item.get("url") or ""},
+            blocking=True, kind="conflict",
+            hint="把同一件只保留一个型号的包装/标签；多型号套装的，拆成多件分别提交")
+    declared_model = str((declaration or {}).get("declared_model") or "").strip()
+    if declared_model and model_map:
+        different = [v for v in model_map.values()
+                     if v["model"].lower() != declared_model.lower()]
+        if different and len(model_map) == 1:
+            v = different[0]
+            add("确认图中型号与申报型号是否一致",
+                "申报是 %s，材料读到 %s（%s）" % (declared_model, v["model"],
+                                                   "、".join(v["ids"])),
+                target={"material_id": v["ids"][0]},
+                blocking=True, kind="conflict",
+                hint="型号写法要逐字一致；不一致就改申报或换成本件的包装/标签")
     tasks.sort(key=lambda t: (not t["blocking"], t["kind"] != "material"))
     for index, task in enumerate(tasks, 1):
         task["id"] = "t%d" % index

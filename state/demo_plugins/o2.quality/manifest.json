@@ -1,0 +1,14 @@
+{
+  "plugin_id": "o2.quality",
+  "plugin_version": "1.2.0",
+  "input_schema_version": "1.3.1",
+  "module": "quality_plugin",
+  "function": "evaluate",
+  "timeout_seconds": 60,
+  "display_name": "结论质量插件",
+  "summary": "以冻结的参考单元计算 A / M / U / Q，按规则版本提供逐单元差异。",
+  "capabilities": ["conclusion_quality", "boundary_metrics"],
+  "requires": {"python": ">=3.10", "packages": []},
+  "reads": ["inputs", "outputs", "references"],
+  "writes": ["report"]
+}

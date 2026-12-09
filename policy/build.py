@@ -114,7 +114,7 @@ def compile_policies(policies, config, mode, only=None, fixture=None,
 
 
 def build(out_dir, rules_path=None, config_path=None, compile_mode="off",
-          compile_rules=None, compile_fixture=None, allow_contract_change=False):
+          compile_rules=None, compile_fixture=None, allow_contract_change=False, only_rule=None):
     out = Path(out_dir)
     eng = out / "engine"
     if eng.resolve() == (SRC / "engine").resolve():
@@ -165,6 +165,13 @@ def build(out_dir, rules_path=None, config_path=None, compile_mode="off",
     keys = set(catalog_rules)
     if set(policies) != keys:
         raise ValueError(f"构建需覆盖 62 版：缺少 {keys - policies.keys()}，额外 {policies.keys() - keys}")
+    if only_rule is not None:
+        if only_rule not in policies:
+            raise ValueError(f"没有这个规则版本：{only_rule}")
+        policies = {only_rule: policies[only_rule]}
+        catalog_rules = {only_rule: catalog_rules[only_rule]}
+        catalog = {**catalog, "rules": list(catalog_rules.values())}
+        versions = [(rid, ver, av) for rid, ver, av in versions if f"{rid}@{ver}" == only_rule]
     if eng.exists():
         shutil.rmtree(eng)
     eng.mkdir(parents=True)
@@ -242,6 +249,7 @@ if __name__ == "__main__":
     parser.add_argument("--compile-rules", default=None)
     parser.add_argument("--compile-facts", type=Path, default=None)
     parser.add_argument("--allow-contract-change", action="store_true")
+    parser.add_argument("--only-rule", help="只生成指定规则版本的独立产物，例如 B001@3.0")
     args = parser.parse_args()
     if args.out is None and (args.rules or args.config):
         parser.error("--rules 和 --config 须与 --out 一起使用")
@@ -250,7 +258,7 @@ if __name__ == "__main__":
     out = args.out or args.legacy_out or HERE / "build_out"
     m = build(out, args.rules, args.config, compile_mode=args.compile_mode,
               compile_rules=args.compile_rules, compile_fixture=args.compile_facts,
-              allow_contract_change=args.allow_contract_change)
+              allow_contract_change=args.allow_contract_change, only_rule=args.only_rule)
     print("产物目录:", out)
     print("规则条目:", len(m["entries"]))
     for e in m["entries"]:

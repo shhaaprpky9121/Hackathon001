@@ -69,7 +69,8 @@ def cmd_build(a):
                                compile_mode=getattr(a, "compile_mode", "off"),
                                compile_rules=getattr(a, "compile_rules", None),
                                compile_fixture=getattr(a, "compile_facts", None),
-                               allow_contract_change=getattr(a, "allow_contract_change", False))
+                               allow_contract_change=getattr(a, "allow_contract_change", False),
+                               only_rule=getattr(a, "only_rule", None))
     print(f"产物目录：{a.out}")
     print(f"规则条目：{len(manifest['entries'])}")
     mode = getattr(a, "compile_mode", "off")
@@ -81,7 +82,7 @@ def cmd_build(a):
 # ---------------------------------------------------------------- infer
 def cmd_infer(a):
     infer_mod.run(a.artifacts, a.input, getattr(a, "facts", None), a.out,
-                  getattr(a, "gaps", None))
+                  getattr(a, "gaps", None), getattr(a, "obs", None))
     n = sum(1 for _ in read_rows(a.out))
     print(f"预测条目：{n} -> {a.out}")
     return 0
@@ -327,7 +328,10 @@ def main(argv=None):
                             help="可选：结构化事实 JSONL；不给则识图")
             sp.add_argument("--gaps", type=Path, default=None,
                             help="可选：缺证追问侧车 JSONL；只在 ambiguous 时写，不改变预测字段")
+            sp.add_argument("--obs", type=Path, default=None,
+                            help="可选：把这次读到的结构化事实单独落盘，供页面做预填确认")
         if name == "build":
+            sp.add_argument("--only-rule", help="生成一个指定规则版本的独立产物")
             sp.add_argument("--compile", dest="compile_mode", default="off",
                             choices=["off", "shadow", "apply"],
                             help="off=手写参数（默认，产物不变）；shadow=只出编译报告；"

@@ -2,7 +2,7 @@
   "active": {
     "B001": {
       "version": "3.0",
-      "at": "2026-12-09T16:09:30",
+      "at": "2026-12-09T16:17:43",
       "by": "platform"
     },
     "R001": {
@@ -388,6 +388,161 @@
       "from_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
       "to_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
       "at": "2026-12-09T16:09:30",
+      "by": "platform",
+      "reason": ""
+    },
+    {
+      "action": "activate",
+      "rule": "B001",
+      "from": "3.0",
+      "to": "3.1",
+      "from_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "to_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "at": "2026-12-09T16:14:29",
+      "by": "platform",
+      "force": false,
+      "reason": "",
+      "regression": {
+        "size": 8,
+        "materials": 10,
+        "regressions": 0,
+        "coverage": "routing",
+        "set_signature": "30ad3b40daa02faec43defe3f14a95afcddf615445f47145020c47b9b89a85c1"
+      }
+    },
+    {
+      "action": "rollback",
+      "rule": "B001",
+      "from": "3.1",
+      "to": "3.0",
+      "gate": "bypass (回滚不受门禁限制)",
+      "from_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "to_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "at": "2026-12-09T16:14:29",
+      "by": "platform",
+      "reason": "demo rollback"
+    },
+    {
+      "action": "activate",
+      "rule": "B001",
+      "from": "3.0",
+      "to": "3.1",
+      "from_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "to_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "at": "2026-12-09T16:16:01",
+      "by": "platform",
+      "force": false,
+      "reason": "",
+      "regression": {
+        "size": 8,
+        "materials": 10,
+        "regressions": 0,
+        "coverage": "routing",
+        "set_signature": "30ad3b40daa02faec43defe3f14a95afcddf615445f47145020c47b9b89a85c1"
+      }
+    },
+    {
+      "action": "rollback",
+      "rule": "B001",
+      "from": "3.1",
+      "to": "3.0",
+      "gate": "bypass (回滚不受门禁限制)",
+      "from_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "to_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "at": "2026-12-09T16:16:31",
+      "by": "platform",
+      "reason": ""
+    },
+    {
+      "action": "activate",
+      "rule": "B001",
+      "from": "3.0",
+      "to": "3.1",
+      "from_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "to_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "at": "2026-12-09T16:16:36",
+      "by": "platform",
+      "force": false,
+      "reason": "",
+      "regression": {
+        "size": 8,
+        "materials": 10,
+        "regressions": 0,
+        "coverage": "routing",
+        "set_signature": "30ad3b40daa02faec43defe3f14a95afcddf615445f47145020c47b9b89a85c1"
+      }
+    },
+    {
+      "action": "rollback",
+      "rule": "B001",
+      "from": "3.1",
+      "to": "3.0",
+      "gate": "bypass (回滚不受门禁限制)",
+      "from_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "to_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "at": "2026-12-09T16:17:12",
+      "by": "platform",
+      "reason": "验收后复位"
+    },
+    {
+      "action": "activate",
+      "rule": "B001",
+      "from": "3.0",
+      "to": "3.1",
+      "from_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "to_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "at": "2026-12-09T16:17:12",
+      "by": "platform",
+      "force": false,
+      "reason": "",
+      "regression": {
+        "size": 8,
+        "materials": 10,
+        "regressions": 0,
+        "coverage": "routing",
+        "set_signature": "30ad3b40daa02faec43defe3f14a95afcddf615445f47145020c47b9b89a85c1"
+      }
+    },
+    {
+      "action": "rollback",
+      "rule": "B001",
+      "from": "3.1",
+      "to": "3.0",
+      "gate": "bypass (回滚不受门禁限制)",
+      "from_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "to_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "at": "2026-12-09T16:17:35",
+      "by": "platform",
+      "reason": ""
+    },
+    {
+      "action": "activate",
+      "rule": "B001",
+      "from": "3.0",
+      "to": "3.1",
+      "from_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "to_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "at": "2026-12-09T16:17:35",
+      "by": "platform",
+      "force": false,
+      "reason": "",
+      "regression": {
+        "size": 8,
+        "materials": 10,
+        "regressions": 0,
+        "coverage": "routing",
+        "set_signature": "30ad3b40daa02faec43defe3f14a95afcddf615445f47145020c47b9b89a85c1"
+      }
+    },
+    {
+      "action": "rollback",
+      "rule": "B001",
+      "from": "3.1",
+      "to": "3.0",
+      "gate": "bypass (回滚不受门禁限制)",
+      "from_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "to_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "at": "2026-12-09T16:17:43",
       "by": "platform",
       "reason": ""
     }

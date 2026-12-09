@@ -53,7 +53,7 @@ def aggregate(role="platform", limit=2000, owner=None, channel=None, include_tes
             gaps = pack["gaps"]
             slot = rules.setdefault(rid, {
                 "rule_id": rid, "title": "", "cases": 0, "ambiguous": 0, "unknown": 0,
-                "evidence_gap": 0, "rule_gap": 0, "items": {},
+                "evidence_gap": 0, "rule_gap": 0, "cannot_observe": 0, "items": {},
             })
             slot["cases"] += 1
             verdict = verdicts.get(next((k for k in verdicts if k.split("@")[0] == rid), ""), {})
@@ -65,6 +65,10 @@ def aggregate(role="platform", limit=2000, owner=None, channel=None, include_tes
                 kind = gap.get("kind") or ""
                 if kind in ("evidence_gap", "rule_gap"):
                     slot[kind] += 1
+                elif kind == "cannot_observe":
+                    # 识图没跑通（额度/超时）不是商家要补的材料：单列计数，不进待补清单
+                    slot["cannot_observe"] += 1
+                    continue
                 for miss in gap.get("missing") or []:
                     name = miss.get("label") or miss.get("item") or ""
                     entry = slot["items"].setdefault(name, {
@@ -100,6 +104,7 @@ def aggregate(role="platform", limit=2000, owner=None, channel=None, include_tes
         "summary": {
             "evidence": sum(x["evidence_gap"] for x in hardest),
             "rule": sum(x["rule_gap"] for x in hardest),
+            "cannot_observe": sum(x["cannot_observe"] for x in hardest),
         },
         "hardest": hardest[:10],
         "merchant": sorted(merchant, key=lambda x: str(x.get("created_at")), reverse=True)[:60],

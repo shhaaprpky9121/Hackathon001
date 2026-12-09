@@ -2,7 +2,7 @@
   "ok": true,
   "passed": 16,
   "total": 16,
-  "generated_at": "2026-12-09T16:17:30",
+  "generated_at": "2026-12-09T16:27:03",
   "checks": [
     {
       "id": "L-FUNC-01",
@@ -173,7 +173,7 @@
       "expect": "记 plugin_timeout、不卡死、不伪造标签",
       "got": {
         "error_code": "plugin_timeout",
-        "duration_ms": 506.4,
+        "duration_ms": 506.5,
         "slow_metrics": {},
         "wall_s": 0.71
       },
