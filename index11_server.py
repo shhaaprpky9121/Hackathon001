@@ -37,7 +37,7 @@ import time
 import urllib.request
 import uuid
 import zipfile
-from datetime import date
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
@@ -907,12 +907,12 @@ def _publish_overlay(rid, ver, rule, cond):
     return overlay
 
 
-def overlay_artifacts_dir():
+def overlay_artifacts_dir(target=None):
     """把覆盖层合进一份 artifacts 目录，供引擎子进程使用（不动规则包产物）。"""
     overlay = _overlay()
     if not overlay:
         return ARTIFACTS
-    target = ROOT / "state" / "artifacts_imported"
+    target = target or ROOT / "state" / "artifacts_imported"
     engine_src = ARTIFACTS / "engine"
     engine_dst = target / "engine"
     engine_dst.mkdir(parents=True, exist_ok=True)
@@ -989,7 +989,7 @@ if PACKAGE_DIR:
         "inputs": PUB / "inputs" / "audit_inputs.jsonl",
         "references": PUB / "references" / "audit_gold.jsonl",
         "assets_root": PUB / "inputs",
-        "outputs_prefix": "公开集64单元_",
+        "outputs_prefix": "公开集64单元_当前评估_",
     }
 PLUGIN_IDS = ("o2.quality", "o2.evidence")
 PLUGIN_ALIAS = {"quality": "o2.quality", "evidence": "o2.evidence"}
@@ -1018,70 +1018,57 @@ def plugin_switches(body):
 
 
 
-def newest_outputs(prefix, want_units=None):
-    """最新一轮跑测。只认跑满整个批次的：调试留下的局部跑测会让分数失真。"""
-    runs = sorted((ROOT / "output" / "runs").glob(prefix + "*.jsonl"),
-                  key=lambda p: p.stat().st_mtime, reverse=True)
-    for path in runs:
-        if want_units is None:
-            return path
-        try:
-            ids = set()
-            with open(path, encoding="utf-8") as handle:
-                for line in handle:
-                    if line.strip():
-                        ids.add(json.loads(line).get("audit_unit_id"))
-        except (OSError, ValueError):
-            continue
-        if len(ids) == want_units:
-            return path
-    return None
-
-
 def handle_evaluate(body):
-    """实时跑评估：前端给批次和插件开关，这里调现成的 evaluate_cli.py。"""
+    """用当前产物跑一批预测，再把本轮结果交给评分插件。"""
     name = body.get("batch") or "public"
     spec = BATCHES.get(name)
     if not spec:
         return 400, {"ok": False, "error": "没有这个批次：%s" % name,
                      "batches": [{"id": k, "label": v["label"]} for k, v in BATCHES.items()]}
     try:
-        want_units = len([line for line in open(spec["inputs"], encoding="utf-8") if line.strip()])
-    except OSError:
-        want_units = None
-    outputs = newest_outputs(spec["outputs_prefix"], want_units)
-    if outputs is None:
-        return 400, {"ok": False, "error": "该批次还没有跑测结果（output/runs 里没有 %s*.jsonl）"
-                                               % spec["outputs_prefix"]}
-
-    try:
         disabled = [pid for pid, on in plugin_switches(body).items() if not on]
     except ValueError as error:
         return 400, {"ok": False, "error": str(error)}
 
-    out = ROOT / "output" / "runs" / ("插件评测_实时_%s_%s.json"
-                                      % (time.strftime("%Y%m%d_%H%M%S"), uuid.uuid4().hex[:12]))
-    cmd = [sys.executable, "-B", str(ROOT / "plugins" / "evaluate_cli.py"),
-           "--plugin", "all",
-           "--inputs", str(spec["inputs"]), "--outputs", str(outputs),
-           "--references", str(spec["references"]), "--out", str(out),
-           "--assets-root", str(spec["assets_root"])]
-    manifest = ROOT / "artifacts" / "artifact_manifest.json"
-    bundle = ROOT / "artifacts" / "engine" / "policy.json"
-    if manifest.is_file():
-        cmd += ["--artifact-manifest", str(manifest)]
-    if bundle.is_file():
-        cmd += ["--policy-bundle", str(bundle)]
-    if disabled:
-        cmd += ["--disable", ",".join(disabled)]
-    started = time.time()
-    proc = subprocess.run(cmd, cwd=str(ROOT / "plugins"), capture_output=True, text=True,
-                          timeout=600)
-    duration_ms = round((time.time() - started) * 1000, 1)
-    if proc.returncode != 0 or not out.is_file():
-        return 500, {"ok": False, "error": "评估失败", "duration_ms": duration_ms,
-                     "stderr": (proc.stderr or proc.stdout or "").strip()[-800:]}
-    report = json.loads(out.read_text(encoding="utf-8"))
+    runs_dir = ROOT / "output" / "runs"
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    run_id = f"{datetime.now():%Y%m%d_%H%M%S_%f}_{uuid.uuid4().hex[:12]}"
+    outputs = runs_dir / f"{spec['outputs_prefix']}{run_id}.jsonl"
+    out = runs_dir / f"插件评测_实时_{run_id}.json"
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(dir=runs_dir, prefix=".evaluate-") as tmp:
+        work = Path(tmp)
+        predictions = work / outputs.name
+        report_path = work / out.name
+        artifacts = overlay_artifacts_dir(work / "artifacts")
+        env = os.environ.copy()
+        env.setdefault("O2_OBSERVE_CACHE", str(CACHE_DIR))
+        env.setdefault("O2_BBOX_CACHE", str(ARTIFACTS / ".bbox_cache"))
+        env.setdefault("O2_OBSERVE_CONCURRENCY", "8")
+        infer = [sys.executable, "-B", str(POLICY / "app.py"), "infer",
+                 "--input", str(spec["inputs"]), "--artifacts", str(artifacts),
+                 "--out", str(predictions)]
+        proc = subprocess.run(infer, cwd=POLICY, env=env, capture_output=True, text=True, timeout=600)
+        if proc.returncode != 0 or not predictions.is_file():
+            return 500, {"ok": False, "error": "当前公开集重跑失败",
+                         "stderr": (proc.stderr or proc.stdout).strip()[-800:]}
+
+        cmd = [sys.executable, "-B", str(ROOT / "plugins" / "evaluate_cli.py"),
+               "--plugin", "all", "--inputs", str(spec["inputs"]), "--outputs", str(predictions),
+               "--references", str(spec["references"]), "--out", str(report_path),
+               "--assets-root", str(spec["assets_root"]),
+               "--artifact-manifest", str(artifacts / "artifact_manifest.json"),
+               "--policy-bundle", str(artifacts / "engine" / "policy.json")]
+        if disabled:
+            cmd += ["--disable", ",".join(disabled)]
+        proc = subprocess.run(cmd, cwd=ROOT / "plugins", capture_output=True, text=True, timeout=600)
+        if proc.returncode != 0 or not report_path.is_file():
+            return 500, {"ok": False, "error": "当前公开集评分失败",
+                         "stderr": (proc.stderr or proc.stdout).strip()[-800:]}
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        predictions.replace(outputs)
+        report_path.replace(out)
+    duration_ms = round((time.monotonic() - started) * 1000, 1)
     disabled_report = report.get("disabled") or {}
     runs = report.get("plugins") or {}
     invocations = {pid: 0 for pid in report.get("summary", {})}
@@ -2236,11 +2223,11 @@ class Handler(BaseHTTPRequestHandler):
                 usage = {"error": str(err)[:200]}
             return self._send(200, {"ok": True, "config": model_settings.status(), "usage": usage})
         if path == "/api/policy/batches":
+            runs_dir = ROOT / "output" / "runs"
             return self._send(200, {"ok": True, "batches": [
-                {"id": k, "label": v["label"],
-                 "outputs": (newest_outputs(v["outputs_prefix"]) or {}).name
-                 if newest_outputs(v["outputs_prefix"]) else None}
-                for k, v in BATCHES.items()]})
+                {"id": k, "label": spec["label"], "outputs": max(
+                    (p.name for p in runs_dir.glob(spec["outputs_prefix"] + "*.jsonl")), default=None)}
+                for k, spec in BATCHES.items()]})
         return self._static(path)
 
     def do_POST(self):
