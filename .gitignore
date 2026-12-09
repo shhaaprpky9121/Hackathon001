@@ -66,3 +66,8 @@ var/
 # 推送 webhook 配置（含机器人地址与密钥，不入库）
 push.local.json
 cases/
+
+# 本地预览与推送辅助（不提交到仓库）
+启动预览.command
+改完推上去.command
+修改指南.md
