@@ -1,0 +1,395 @@
+{
+  "active": {
+    "B001": {
+      "version": "3.0",
+      "at": "2026-12-09T16:09:30",
+      "by": "platform"
+    },
+    "R001": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R002": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R003": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R004": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R005": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R006": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R007": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R008": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R009": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R010": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R011": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R012": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R013": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R014": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R015": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R016": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R017": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R018": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R019": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R020": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R021": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R022": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R023": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R024": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R025": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R026": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R027": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R028": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R029": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R030": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R031": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R032": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R033": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R034": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R035": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R036": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R037": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R038": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R039": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R040": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R041": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R042": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R043": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R044": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R045": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R046": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R047": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R048": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R049": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R050": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R051": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R052": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R053": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R054": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R055": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R056": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R057": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R058": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R059": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    },
+    "R060": {
+      "version": "3.0",
+      "at": null,
+      "by": "initial"
+    }
+  },
+  "baseline": {
+    "B001": "3.0",
+    "R001": "3.0",
+    "R002": "3.0",
+    "R003": "3.0",
+    "R004": "3.0",
+    "R005": "3.0",
+    "R006": "3.0",
+    "R007": "3.0",
+    "R008": "3.0",
+    "R009": "3.0",
+    "R010": "3.0",
+    "R011": "3.0",
+    "R012": "3.0",
+    "R013": "3.0",
+    "R014": "3.0",
+    "R015": "3.0",
+    "R016": "3.0",
+    "R017": "3.0",
+    "R018": "3.0",
+    "R019": "3.0",
+    "R020": "3.0",
+    "R021": "3.0",
+    "R022": "3.0",
+    "R023": "3.0",
+    "R024": "3.0",
+    "R025": "3.0",
+    "R026": "3.0",
+    "R027": "3.0",
+    "R028": "3.0",
+    "R029": "3.0",
+    "R030": "3.0",
+    "R031": "3.0",
+    "R032": "3.0",
+    "R033": "3.0",
+    "R034": "3.0",
+    "R035": "3.0",
+    "R036": "3.0",
+    "R037": "3.0",
+    "R038": "3.0",
+    "R039": "3.0",
+    "R040": "3.0",
+    "R041": "3.0",
+    "R042": "3.0",
+    "R043": "3.0",
+    "R044": "3.0",
+    "R045": "3.0",
+    "R046": "3.0",
+    "R047": "3.0",
+    "R048": "3.0",
+    "R049": "3.0",
+    "R050": "3.0",
+    "R051": "3.0",
+    "R052": "3.0",
+    "R053": "3.0",
+    "R054": "3.0",
+    "R055": "3.0",
+    "R056": "3.0",
+    "R057": "3.0",
+    "R058": "3.0",
+    "R059": "3.0",
+    "R060": "3.0"
+  },
+  "history": [
+    {
+      "action": "activate",
+      "rule": "B001",
+      "from": "3.0",
+      "to": "3.1",
+      "from_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "to_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "at": "2026-12-09T16:09:29",
+      "by": "platform"
+    },
+    {
+      "action": "rollback",
+      "rule": "B001",
+      "from": "3.1",
+      "to": "3.0",
+      "from_sha": "032ca48f232fbb7b7cba0458d65777b8097c7bd5a4a78394103e61f7d61cae30",
+      "to_sha": "b5f8ff8dd50db8e47b4a687901204c4a9d77ca8589eed555a14adaf1d87fdd61",
+      "at": "2026-12-09T16:09:30",
+      "by": "platform",
+      "reason": ""
+    }
+  ]
+}

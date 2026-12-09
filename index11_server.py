@@ -42,11 +42,16 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE
 sys.path.insert(0, str(ROOT))
 import case_store
+import shot_guide
 import gap_ledger
 import dashboard
 import ingest
 import plugin_registry as registry
 import model_settings
+try:
+    model_settings.apply()   # 进程启动就把 config.local.json 里的网关写进环境，子进程/体检也能用
+except Exception as _err:  # noqa: BLE001
+    sys.stderr.write("读取本地网关配置失败：%s\n" % _err)
 import precheck
 from plugins.loader import registry as load_evaluators
 from plugins.runner import run_plugin
@@ -88,6 +93,157 @@ def canon(obj):
 def sha256_text(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
+
+
+# ---------- 激活与回滚：活动指针 / 候选 / 回滚点 ----------
+ACT_FILE = ROOT / "state" / "activation.json"
+
+
+def _vkey(ver):
+    try:
+        return tuple(int(x) for x in str(ver).split("."))
+    except Exception:
+        return (0,)
+
+
+def _act_load():
+    try:
+        return json.loads(ACT_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _act_save(state):
+    ACT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    ACT_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _rule_versions():
+    out = {}
+    for key in POLICIES:
+        rid, ver = key.split("@", 1)
+        out.setdefault(rid, []).append(ver)
+    return {rid: sorted(vers) for rid, vers in out.items()}
+
+
+def _active_versions():
+    """读激活状态：每条规则当前活动版本。没写过状态就取最低版本（线上件）。"""
+    state = _act_load()
+    active = state.get("active") or {}
+    out = {}
+    for rid, vers in _rule_versions().items():
+        out[rid] = (active.get(rid) or {}).get("version") or vers[0]
+    return out
+
+
+def _build_entry(key):
+    policy = POLICIES.get(key)
+    if not policy:
+        return None
+    return {"version": key.split("@", 1)[1],
+            "sha256": sha256_text(canon(policy)),
+            "artifact_version": (policy.get("artifact") or {}).get("version")}
+
+
+def activation_payload():
+    state = _act_load()
+    rv = _rule_versions()
+    active = state.get("active") or {}
+    baseline = state.get("baseline") or {}
+    rows = []
+    if not active:
+        for rid, vers in rv.items():
+            active[rid] = {"version": vers[0], "at": None, "by": "initial"}
+            baseline.setdefault(rid, vers[0])
+    for rid in sorted(rv):
+        cur = active.get(rid) or {"version": rv[rid][0]}
+        cur_entry = _build_entry(rid + "@" + cur["version"]) or {}
+        cands = []
+        for ver in reversed(rv[rid]):
+            if ver == cur["version"] or _vkey(ver) <= _vkey(cur["version"]):
+                continue  # 只把“比活动版本更新”的算候选；旧的留给回滚点
+            e = _build_entry(rid + "@" + ver) or {}
+            e["version"] = ver
+            cands.append(e)
+        rows.append({"rule": rid, "versions": rv[rid],
+                     "active": {"version": cur["version"], "at": cur.get("at"),
+                                "by": cur.get("by"),
+                                "sha256": cur_entry.get("sha256"),
+                                "artifact_version": cur_entry.get("artifact_version")},
+                     "baseline": baseline.get(rid) or rv[rid][0],
+                     "candidates": cands})
+    history = (state.get("history") or [])[-60:]
+    return {"ok": True, "rows": rows, "history": history,
+            "active_count": len(rows),
+            "candidate_count": sum(len(r["candidates"]) for r in rows),
+            "manifest_sha256": build_manifest().get("manifest_sha256")}
+
+
+def activation_activate(body):
+    rid = str(body.get("rule") or "")
+    ver = str(body.get("version") or "")
+    rv = _rule_versions()
+    if rid not in rv or ver not in rv[rid]:
+        return 400, {"ok": False, "error": "没有这个规则版本：%s@%s" % (rid, ver)}
+    state = _act_load()
+    active = state.get("active") or {}
+    baseline = state.get("baseline") or {}
+    if not active:
+        for r, vers in rv.items():
+            active[r] = {"version": vers[0], "at": None, "by": "initial"}
+            baseline.setdefault(r, vers[0])
+    before = active.get(rid) or {"version": rv[rid][0]}
+    if before["version"] == ver:
+        return 409, {"ok": False, "error": "这个版本已经是活动版本"}
+    entry = _build_entry(rid + "@" + ver) or {}
+    active[rid] = {"version": ver, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "by": body.get("by") or "platform"}
+    state["active"] = active
+    state["baseline"] = baseline
+    hist = state.get("history") or []
+    hist.append({"action": "activate", "rule": rid, "from": before["version"], "to": ver,
+                 "from_sha": (_build_entry(rid + "@" + before["version"]) or {}).get("sha256"),
+                 "to_sha": entry.get("sha256"),
+                 "at": active[rid]["at"], "by": body.get("by") or "platform"})
+    state["history"] = hist[-200:]
+    _act_save(state)
+    return 200, {"ok": True, "rule": rid, "from": before["version"], "to": ver,
+                 "sha256": entry.get("sha256"), "payload": activation_payload()}
+
+
+def activation_rollback(body):
+    rid = str(body.get("rule") or "")
+    state = _act_load()
+    active = state.get("active") or {}
+    baseline = state.get("baseline") or {}
+    hist = state.get("history") or []
+    rv = _rule_versions()
+    if not rid:
+        last = next((h for h in reversed(hist) if h.get("action") == "activate" or h.get("action") == "rollback"), None)
+        rid = last["rule"] if last else sorted(active)[0]
+    if rid not in rv:
+        return 400, {"ok": False, "error": "没有这条规则：%s" % rid}
+    cur = active.get(rid) or {"version": rv[rid][0]}
+    # 一键退回：优先退到上一次激活前的版本，没有就回 baseline
+    target = None
+    for h in reversed(hist):
+        if h.get("rule") == rid and h.get("action") == "activate" and h.get("to") == cur["version"]:
+            target = h.get("from")
+            break
+    if not target:
+        target = baseline.get(rid) or rv[rid][0]
+    if target == cur["version"]:
+        return 409, {"ok": False, "error": "已经在回滚点，无需再退"}
+    entry = _build_entry(rid + "@" + target) or {}
+    active[rid] = {"version": target, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "by": body.get("by") or "platform"}
+    state["active"] = active
+    hist.append({"action": "rollback", "rule": rid, "from": cur["version"], "to": target,
+                 "from_sha": (_build_entry(rid + "@" + cur["version"]) or {}).get("sha256"),
+                 "to_sha": entry.get("sha256"), "at": active[rid]["at"],
+                 "by": body.get("by") or "platform", "reason": body.get("reason") or ""})
+    state["history"] = hist[-200:]
+    _act_save(state)
+    return 200, {"ok": True, "rule": rid, "from": cur["version"], "to": target,
+                 "sha256": entry.get("sha256"), "payload": activation_payload()}
 
 def build_manifest():
     builds = {}
@@ -345,7 +501,8 @@ def remap_evidence(evidence, materials):
 
 
 def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_dir=None,
-                    facts=None, evidence=None):
+                    facts=None, evidence=None, plugin_role="platform", plugin_tenant=None,
+                    fresh=False):
     """一次子进程跑多条规则：审核件要一张判定矩阵，不能一条条起进程。
 
     prefix 用来隔开同一次审核里的两轮文件；cache_dir 给第二轮一个独立观察缓存，
@@ -357,9 +514,10 @@ def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_
                       encoding="utf-8")
     out = workdir / f"{prefix}out.jsonl"
     gaps_path = workdir / f"{prefix}gaps.jsonl"
+    obs_path = workdir / f"{prefix}observed.jsonl"
     cmd = [sys.executable, "-B", str(POLICY / "app.py"), "infer",
            "--input", str(inputs), "--artifacts", str(ARTIFACTS),
-           "--out", str(out), "--gaps", str(gaps_path)]
+           "--out", str(out), "--gaps", str(gaps_path), "--obs", str(obs_path)]
     if facts:
         uids = {t["audit_unit_id"] for t in tasks}
         records = []
@@ -384,9 +542,15 @@ def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_
     env.setdefault("O2_OBSERVE_CONCURRENCY", "8")
     # 让引擎把每次识图的用量记进同一本账，才能回答“这次审核花了多少”
     env.setdefault("O2_USAGE_FILE", str(ROOT / "var" / "model_usage.jsonl"))
+    env["O2_PLUGIN_ROLE"] = plugin_role
+    if plugin_tenant:
+        env["O2_PLUGIN_TENANT"] = plugin_tenant
     # 单次识图超时收紧：不能让一条卡住的请求把整单拖到 900s 上限
     env.setdefault("O2_OBSERVE_TIMEOUT", "60")
-    if cache_dir is not None:
+    if fresh:
+        # 终审不复用任何旧观察：同一张图也重新识一遍
+        env["O2_OBSERVE_CACHE"] = "off"
+    elif cache_dir is not None:
         # 独立观察缓存：二次意见不许复用第一轮的观察结果
         env["O2_OBSERVE_CACHE"] = str(cache_dir)
     started = time.time()
@@ -400,6 +564,25 @@ def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_
     if gaps_path.is_file():
         gaps = [json.loads(x) for x in gaps_path.read_text(encoding="utf-8").splitlines() if x.strip()]
     return rows, gaps, elapsed
+
+
+def _observed_for(case_id, detail):
+    """最近一次跑出来的结构化读数：给“AI 读到的，点一下确认”用。"""
+    runs = detail.get("runs") or []
+    for run in reversed(runs):
+        path = case_store.CASES / case_id / "runs" / str(run.get("run_id")) / "observed.jsonl"
+        if not path.is_file():
+            continue
+        rows = []
+        try:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    rows.append(json.loads(line))
+        except (OSError, ValueError):
+            continue
+        if any(r.get("facts") for r in rows):
+            return {"run_id": run.get("run_id"), "at": run.get("at"), "rules": rows}
+    return {"run_id": None, "rules": []}
 
 
 def _case_materials(case):
@@ -431,11 +614,15 @@ def route_rules(declaration, rule_ids=None):
     if rule_ids:
         # 既接受 "B001@3.0" 精确版本，也接受 "B001" 表示该规则的全部版本
         selected = {k for k in POLICIES if k in rule_ids or k.split("@")[0] in rule_ids}
+    active = _active_versions()
     rows = []
     for key, policy in sorted(POLICIES.items()):
         if selected is not None and key not in selected:
             continue
         rid = policy.get("rule_id")
+        if selected is None and active.get(rid) and key.split("@", 1)[1] != active[rid]:
+            # 同一规则有多版本时，只跑活动指针指向的那一版（激活/回滚直接影响推理）
+            continue
         state = _applies(policy, declaration or {})
         rows.append({"key": key, "rule_id": rid,
                      "rule_version": str(policy.get("rule_version")), "state": state})
@@ -468,11 +655,107 @@ def _applies(policy, declaration):
     return "unknown" if unknown else "applicable"
 
 
+def handle_route(body):
+    """提交前的规则路由预览：只按申报条件筛规则，不读图、不调模型、不碰参考答案。"""
+    declaration = dict(body.get("metadata") or {})
+    routed = route_rules(declaration)
+    applicable = [r for r in routed if r["state"] == "applicable"]
+    keys = [r["key"] for r in applicable]
+    truncated = False
+    if len(keys) > 12:
+        base = [k for k in keys if k.startswith("B001")]
+        rest = sorted(k for k in keys if not k.startswith("B001"))
+        keys = (base[-1:] if base else []) + rest[:12 - (1 if base else 0)]
+        truncated = True
+    missing = [f for f in ("market", "category", "power_mode", "declared_model", "package_longest_edge_mm")
+               if declaration.get(f) in (None, "")]
+    return 200, {
+        "ok": True, "schema": "route-1",
+        "applicable": len(applicable),
+        "not_applicable": sum(1 for r in routed if r["state"] == "not_applicable"),
+        "unknown": sum(1 for r in routed if r["state"] == "unknown"),
+        "planned": keys,
+        "truncated": truncated,
+        "missing": missing,
+        "declaration_ready": bool(declaration) and not missing,
+    }
+
+
+STATUS_CN = {
+    "need_material": "需要补材料",
+    "need_fix": "需要修改商品或包装",
+    "need_retry": "系统暂时无法完成",
+    "partial": "已完成部分检查",
+    "pass": "通过",
+}
+
+
+def _status_view(rows, gaps, coverage, precheck):
+    """把矩阵压成一句“现在怎么处理”。四种失败情形分开，别都写成“没过”。"""
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    labels = {r.get("label") for r in rows if r.get("label")}
+    errors = [r for r in rows if r.get("execution_status") == "error" or not r.get("label")]
+    todo = (precheck or {}).get("tasks") or []
+    blocking = [t for t in todo if t.get("blocking")]
+    truncated = bool((coverage or {}).get("truncated"))
+    unrouted = int((coverage or {}).get("unknown_rules") or 0)
+    first = blocking[0] if blocking else (todo[0] if todo else None)
+    base = {"counts": {"pass": 0, "reject": 0, "ambiguous": 0, "error": len(errors)},
+            "coverage": coverage, "first": first}
+    for r in rows:
+        if r.get("label") == "pass" and r.get("applicability") == "not_applicable":
+            continue
+        if r.get("label") in base["counts"]:
+            base["counts"][r["label"]] += 1
+    if errors and len(errors) == len(rows):
+        return {**base, "code": "need_retry", "title": STATUS_CN["need_retry"],
+                "action": "材料已保留，点「重试」再跑一次；不用重传。",
+                "primary": "retry", "partial": False}
+    if errors:
+        return {**base, "code": "partial", "title": STATUS_CN["partial"],
+                "action": "有 %d 条没跑出结论（系统侧），其余 %d 条已出结果。" % (len(errors), len(rows) - len(errors)),
+                "primary": "retry", "partial": True}
+    if blocking or (gaps and any((g.get("gap") or {}).get("can_resolve") for g in gaps)):
+        item = first or {}
+        return {**base, "code": "need_material", "title": STATUS_CN["need_material"],
+                "action": ("还差：%s" % (item.get("action") or "补一张能看清关键信息的实拍图")),
+                "detail": item.get("hint") or item.get("why") or "",
+                "primary": "upload", "partial": truncated}
+    if base["counts"]["reject"]:
+        return {**base, "code": "need_fix", "title": STATUS_CN["need_fix"],
+                "action": "有 %d 条要求没有被满足，按「查看审核依据」里的理由改商品或包装。" % base["counts"]["reject"],
+                "primary": "detail", "partial": truncated}
+    if truncated or unrouted or base["counts"]["ambiguous"]:
+        return {**base, "code": "partial", "title": STATUS_CN["partial"],
+                "action": ("这次只跑了首批 %s 条（共 %s 条适用），还有 %s 条没检查。"
+                           % ((coverage or {}).get("ran", "?"), (coverage or {}).get("applicable", "?"),
+                              max(0, int((coverage or {}).get("applicable") or 0) - int((coverage or {}).get("ran") or 0)) + unrouted)
+                          if truncated or unrouted else
+                          "有 %d 条证据不足，补齐后可重判。" % base["counts"]["ambiguous"]),
+                "primary": "detail", "partial": True}
+    return {**base, "code": "pass", "title": STATUS_CN["pass"],
+            "action": "全部适用要求满足；如平台要求抽检，直接进入人工复核。",
+            "primary": "none", "partial": False}
+
+
 def handle_case_audit(body):
     """对一张审核件跑判定矩阵：不传 rule_ids 就按申报条件自动路由。"""
     case_id = body.get("case_id")
     if not case_id:
         return 400, {"ok": False, "error": "缺少 case_id"}
+    added = []
+    if body.get("materials"):
+        try:
+            mats, notes = ingest.expand_materials(body["materials"])
+            added = case_store.append_materials(case_id, mats)
+            if added:
+                case_store.log_event(case_id, "materials_added",
+                                     count=len(added),
+                                     role=(added[0].get("role") if added else ""))
+        except ValueError as err:
+            return 400, {"ok": False, "error": str(err)[:200]}
+        except KeyError:
+            return 404, {"ok": False, "error": f"没有该审核件：{case_id}"}
     try:
         case, home = case_store.load(case_id)
     except KeyError:
@@ -490,7 +773,8 @@ def handle_case_audit(body):
     # 一次把 62 条全跑等于一张图重复识图几十次，钱和时间都不该这么花。
     # 要全量矩阵显式传 all=true，返回里会标明截断。
     all_rules = bool(body.get("all"))
-    coverage = {"applicable": len(keys), "ran": len(keys), "truncated": False}
+    coverage = {"applicable": len(keys), "ran": len(keys), "truncated": False,
+                "fresh": bool(body.get("fresh", True) is not False)}
     if not requested and not all_rules and len(keys) > 12:
         base = [k for k in keys if k.startswith("B001")]
         rest = sorted(k for k in keys if not k.startswith("B001"))
@@ -510,7 +794,11 @@ def handle_case_audit(body):
                       "metadata": case.get("declaration") or {},
                       "materials": materials})
     started = time.time()
-    rows, gaps, elapsed = run_infer_batch(tasks, workdir, case_id, run_id)
+    fresh = body.get("fresh", True) is not False
+    rows, gaps, elapsed = run_infer_batch(
+        tasks, workdir, case_id, run_id,
+        plugin_role="merchant" if case.get("channel") == "merchant" else "platform",
+        fresh=fresh)
     per_rule = {}
     for row in rows:
         key = f"{row.get('rule_id')}@{row.get('rule_version')}"
@@ -522,7 +810,9 @@ def handle_case_audit(body):
     if strict:
         second_dir = workdir / "obs_pass2"
         rows2, _gaps2, elapsed2 = run_infer_batch(
-            tasks, workdir, case_id, run_id, prefix="pass2-", cache_dir=second_dir)
+            tasks, workdir, case_id, run_id, prefix="pass2-", cache_dir=second_dir,
+            plugin_role="merchant" if case.get("channel") == "merchant" else "platform",
+            fresh=False)
         second = {}
         for row in rows2:
             second[f"{row.get('rule_id')}@{row.get('rule_version')}"] = row
@@ -558,6 +848,27 @@ def handle_case_audit(body):
                                              f"{first_label} / {second_label}），需要更清晰的证据或人工复核。"}})
         self_check = {"enabled": True, "checked": len(per_rule),
                       "unstable": unstable, "ms": elapsed2}
+    # 只重跑受影响规则：把这次几条的结果并回上一次完整运行，矩阵不留“半张”。
+    # 商家改完材料点一下，只花这几条的识图钱，不必整单重跑。
+    if requested and body.get("merge") and case.get("latest"):
+        prev_run = case["latest"].get("run_id")
+        prev_rows = []
+        try:
+            prev_file = case_store.run_dir(case_id, prev_run) / "prediction.jsonl"
+            prev_rows = [json.loads(x) for x in
+                         prev_file.read_text(encoding="utf-8").splitlines() if x.strip()]
+        except Exception:  # noqa: BLE001
+            prev_rows = []
+        kept = [r for r in prev_rows
+                if f"{r.get('rule_id')}@{r.get('rule_version')}" not in per_rule]
+        rows = kept + rows
+        per_rule = {f"{r.get('rule_id')}@{r.get('rule_version')}": r for r in rows}
+        kept_gaps = [g for g in (case["latest"].get("gaps") or [])
+                     if isinstance(g, dict)
+                     and f"{g.get('rule_id')}@{g.get('rule_version')}" not in per_rule]
+        gaps = kept_gaps + [g for g in gaps if isinstance(g, dict)]
+        keys = sorted(per_rule)
+        coverage.update({"merged": True, "rerun": len(per_rule)})
     gaps = [g for g in gaps if isinstance(g, dict)]
     gap_by_rule = gaps
     usage = _usage_for(run_id)
@@ -566,6 +877,13 @@ def handle_case_audit(body):
     merged_rows = [per_rule.get(f"{r.get('rule_id')}@{r.get('rule_version')}", r) for r in rows]
     case = case_store.add_run(case_id, run_id, merged_rows, per_rule, gap_by_rule,
                               MANIFEST.get("observe_mode"), elapsed + self_check["ms"], usage)
+    try:
+        case_store.log_event(case_id, "audited", run_id=run_id, rules=len(per_rule),
+                             gaps=len(gap_by_rule), rerun=bool(requested),
+                             added_materials=len(added),
+                             status=case.get("status"))
+    except Exception:  # 事件写失败不影响结论
+        pass
     matrix = []
     for key in keys:
         row = per_rule.get(key) or {}
@@ -585,6 +903,7 @@ def handle_case_audit(body):
                  "gaps": gap_by_rule, "usage": usage, "precheck": pre,
                  "tasks": pre.get("tasks") or [],
                  "todo": precheck.merge_tasks(pre, gap_by_rule),
+                 "status_view": _status_view(merged_rows, gap_by_rule, coverage, pre),
                  "ms": elapsed + self_check["ms"],
                  "observe_mode": MANIFEST.get("observe_mode")}
 
@@ -901,8 +1220,10 @@ def handle_audit(body):
     attach_context(task, materials)
     facts = body.get("facts")
     evidence = remap_evidence(body.get("evidence") or [], materials_in)
-    rows, gaps, elapsed = run_infer_batch([task], workdir, case_id, run_id,
-                                          facts=facts, evidence=evidence)
+    rows, gaps, elapsed = run_infer_batch(
+        [task], workdir, case_id, run_id, facts=facts, evidence=evidence,
+        plugin_role="merchant" if case.get("channel") == "merchant" else "platform",
+        fresh=body.get("fresh", True) is not False)
     if not rows:
         raise RuntimeError("infer 没有返回预测")
     row = rows[0]
@@ -988,6 +1309,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "config": push_config()})
         if path == "/api/policy/builds":
             return self._send(200, build_manifest())
+        if path == "/api/activation":
+            return self._send(200, activation_payload())
         if path == "/api/registry":
             query = urlparse(self.path).query
             role = "merchant" if "role=merchant" in query else "platform"
@@ -1073,7 +1396,14 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/cases/"):
             case_id = path[len("/api/cases/"):]
             try:
-                return self._send(200, {"ok": True, "case": case_store.detail(case_id)})
+                detail = case_store.detail(case_id)
+                try:
+                    detail["shot_cards"] = shot_guide.cards(detail)
+                    detail["events"] = case_store.events(case_id)[-20:]
+                except Exception:
+                    detail["shot_cards"] = []
+                detail["observed"] = _observed_for(case_id, detail)
+                return self._send(200, {"ok": True, "case": detail})
             except KeyError as err:
                 return self._send(404, {"ok": False, "error": str(err)[:200]})
         if path == "/api/gaps":
@@ -1090,6 +1420,15 @@ class Handler(BaseHTTPRequestHandler):
                     include_test=(_gq("include_test") != "0")))
             except Exception as err:
                 return self._send(500, {"ok": False, "error": str(err)[:400]})
+        if path == "/api/ops/metrics":
+            query = urlparse(self.path).query
+            channel = "merchant" if "role=merchant" in query else ""
+            try:
+                return self._send(200, case_store.ops_metrics(
+                    channel=channel,
+                    include_test=("include_test=1" in query)))
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:300]})
         if path == "/api/metrics":
             try:
                 payload = dashboard.metrics()
@@ -1140,6 +1479,18 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length) or b"{}")
         except ValueError:
             return self._send(400, {"ok": False, "error": "请求不是合法 JSON"})
+        if path == "/api/activation/activate":
+            try:
+                code, payload = activation_activate(body)
+            except Exception as err:
+                code, payload = 500, {"ok": False, "error": str(err)[:400]}
+            return self._send(code, payload)
+        if path == "/api/activation/rollback":
+            try:
+                code, payload = activation_rollback(body)
+            except Exception as err:
+                code, payload = 500, {"ok": False, "error": str(err)[:400]}
+            return self._send(code, payload)
         if path == "/api/policy/evaluate":
             try:
                 code, payload = handle_evaluate(body)
@@ -1175,6 +1526,32 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"ok": False, "error": str(err)[:300]})
             except Exception as err:
                 return self._send(502, {"ok": False, "error": f"连接失败：{type(err).__name__} {str(err)[:200]}"})
+        if path == "/api/route":
+            try:
+                meta = body.get("metadata") or {}
+                routed = route_rules(meta)
+                applicable = [r["key"] for r in routed if r["state"] == "applicable"]
+                missing = [k for k in ("market", "category", "power_mode", "declared_model")
+                           if not meta.get(k)]
+                planned = applicable
+                truncated = False
+                if len(planned) > 12:
+                    base = [k for k in planned if k.startswith("B001")]
+                    rest = sorted(k for k in planned if not k.startswith("B001"))
+                    planned = (base[-1:] if base else []) + rest[:12 - (1 if base else 0)]
+                    truncated = True
+                return self._send(200, {
+                    "ok": True,
+                    "declaration_ready": not missing,
+                    "missing": missing,
+                    "applicable": len(applicable),
+                    "not_applicable": sum(1 for r in routed if r["state"] == "not_applicable"),
+                    "unknown": sum(1 for r in routed if r["state"] == "unknown"),
+                    "planned": planned,
+                    "truncated": truncated,
+                })
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:300]})
         if path == "/api/declaration/parse":
             try:
                 raw = base64.b64decode(body.get("bytes") or "")
@@ -1233,8 +1610,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/gaps/feedback":
             try:
                 path_out, count = gap_ledger.export_feedback()
-                return self._send(200, {"ok": True, "items": count,
-                                        "path": str(path_out.relative_to(ROOT))})
+                try:
+                    content = json.loads(path_out.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    content = {}
+                return self._send(200, {"ok": True, "items": count, "filename": path_out.name,
+                                        "path": str(path_out.relative_to(ROOT)), "content": content})
             except Exception as err:
                 return self._send(500, {"ok": False, "error": str(err)[:400]})
         if path == "/api/cases":
@@ -1312,6 +1693,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/precheck":
             try:
                 code, payload = handle_precheck(body)
+            except Exception as err:
+                code, payload = 500, {"ok": False, "error": str(err)[:300]}
+            return self._send(code, payload)
+        if path == "/api/route":
+            try:
+                code, payload = handle_route(body)
             except Exception as err:
                 code, payload = 500, {"ok": False, "error": str(err)[:300]}
             return self._send(code, payload)

@@ -138,6 +138,23 @@ tr:hover td{background:#fcfcfc}
 .res-empty{border:1px dashed var(--line2);padding:70px 24px;text-align:center;color:#b0b0b0;font-size:12.5px;line-height:1.9}
 
 /* 结论 */
+/* AI 读到：结果页第一屏讲清“读到了什么、哪张拍不清” */
+.ai-read{margin:0 0 12px;border:1px solid #e9e5ff;border-radius:14px;background:linear-gradient(180deg,#faf9ff,#fff);padding:14px 16px}
+.ai-read .ar-hd{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.ai-read .ar-hd .ttl{font-size:13.5px;font-weight:650;color:#4b3fd6}
+.ai-read .ar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.ai-read .ar-cell{background:#fff;border:1px solid #eceaf7;border-radius:10px;padding:10px 12px}
+.ai-read .ar-cell .k{font-size:11px;color:#8d8aa8;display:block}
+.ai-read .ar-cell b{display:block;font-size:15px;color:#1f2233;margin:2px 0 3px}
+.ai-read .ar-cell .src{font-size:10.5px;color:#a8a5bd}
+.ai-read .ar-cell.miss b{color:#c2410c;font-size:13px}
+.ai-read .ar-bad{margin-top:10px;background:#fff8ec;border:1px solid #f6e2c0;border-radius:10px;padding:10px 12px}
+.ai-read .bad-row{display:flex;gap:10px;align-items:flex-start}
+.ai-read .bad-row img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #eadfc8;flex:0 0 64px}
+.ai-read .bad-row b{display:block;font-size:12.5px;color:#8a5a12}
+.ai-read .bad-row span{font-size:12px;color:#6b6255}
+.ai-read .ar-ok{margin-top:8px;font-size:12px;color:#0f766e}
+
 .verdict{background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--ink);padding:20px 22px}
 .verdict.pass{border-left-color:var(--pass)}
 .verdict.reject{border-left-color:var(--reject)}
@@ -945,6 +962,34 @@ tr.rule-detail>td{padding:0!important;background:#fbfcff}
 .pchk-task .w{font-size:11.5px;color:var(--muted2);margin-top:3px;line-height:1.6}
 .pchk-task .r{font-size:10.5px;color:var(--muted);margin-top:4px;word-break:break-all}
 .pchk-empty{font-size:12px;color:var(--muted2);line-height:1.7}
+.fld-err{display:none;font-size:11.5px;color:#b23a1f;margin-top:4px;line-height:1.5}
+.fld.invalid .fld-err{display:block}
+.fld.invalid input,.fld.invalid select{border-color:#e0a08e;background:#fff7f4}
+.status-hero{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px;background:var(--paper)}
+.status-hero.warn{border-left:4px solid var(--amb);background:#fff9ee}
+.status-hero.bad{border-left:4px solid #d14b2f;background:#fff5f1}
+.status-hero.err{border-left:4px solid #8a6a12;background:#fffdf3}
+.status-hero.ok{border-left:4px solid var(--pass);background:#f4fbf6}
+.sh-code{font-size:11px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.sh-act{font-size:15px;font-weight:600;margin-top:6px;line-height:1.55}
+.sh-detail{font-size:12px;color:var(--muted2);margin-top:6px;line-height:1.7}
+.sh-foot{display:flex;align-items:center;gap:10px;margin-top:10px}
+.sh-foot .note{flex:1}
+.status-hero .primary{flex:0 0 auto}
+#d-drop.pulse{box-shadow:0 0 0 3px var(--accent-soft);border-color:var(--accent)}
+.d-example{font-size:11.5px;color:var(--muted2);margin-top:8px;line-height:1.7}
+.d-example b{color:var(--ink);font-weight:600}
+.presum{border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-top:10px;background:var(--mist)}
+.presum .r{font-size:12.5px;line-height:1.7}
+.presum .chip2{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:11.5px;background:var(--paper);margin:4px 6px 0 0}
+.presum .chip2 img{width:26px;height:26px;object-fit:cover;border-radius:6px}
+@media (max-width:640px){
+  .desk{display:block}
+  .status-hero .sh-foot{flex-wrap:wrap}
+  .status-hero .primary{width:100%}
+  #d-run{position:sticky;bottom:10px;width:100%;z-index:5}
+  .pchk-task{grid-template-columns:minmax(0,1fr)}
+}
 .desk-quality-summary{margin-top:12px}
 .desk-quality-summary h2{margin:0;font-size:16px}
 .desk-quality-metrics{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;font-size:14px;color:var(--muted2);line-height:1.5}
@@ -1099,7 +1144,7 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
         <div id="d-service" class="note" role="status"></div>
         <div class="row" style="gap:8px;margin-top:8px">
           <button class="sm" id="mb-toggle" onclick="openBatchBox()">批量审核已提交的件</button>
-          <span class="note">勾多件重跑，或一次传多件新件；就在这一页</span>
+          <span class="note">多件重跑 / 传新件</span>
         </div>
       </div>
 
@@ -1116,15 +1161,17 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
           </div>
 
           <div class="card">
-            <div class="card-hd"><span class="ttl">材料</span><span class="note" id="d-count">未上传</span></div>
-            <div class="drop" id="d-drop">
+            <div class="card-hd"><span class="ttl" id="d-photo-title">上传包装实拍图和证明文件</span><span class="note" id="d-count">未上传</span></div>
+            <div class="drop" id="d-drop" role="button" tabindex="0" aria-label="上传包装实拍图和证明文件">
               <div class="big">＋</div>
               <div class="m">选文件，或拖到这里</div>
-              <div class="s">图片 / PDF / ZIP 压缩包；压缩包和 PDF 会在服务端展开成图片</div>
+              <div class="s">图片 / PDF / ZIP；可一次传多张，同一件合并出一个结论</div>
             </div>
+            <div class="d-example">什么算材料：<b>包装实拍图</b>（整面、四边不裁切）· <b>证明文件</b>（整页、含型号与有效期）。拍不清就重拍，系统会先做一遍材料体检。</div>
             <input type="file" id="d-file" accept="image/png,image/jpeg,image/webp,application/pdf,application/zip,.pdf,.zip,.heic" multiple class="hide">
             <div class="note" id="d-intake-note" data-keep="1" style="margin-top:10px">多张图合并成一件</div>
             <div class="thumbs" id="d-thumbs"></div>
+            <div class="presum hide" id="d-presum"></div>
           </div>
 
           <div class="card" id="card-decl">
@@ -1148,13 +1195,13 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
                 <div class="fld"><label>类别</label><input type="text" id="f-category" placeholder="桌面灯"></div>
                 <div class="fld"><label>供电方式</label><input type="text" id="f-power" placeholder="可充电"></div>
                 <div class="fld"><label>申报型号</label><input type="text" id="f-model" placeholder="QL-DL2024A"></div>
-                <div class="fld"><label>包装最长边 mm</label><input type="number" id="f-edge" placeholder="90"></div>
+                <div class="fld" id="fld-edge"><label for="f-edge">包装最长边 mm</label><input type="number" id="f-edge" placeholder="90" min="1" step="1" inputmode="numeric"><div class="fld-err" id="err-edge"></div></div>
               </div>
               <div class="fld" id="d-meta-json">
                 <label for="f-meta">规则申报字段（JSON）</label>
                 <textarea id="f-meta" spellcheck="false"></textarea>
               </div>
-              <input type="date" id="f-date">
+              <div class="fld" id="fld-date"><label for="f-date">审核基准日期</label><input type="date" id="f-date"><div class="fld-err" id="err-date"></div></div>
               <button class="sm" id="d-fill">填入示例</button>
             </div>
           </div>
@@ -1202,11 +1249,11 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
             <div class="row" style="gap:18px;flex-wrap:wrap;margin:2px 0 10px">
               <div class="row" style="gap:8px">
                 <button type="button" class="sw" id="sw-evidence" style="padding:0" role="switch" aria-checked="false" aria-label="证据依据插件" disabled><i aria-hidden="true"></i></button>
-                <b style="font-size:13px">证据依据</b><span class="note">结论里给规则依据与图片证据</span>
+                <b style="font-size:13px">证据依据</b><span class="note">给依据与证据</span>
               </div>
               <div class="row" style="gap:8px">
                 <button type="button" class="sw" id="sw-quality" style="padding:0" role="switch" aria-checked="false" aria-label="结论质量插件" disabled><i aria-hidden="true"></i></button>
-                <b style="font-size:13px">结论质量</b><span class="note">公开集评估里出 A / M / U / Q</span>
+                <b style="font-size:13px">结论质量</b><span class="note">出 A / M / U / Q</span>
               </div>
             </div>
             <div class="row" style="gap:10px;margin-top:2px;align-items:center">
@@ -1231,7 +1278,7 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
         <summary>批量审核：勾多件重跑，或一次传多件新件</summary>
         <div class="card" id="card-mbatch" style="margin-top:10px">
           <div class="card-hd"><span class="ttl">待处理的件</span>
-            <span class="note" id="mb-hint">勾多件一次重跑，结论写回件里</span>
+            <span class="note" id="mb-hint"></span>
             <span class="grow"></span>
             <button class="sm" id="mb-all">全选</button>
             <button class="sm" id="mb-new">＋ 传新件</button>
@@ -1639,6 +1686,35 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
       </div>
     </section>
 
+
+    <section id="view-release" class="hide">
+      <div class="page-hd">
+        <h1>激活与回滚</h1>
+        <div class="sub">对外生效的是哪一份规则产物、它从哪个版本上来、能不能退回去 —— 三件事在这一页说完。</div>
+      </div>
+      <div class="kpis" id="rel-kpi"></div>
+      <div class="card" style="padding:0">
+        <div class="row" style="padding:14px 16px 10px">
+          <div><strong style="font-size:13.5px">规则 · 活动版本 · 候选</strong>
+            <div class="note" style="margin-top:3px">审核只跑“当前活动”那一版；候选要人点激活才生效。</div></div>
+          <span class="grow"></span>
+          <button class="sm" id="rel-fold" onclick="toggleRelFold()">展开全部</button>
+        </div>
+        <table>
+          <thead><tr><th style="width:76px">规则</th><th style="width:215px">当前活动</th><th style="width:215px">候选</th><th style="width:96px">回滚点</th><th style="width:180px">操作</th></tr></thead>
+          <tbody id="rel-rows"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="row" style="margin-bottom:10px"><strong style="font-size:13.5px">激活前门禁</strong><span class="note">任何一条不过就只留在候选，不切指针</span></div>
+        <div id="rel-gate"></div>
+      </div>
+      <div class="card" style="padding:0">
+        <div class="row" style="padding:14px 16px 8px"><strong style="font-size:13.5px">操作记录</strong><span class="note">每次激活/回滚都留 hash、操作人和结果，可对账</span></div>
+        <div id="rel-hist" style="padding:0 16px 14px"></div>
+      </div>
+      <div class="card hide" id="rel-confirm"></div>
+    </section>
     <section id="view-detail" class="hide">
       <div class="page-hd">
         <h1>审核详情</h1>
@@ -2065,8 +2141,166 @@ function downloadPredsCsv(){
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
+
+/* ---------- 激活与回滚 ---------- */
+let ACT = null, ACT_FOLD = true, ACT_PENDING = null;
+
+async function actApi(path, body){
+  const opt = body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : undefined;
+  const r = await fetch("/api/activation" + (path || ""), opt);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || "激活服务请求失败");
+  return data;
+}
+function relShort(h){ return h ? h.slice(0, 8) + "…" : "—"; }
+function relTime(t){ return t ? t.replace("T", " ").slice(5) : "初始加载"; }
+
+async function loadActivation(force){
+  if (!ACT || force) ACT = await actApi("", null);
+  return ACT;
+}
+
+function relRowHtml(r){
+  const a = r.active || {};
+  const cand = (r.candidates || [])[0];
+  const rollbackReady = r.baseline && r.baseline !== a.version;
+  return `<tr>
+    <td><strong>${r.rule}</strong></td>
+    <td><span class="tag" style="background:#e9f8f2;color:#0e9a6a;border-color:#c8ecdd">v${a.version}</span>
+        <div class="note" style="margin-top:3px">${relShort(a.sha256)} · ${relTime(a.at)}</div></td>
+    <td>${cand ? `<span class="tag" style="background:#f0ecff;color:#6a4cf5;border-color:#ded2ff">v${cand.version}</span>
+        <div class="note" style="margin-top:3px">${relShort(cand.sha256)} · ${cand.artifact_version || ""}</div>` : `<span class="note">无候选</span>`}</td>
+    <td>${rollbackReady ? `<span class="note">v${r.baseline}</span>` : `<span class="note">同一版</span>`}</td>
+    <td>${cand ? `<button class="primary sm" onclick="relAskActivate('${r.rule}','${cand.version}')">激活候选</button>` : ""}
+        ${rollbackReady ? `<button class="sm" onclick="relRollback('${r.rule}')">退回 v${r.baseline}</button>` : (cand ? "" : `<span class="note">—</span>`)}</td>
+  </tr>`;
+}
+
+function renderRelRows(){
+  if (!ACT) return;
+  const withCand = ACT.rows.filter(r => (r.candidates || []).length);
+  const rest = ACT.rows.filter(r => !(r.candidates || []).length);
+  const shown = withCand.concat(ACT_FOLD ? rest.slice(0, 8) : rest);
+  $("#rel-rows").innerHTML = shown.map(relRowHtml).join("") ||
+    `<tr><td colspan="5" class="note" style="padding:14px 16px">没有可切换的规则</td></tr>`;
+  const hidden = rest.length - (ACT_FOLD ? Math.min(8, rest.length) : rest.length);
+  const btn = $("#rel-fold");
+  if (btn) {
+    btn.textContent = ACT_FOLD ? `展开全部 ${ACT.rows.length} 条` : "收起";
+    btn.classList.toggle("hide", rest.length <= 8);
+  }
+  if (hidden > 0) {
+    $("#rel-rows").insertAdjacentHTML("beforeend",
+      `<tr><td colspan="5" class="note" style="padding:10px 16px">还有 ${hidden} 条与活动版本一致、无候选，已折叠。点「展开全部」看完整指针。</td></tr>`);
+  }
+}
+
+function toggleRelFold(){ ACT_FOLD = !ACT_FOLD; renderRelRows(); }
+
+function renderRelKpi(){
+  if (!ACT) return;
+  const last = (ACT.history || []).slice().reverse().find(h => h.action === "rollback");
+  const candCount = ACT.candidate_count;
+  $("#rel-kpi").innerHTML = `
+    <div class="kpi"><div class="l">当前活动规则</div><div class="v">${ACT.active_count}</div><div class="s">每条规则一个活动版本指针</div></div>
+    <div class="kpi"><div class="l">候选待激活</div><div class="v">${candCount}</div><div class="s">${candCount ? "构建完成、等人点激活" : "没有待激活候选"}</div></div>
+    <div class="kpi"><div class="l">最近一次回滚</div><div class="v" style="font-size:16px">${last ? relTime(last.at) : "未发生"}</div><div class="s">${last ? `${last.rule} v${last.from} → v${last.to}` : "激活后可一键退回"}</div></div>
+    <div class="kpi"><div class="l">激活门禁</div><div class="v" style="font-size:16px">${candCount ? "1 项待确认" : "无待办"}</div><div class="s">${candCount ? "点激活后在下方确认区过门禁" : "当前无需切换"}</div></div>`;
+}
+
+function renderRelGate(){
+  if (!ACT) return;
+  const withCand = ACT.rows.filter(r => (r.candidates || []).length);
+  const depOk = ACT.active_count > 0;
+  const coexist = ACT.rows.every(r => (r.candidates || []).every(c => c.sha256));
+  const shaOk = ACT.rows.every(r => r.active && r.active.sha256);
+  const rbOk = withCand.every(r => r.baseline);
+  const items = [
+    ["产物可加载、依赖可解析", depOk, `${ACT.active_count} 条规则全部指到已构建产物`],
+    ["候选与活动版本共存", coexist, withCand.length ? `${withCand.map(r => r.rule + " v" + r.active.version + "/v" + r.candidates[0].version).join("、")} 同时在库` : "无候选，跳过"],
+    ["规则正文 SHA 与产物一致", shaOk, "每行的 sha256 由产物现算，改动会立刻对不上"],
+    ["回滚点就绪", rbOk, withCand.length ? withCand.map(r => r.rule + " 记录回滚点 v" + r.baseline + (r.baseline === r.active.version ? "（当前就在这版）" : "")).join("、") : "无候选，跳过"],
+    ["审核绑定活动指针", depOk, "路由只跑活动版本，切了指针下一件就用新产物"]
+  ];
+  $("#rel-gate").innerHTML = items.map(([t, ok, d]) => `
+    <div class="row" style="gap:8px;padding:7px 0;border-bottom:1px dashed var(--line)">
+      <span style="color:${ok ? "#0e9a6a" : "#b54708"};font-weight:600">${ok ? "✓" : "!"}</span>
+      <span style="font-size:12.5px;min-width:190px">${t}</span>
+      <span class="note">${d}</span>
+    </div>`).join("");
+}
+
+function renderRelHist(){
+  if (!ACT) return;
+  const hist = (ACT.history || []).slice().reverse().slice(0, 12);
+  $("#rel-hist").innerHTML = hist.length ? hist.map(h => `
+    <div class="row" style="gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)">
+      <span class="note" style="min-width:92px">${h.at ? h.at.replace("T", " ").slice(5) : ""}</span>
+      <span class="tag" style="background:${h.action === "rollback" ? "#fef4e6" : "#e9f8f2"};
+            color:${h.action === "rollback" ? "#b54708" : "#0e9a6a"};
+            border-color:${h.action === "rollback" ? "#f7ddb9" : "#c8ecdd"}">${h.action === "rollback" ? "回滚" : "激活"}</span>
+      <span style="font-size:12.5px">${h.rule} v${h.from} → v${h.to}</span>
+      <span class="note">${relShort(h.to_sha)}${h.reason ? " · " + h.reason : ""} · ${h.by || ""}</span>
+    </div>`).join("") : `<div class="note" style="padding:10px 0">还没有激活记录：初始指针直接取已构建产物，切一次才会出现日志。</div>`;
+}
+
+function relAskActivate(rule, ver){
+  const row = ACT.rows.find(r => r.rule === rule);
+  const cand = row && row.candidates.find(c => c.version === ver);
+  ACT_PENDING = {rule, ver, from: row.active.version, sha: cand ? cand.sha256 : ""};
+  const box = $("#rel-confirm");
+  box.classList.remove("hide");
+  box.innerHTML = `
+    <div class="row" style="margin-bottom:8px"><strong style="font-size:13.5px">点了激活会发生什么</strong>
+      <span class="note">先看清再确认，确认后写一条 trace</span></div>
+    <div class="note" style="line-height:2">
+      1. 活动指针 ${rule} v${ACT_PENDING.from} 切成 ${rule} v${ver}（${relShort(ACT_PENDING.sha)}）；<br>
+      2. 下一件审核起用新产物，历史件保持原结论、不重算；<br>
+      3. 不满意随时点「退回 v${row.baseline}」，回滚也记一条账。
+    </div>
+    <div class="row" style="margin-top:10px;justify-content:flex-end">
+      <button class="sm" onclick="relCancel()">取消</button>
+      <button class="primary" onclick="relConfirmActivate()">确认激活（记一条 trace）</button>
+    </div>`;
+  box.scrollIntoView({behavior: "smooth", block: "nearest"});
+}
+function relCancel(){ ACT_PENDING = null; $("#rel-confirm").classList.add("hide"); }
+
+async function relConfirmActivate(){
+  if (!ACT_PENDING) return;
+  const p = ACT_PENDING;
+  try {
+    const d = await actApi("/activate", {rule: p.rule, version: p.ver, by: ROLE || "platform"});
+    ACT = d.payload;
+    toast(`${p.rule} 已切到 v${p.ver}：下一件审核起用新产物`);
+  } catch (err) { toast(err.message || "激活失败"); }
+  ACT_PENDING = null; $("#rel-confirm").classList.add("hide");
+  renderReleaseBody();
+}
+
+async function relRollback(rule){
+  try {
+    const d = await actApi("/rollback", {rule, by: ROLE || "platform"});
+    ACT = d.payload;
+    toast(`${rule} 已退回 v${d.to}（${relShort(d.sha256)}）`);
+  } catch (err) { toast(err.message || "回滚失败"); }
+  renderReleaseBody();
+}
+
+function renderReleaseBody(){
+  renderRelKpi(); renderRelRows(); renderRelGate(); renderRelHist();
+}
+async function renderRelease(){
+  try { await loadActivation(!ACT); } catch (err) {
+    $("#rel-kpi").innerHTML = ""; $("#rel-rows").innerHTML =
+      `<tr><td colspan="5" class="note" style="padding:14px 16px">${err.message || "激活服务不可用"}</td></tr>`;
+    return;
+  }
+  renderReleaseBody();
+}
+
 /* ---------- 导航 ---------- */
-const VIEWS = ["desk","mycases","sop","rules","build","detail","diff","batch","market","model","charts","gaps","mdetail","review"];
+const VIEWS = ["desk","mycases","sop","rules","release","build","detail","diff","batch","market","model","charts","gaps","mdetail","review"];
 function go(v){
   if (ROLE && !ROLES[ROLE].views.includes(v)) v = ROLES[ROLE].home;
   CUR = v;
@@ -2075,6 +2309,7 @@ function go(v){
   if (ROLE) localStorage.setItem(VIEW_KEY + ROLE, v);
   document.querySelectorAll(".nav").forEach(x => x.classList.toggle("on", x.dataset.v === v));
   VIEWS.forEach(k => $("#view-" + k).classList.toggle("hide", k !== v));
+  if (v === "release") renderRelease();
   if (v === "build") {
     $("#b-title").textContent = ROLE === "merchant" ? "规则产物" : "构建任务";
     $("#b-sub").textContent = ROLE === "merchant"
@@ -2885,7 +3120,7 @@ function renderMerchantDiff(){
     <div><div class="big">${hit.length}<em>件会翻</em></div><div class="note" style="margin-top:4px">我的 ${rows.length} 件带包装最长边</div></div>
     <div class="tx"><b>${IMPACT.rule} v${IMPACT.from} → v${IMPACT.to}</b>：${IMPACT.desc}。
       ${hit.length ? `这 ${hit.length} 件卡在门口，换新规后会从“旧规可过”变成“必须附签”。` : "这批送审都不在门槛之间，换版本结论不动。"}
-      <br><span class="note">只算我自己提交过的件，别人的件和公开开发集都不进这里。</span></div>
+      </div>
   </div>`;
   $("#diff-body").innerHTML = hit.length ? `<div class="card" style="padding:0;overflow:hidden">
     <table style="width:100%;border-collapse:collapse">
@@ -3281,7 +3516,7 @@ const demoB001 = {
   "f-c-id":"QLAB-123456","f-c-cover":"QL-DL2024A","f-c-from":"2026-01-01",
   "f-c-to":"2026-12-31","f-c-fields":"true"
 };
-const emptyResult = '<div class="res-empty">尚未审核<br>选规则或传材料后开始审核，结论会出现在这里</div>';
+const emptyResult = '<div class="res-empty">还没提交：传材料 + 填申报 → 点「提交审核」，结论出现在这里</div>';
 const pretty = data => JSON.stringify(data, null, 2);
 
 function metaTemplate(policy){
@@ -3374,7 +3609,7 @@ function syncMode(){
   $("#d-manual").classList.toggle("hide",!manual);
   $("#d-auto-note").classList.toggle("hide",manual);
   $("#d-auto-note").textContent = {
-    gateway: "将使用已配置的视觉模型从提交的图片提取证据。",
+    gateway: "走已配置识图模型",
     cache: "当前走观察缓存回放：公开集样本能跑通，新图不会命中，需要配置模型。",
     gateway_mock: "当前网关只回固定文本、不识别图片：自动提取会整条失败。去「模型与用量」换成真实视觉模型，或切回手工录入。",
     none: "图片提取需要在本地审核服务中配置模型和网关。也可以切回手工录入。",
@@ -3438,11 +3673,16 @@ function initDesk(){
   const pup = $("#d-plugin-up");
   if (pup) pup.onclick = openPluginUpload;
   $("#d-run").onclick = () => (ROLE === "merchant" ? submitAuto() : runDesk());
+  ["f-date","f-edge"].forEach(id => {
+    const el = $("#" + id);
+    if (el) el.addEventListener("input", () => markField(id.slice(2), ""));
+  });
   ["f-market","f-category","f-power","f-model","f-edge","f-date"].forEach(id => {
     const el = $("#" + id);
     if (!el) return;
     el.addEventListener("input", refreshRoute);
     el.addEventListener("change", refreshRoute);
+    el.addEventListener("change", schedulePresum);
   });
 
   $("#d-mode").onchange = syncMode;
@@ -3529,6 +3769,8 @@ function applyDeclaration(r, filename){
     (unmapped.length ? `　·　没对上 ${unmapped.length} 列：<span class="mono">${esc(unmapped.slice(0, 6).join("、"))}</span>${unmapped.length > 6 ? "…" : ""}` : "") +
     (r.warnings && r.warnings.length ? `<br><span style="color:var(--amber,#b54708)">${esc(r.warnings.join("；"))}</span>` : "");
   updateDeclSummary();
+  refreshRoute();
+  schedulePresum();
   toast(`已导入 ${mapped} 个申报字段`);
 }
 function setVal(id, value){
@@ -3543,36 +3785,15 @@ function setDeskFocus(on){
   if (on) polishResult();
   if (!on) setTimeout(() => $("#d-drop") && $("#d-drop").scrollIntoView({behavior: "smooth", block: "center"}), 60);
 }
-/* 结论先行：把「过没过 / 要做什么」提到卡片最上面，其余保持原顺序 */
+/* 结论只从服务端 status_view 来；不再从页面文字里抓 pass/reject 数量 */
 function polishResult(){
   const host = $("#d-result");
   if (!host) return;
   const card = host.querySelector(".card");
-  if (!card || card.querySelector(".res-verdict")) return;
-  const txt = (card.innerText || "").replace(/\s+/g, " ");
-  const grab = re => { const m = txt.match(re); return m ? Number(m[1]) : 0; };
-  const rj = grab(/reject (\d+)/i), ps = grab(/pass (\d+)/i),
-        amb = grab(/待定 (\d+)/) || grab(/ambiguous (\d+)/i),
-        gaps = grab(/缺口 (\d+) 项/);
-  if (!rj && !ps && !amb) return;
-  const tasks = card.querySelectorAll(".pchk-task").length;
-  const blocking = card.querySelectorAll(".pchk-tag.blocking").length;
-  const v = rj ? ["reject", "reject", "有 " + rj + " 条要求没满足，按下面待办改材料"]
-          : amb ? ["ambiguous", "ambiguous", "有 " + amb + " 条证据不足，补齐可重判"]
-          : ["pass", "pass", "全部适用要求满足，材料齐了"];
-  const next = rj || amb
-    ? `要改 <b>${tasks || gaps}</b> 项${blocking ? `（其中 <b>${blocking}</b> 项必须先处理）` : ""}；改完只重跑受影响的规则，不用整套重来。`
-    : "无需补件；如平台要求抽检，直接进入人工复核。";
-  const sum = document.createElement("div");
-  sum.className = "res-verdict";
-  sum.innerHTML = `<div class="rv-top">
-      <div class="rv-word ${v[1]}">${v[0]}</div>
-      <div class="rv-counts">
-        <span>pass <b>${ps}</b></span><span>reject <b>${rj}</b></span><span>ambiguous <b>${amb}</b></span>
-      </div>
-    </div>
-    <div class="rv-sub">${v[2]} · ${next}</div>`;
-  card.insertBefore(sum, card.firstElementChild);
+  if (!card || card.querySelector(".status-hero") || card.querySelector(".res-verdict")) return;
+  const live = window.__RES;
+  if (!live || !live.data || !live.data.status_view) return;   // 没有服务端结论就不给横幅
+  card.insertAdjacentHTML("afterbegin", renderStatus(live.data.status_view, live.caseId));
   host.dataset.polished = "1";
 }
 function setIntakeMode(m){
@@ -3611,7 +3832,10 @@ function renderThumbs(){
     </div>
     <button class="sm" type="button" data-remove="${i}" aria-label="删除材料">删除</button>
   </div>`).join("");
-  $("#d-thumbs").querySelectorAll("[data-role]").forEach(el => el.onchange = () => { DS.photos[el.dataset.role].role = el.value; });
+  $("#d-thumbs").querySelectorAll("[data-role]").forEach(el => el.onchange = () => {
+    DS.photos[el.dataset.role].role = el.value;
+    schedulePresum();
+  });
   $("#d-thumbs").querySelectorAll("[data-fact]").forEach(el => el.oninput = () => { DS.photos[el.dataset.fact].fact = el.value; });
   $("#d-thumbs").querySelectorAll("[data-remove]").forEach(el => el.onclick = () => {
     const [removed] = DS.photos.splice(Number(el.dataset.remove),1);
@@ -3620,7 +3844,99 @@ function renderThumbs(){
   });
   const _imgs = DS.photos.filter(p=>p.kind==="image"||p.kind==="heic").length;
   const _packs = DS.photos.length - _imgs;
-  $("#d-count").textContent = DS.photos.length ? `已选 ${DS.photos.length} 份 · ${_imgs} 张图片${_packs ? ` · ${_packs} 份待服务端展开` : ""}` : "未上传";
+  $("#d-count").textContent = DS.photos.length ? `已收到 ${DS.photos.length} 份 · ${_imgs} 张图片${_packs ? ` · ${_packs} 份待展开` : ""}` : "未上传";
+  schedulePresum();
+}
+/* 上传后立刻给一句“收到了什么、像什么”，不等提交 */
+let PRESUM_TIMER = null, PRESUM_SEQ = 0;
+function schedulePresum(){
+  if (ROLE !== "merchant") return;
+  clearTimeout(PRESUM_TIMER);
+  const seq = ++PRESUM_SEQ;
+  PRESUM_TIMER = setTimeout(() => previewMaterials(seq), 900);
+}
+function _declNow(){
+  const edge = $("#f-edge") ? $("#f-edge").value.trim() : "";
+  return {market: val("f-market"), category: val("f-category"), power_mode: val("f-power"),
+          declared_model: val("f-model"),
+          package_longest_edge_mm: edge === "" ? null : Number(edge)};
+}
+async function previewMaterials(seq){
+  const host = $("#d-presum");
+  if (!host) return;
+  if (!DS.photos.length) { host.classList.add("hide"); host.innerHTML = ""; return; }
+  const rev = DS.revision;
+  host.classList.remove("hide");
+  host.innerHTML = '<div class="r">已收到 ' + DS.photos.length + ' 份材料，正在对照申报做一遍体检…</div>';
+  const imgs = DS.photos.filter(p => p.kind === "image").slice(0, 6);
+  let pre = null;
+  if (imgs.length) {
+    try {
+      const materials = await Promise.all(imgs.map(async p => ({id: p.id, media_type: p.file.type,
+        role: p.role, bytes: await fileBytes(p.file)})));
+      pre = await postJSON("/api/precheck", {metadata: _declNow(), materials,
+        review_date: (val("f-date") || "").slice(0, 10) || null});
+    } catch (e) { pre = null; }
+  }
+  if (seq !== PRESUM_SEQ || DS.revision !== rev) return;
+  const mats = (pre && pre.materials) || [];
+  const roles = {};
+  mats.forEach(m => { const r = m.role_model || m.role || "未识别"; roles[r] = (roles[r] || 0) + 1; });
+  const roleTxt = Object.keys(roles).length
+    ? Object.entries(roles).map(([r, n]) => (roleNames[r] || r.replace(/_/g, " ")) + " " + n).join(" · ")
+    : "类型未识别，按你上传时选的归类";
+  const badN = mats.filter(m => (m.issues || []).some(i => i.severity === "blocking")).length;
+  const readN = mats.filter(m => m.readable === false).length;
+  const modelHits = mats.filter(m => m.model_no);
+  const decl = (val("f-model") || "").trim();
+  const chipFor = m => {
+    const p = DS.photos.find(x => x.id === m.material_id);
+    const src = p && p.url ? '<img src="' + p.url + '" alt="">' : "";
+    const same = decl && decl.toLowerCase() === String(m.model_no).toLowerCase();
+    return '<span class="chip2">' + src + esc(m.model_no) +
+      (same ? ' · 与申报一致' : ' · 与申报「' + esc(decl || "空") + '」不一致') + '</span>';
+  };
+  const confirmBtn = (modelHits.length && (!decl || modelHits.some(m => decl.toLowerCase() !== String(m.model_no).toLowerCase())))
+    ? '<button class="sm" style="margin-top:8px" onclick="confirmModel(\'' +
+      esc(String(modelHits[0].model_no).replace(/'/g, "")) + '\')">确认申报型号 ' + esc(modelHits[0].model_no) + '</button>' : "";
+  const issues = mats.filter(m => (m.issues || []).length)
+    .map(m => esc(m.material_id) + '：' + m.issues.map(i => esc(PCHK_CODE[i.code] || i.code)).join("、")).slice(0, 3);
+  host.innerHTML =
+    '<div class="r"><b>已收到 ' + DS.photos.length + ' 份材料</b>：疑似 ' + esc(roleTxt) +
+    (badN ? '；<span style="color:#b23a1f">' + badN + ' 份看不清，建议重拍</span>' : readN ? '；' + readN + ' 份文字读不清' : '；暂无清晰度问题') + '</div>' +
+    (modelHits.length ? '<div style="margin-top:6px;font-size:12px">图里读到型号：' + modelHits.map(chipFor).join("") + '</div>' : '') +
+    (issues.length ? '<div class="r" style="color:var(--muted2)">' + issues.join("；") + '</div>' : '') +
+    (pre && pre.missing && pre.missing.length ? '<div class="r">还差：' + pre.missing.slice(0, 3).map(m => esc(m.item)).join("、") + '</div>' : '') +
+    confirmBtn +
+    '<div class="r" style="color:var(--muted2);font-size:11.5px;margin-top:6px">' +
+    (pre ? '这是提交前体检，不含规则结论；提交后才逐条判定。' : '体检没跑起来（网关或图片格式问题），不影响提交。') + '</div>';
+}
+function confirmModel(model){
+  const input = $("#f-model");
+  if (input) input.value = model;
+  updateDeclSummary();
+  refreshRoute();
+  toast("申报型号已改为 " + model + "，判定会按这个型号路由");
+  schedulePresum();
+}
+/* 必填项与格式错误放回字段旁边 */
+function markField(id, message){
+  const fld = $("#fld-" + id), err = $("#err-" + id);
+  if (!fld || !err) return;
+  if (message) { fld.classList.add("invalid"); err.textContent = message; }
+  else { fld.classList.remove("invalid"); err.textContent = ""; }
+}
+function validateDecl(){
+  const date = val("f-date"), edgeRaw = $("#f-edge") ? $("#f-edge").value.trim() : "";
+  let ok = true, first = null;
+  if (!date) { markField("date", "审核基准日期必填：决定这条件按哪一版规则判"); ok = false; first = first || "f-date"; }
+  else markField("date", "");
+  if (edgeRaw === "") { markField("edge", "包装最长边必填（mm）：R041 的显色/尺寸换算要用到这个值"); ok = false; first = first || "f-edge"; }
+  else if (!Number.isFinite(Number(edgeRaw)) || Number(edgeRaw) <= 0) {
+    markField("edge", "填正数毫米，例如 90；不确定就量包装最长那条边"); ok = false; first = first || "f-edge";
+  } else markField("edge", "");
+  if (first) { const el = $("#" + first); if (el) { el.focus(); el.scrollIntoView({behavior: "smooth", block: "center"}); } }
+  return ok;
 }
 function showDeskBuild(artifact){
   $("#d-artifact").textContent = artifact ? `已加载 · ${artifact.sha256.slice(0,12)}…` : "尚未加载";
@@ -3633,10 +3949,10 @@ function refreshRoute(){
   if (ROLE !== "merchant") { host.innerHTML = ""; host.classList.add("hide"); return; }
   host.classList.remove("hide");
   clearTimeout(ROUTE_TIMER);
+  const seq = ++ROUTE_SEQ;
   if (!host.dataset.filled) host.innerHTML = `<span style="color:var(--muted)">按申报条件预判…</span>`;
   host.dataset.filled = "1";
   ROUTE_TIMER = setTimeout(async () => {
-    const seq = ++ROUTE_SEQ;
     const pick = id => { const v = val(id); return v === null || v === "" ? null : v; };
     const num = id => { const v = pick(id); return v === null || isNaN(Number(v)) ? null : Number(v); };
     const meta = {
@@ -3741,7 +4057,7 @@ async function submitAuto(){
   if (button.disabled) return;
   const date = val("f-date"), revision = DS.revision;
   const isRefill = !!(RETRY && RETRY.caseId);
-  if (!date) { expandDeclaration(); return toast("请填写审核基准日期"); }
+  if (!validateDecl()) { expandDeclaration(); toast("还有必填项没填对，看红字提示"); return; }
   if (!DS.photos.length && !isRefill) return toast("先传材料再提交");
   button.disabled = true; button.textContent = "提交中…";
   const stage = $("#d-run-stage");
@@ -3952,7 +4268,60 @@ function renderTodo(pre, todo, opts){
     })()) + '</div>' + list + summary + fold + '</div>';
 }
 
+const STATUS_TEXT = {
+  need_material: "需要补材料", need_fix: "需要修改商品或包装",
+  need_retry: "系统暂时无法完成", partial: "已完成部分检查", pass: "通过"
+};
+function renderStatus(v, caseId){
+  if (!v || !v.code) return "";
+  const tone = v.code === "pass" ? "ok" : (v.code === "need_retry" ? "err" : (v.code === "need_fix" ? "bad" : "warn"));
+  const c = v.counts || {};
+  const cov = v.coverage || {};
+  const left = (v.code === "partial" && cov.ran)
+    ? '覆盖 ' + cov.ran + '/' + (cov.applicable || "?") + ' 条' : "";
+  const btn = v.primary === "upload"
+    ? '<button class="primary" onclick="startRefill(\'' + esc(caseId) + '\')">上传补拍图</button>'
+    : v.primary === "retry"
+      ? '<button class="primary" onclick="retryCase(\'' + esc(caseId) + '\', this)">重试</button>'
+      : v.primary === "detail"
+        ? '<button class="sm" onclick="openBasis()">看哪条没过</button>' : "";
+  return '<div class="status-hero ' + tone + '">' +
+    '<div class="sh-code">' + esc(STATUS_TEXT[v.code] || v.title || v.code) + '</div>' +
+    '<div class="sh-act">' + esc(v.action || "") + '</div>' +
+    (v.detail ? '<div class="sh-detail">' + esc(v.detail) + '</div>' : "") +
+    '<div class="sh-foot"><span class="note">pass ' + (c.pass || 0) + ' · reject ' + (c.reject || 0) +
+      ' · 待确认 ' + (c.ambiguous || 0) + (c.error ? ' · 未跑出 ' + c.error : '') +
+      (left ? '　·　' + esc(left) : '') + '</span>' + btn + '</div></div>';
+}
+function startRefill(caseId){
+  if (!caseId) return;
+  RETRY = {id: "refill-" + caseId, caseId: caseId, name: "这一件",
+           label: "待补材料", rule: "", ver: ""};
+  if (typeof renderRetryBar === "function") renderRetryBar();
+  const drop = $("#d-drop");
+  if (drop) { drop.scrollIntoView({behavior: "smooth", block: "center"}); drop.classList.add("pulse"); setTimeout(() => drop.classList.remove("pulse"), 1200); }
+  toast("补拍或补件后直接提交：旧材料保留，同一件重审");
+}
+async function retryCase(caseId, button){
+  if (!caseId) return;
+  if (button) { button.disabled = true; button.textContent = "重试中…"; }
+  try {
+    const data = await postJSON("/api/cases/" + encodeURIComponent(caseId) + "/audit", {});
+    toast("重试完成：" + (data.matrix || []).length + " 条");
+    if (typeof openCase === "function") await openCase(caseId);
+  } catch (e) {
+    toast("重试失败：" + (e.message || e));
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "重试"; }
+  }
+}
+function openBasis(){
+  const d = document.querySelector("#d-result details.basis");
+  if (d) { d.open = true; d.scrollIntoView({behavior: "smooth", block: "start"}); }
+}
+
 function renderAutoResult(caseId, data, caseInfo){
+  window.__RES = {caseId: caseId, data: data, caseInfo: caseInfo};
   const matrix = data.matrix || [], routed = data.routed || [], gaps = data.gaps || [];
   const counts = {pass: 0, reject: 0, ambiguous: 0, not_applicable: 0};
   matrix.forEach(m => {
@@ -3967,6 +4336,7 @@ function renderAutoResult(caseId, data, caseInfo){
       <div class="note" style="font-size:11px;margin-top:4px">${esc(m.role || "")} · ${esc(m.material_id)}</div>
     </div>`).join("");
   const allFailed = matrix.length && matrix.every(m => !m.label);
+  const retryOnly = data.status_view && data.status_view.code === "need_retry";
   const rows = matrix.map(m => {
     const facts = (m.evidence_facts || []).map(f => esc(f)).join("<br>");
     const failed = m.reason_code === "facts_unavailable" || !m.label;
@@ -3986,50 +4356,40 @@ function renderAutoResult(caseId, data, caseInfo){
       <td style="padding:6px 4px">${evBadge}${m.gap ? '<span class="ru-pill dup" style="margin-left:4px">缺证据</span>' : (!evBadge ? '<span class="note">—</span>' : "")}</td></tr>`;
   }).join("");
   $("#d-result").innerHTML = `<div class="card">
-      <div class="card-hd"><span class="ttl">判定矩阵</span>
-        <span class="note">${esc(caseId)} · ${esc(CASE_STATUS_CN[data.status] || data.status || "")} · ${data.ms || 0} ms</span></div>
-      <div class="row" style="gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
-        <span style="color:var(--pass);font-weight:600">pass ${counts.pass}</span>
-        <span style="color:var(--reject);font-weight:600">reject ${counts.reject}</span>
-        <span style="color:var(--amb);font-weight:600">ambiguous ${counts.ambiguous}</span>
-        <span class="note">不适用 ${counts.not_applicable || na} 条 · 申报不足无法判断 ${unk} 条 · 缺口 ${gaps.length} 项</span>
-        ${data.coverage && data.coverage.truncated ? '<span class="note" style="color:var(--amb)">覆盖 ' + data.coverage.ran + '/' + data.coverage.applicable + '：其余未跑，避免一张图重复识图几十次</span>' : ''}
-        ${data.coverage && data.coverage.fresh ? '<span class="note">终审不复用旧观察：本次强制重新识图</span>' : ''}
-      </div>
-      ${(() => {
-        const decl = caseInfo.declaration || {};
-        const dm = [decl.category && "类目 " + decl.category, decl.declared_model && "型号 " + decl.declared_model,
-          decl.package_longest_edge_mm != null && "包装 " + decl.package_longest_edge_mm + " mm"].filter(Boolean).join(" · ") || "申报字段不全";
-        const applicable = routed.filter(r => r.state === "applicable");
-        const fam = {};
-        applicable.forEach(r => {
-          const [rid, ver] = String(r.key).split("@");
-          const hit = (D.rules || []).find(x => x.id === rid && String(x.version) === ver);
-          const f = (hit && hit.family) || "其他";
-          fam[f] = (fam[f] || 0) + 1;
-        });
-        const chips = Object.entries(fam).map(([f, n]) => `<span class="chip">${esc(f)} ${n}</span>`).join("");
-        return `<div style="font-size:10.5px;letter-spacing:.07em;color:var(--muted);margin:14px 0 6px">系统替你选的规则（不用自己挑）</div>
-          <div style="position:static;border:1px solid var(--line);background:var(--paper);padding:12px 14px;border-radius:8px">
-            <div style="font-size:12.5px">按申报（${esc(dm)}）路由：<b>${applicable.length}</b> 条适用 · ${na} 条不适用 · ${unk} 条申报不足</div>
-            ${chips ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${chips}</div>` : ""}
-            <div class="note" style="margin-top:8px">本次实跑 ${matrix.length} 条${data.coverage && data.coverage.truncated ? `（首发包 ${data.coverage.ran}/${data.coverage.applicable}，其余可全量重跑）` : ""}；提交后自动路由，规则页只看不选。</div>
-          </div>`;
-      })()}
-      ${allFailed ? '<div class="note" style="color:var(--amb)">这批判定没有出结论：模型观察整批失败（常见是网关余额不足或额度用完）。件已经存下来了，补齐额度后在详情页点「跑判定矩阵」重跑即可，材料不用重传。</div>' : ""}
-      ${(data.todo && data.todo.length) ? renderTodo(data.precheck, data.todo, {caseId}) : renderPrecheck(data.precheck)}
-      <div class="note">你这次提交的材料（${(caseInfo.materials || []).length} 张），点图看大图，结论里的依据都来自它们：</div>
-      <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 4px">${imgs}</div>
-      ${matrix.length > 12 ? `<details class="mx-fold" style="margin-top:10px"><summary>判定矩阵 ${matrix.length} 条 · 展开看逐条（超过 12 条才折叠）</summary>` : ""}
-      <table style="width:100%;margin-top:10px;border-collapse:collapse">
-        <thead><tr><th align="left">规则</th><th align="left">结论</th><th align="left">理由 / 依据</th><th align="left">缺口</th></tr></thead>
-        <tbody>${rows || '<tr><td class="note" colspan="4">没有适用规则，补申报字段后重提</td></tr>'}</tbody></table>
-      ${matrix.length > 12 ? "</details>" : ""}
+      <div class="card-hd"><span class="ttl">审核结论</span>
+        <span class="note">${esc(caseId)} · ${esc(retryOnly ? data.status_view.title : (CASE_STATUS_CN[data.status] || data.status || ""))}</span></div>
+      ${renderStatus(data.status_view, caseId)}
+      ${retryOnly ? "" : (data.todo && data.todo.length) ? renderTodo(data.precheck, data.todo, {caseId}) : renderPrecheck(data.precheck)}
+      <details class="basis" style="margin-top:12px">
+        <summary class="note">查看审核依据（逐条规则 · 证据 · 版本）</summary>
+        <div class="row" style="gap:16px;flex-wrap:wrap;align-items:center;margin:10px 0 6px">
+          <span style="color:var(--pass);font-weight:600">pass ${counts.pass}</span>
+          <span style="color:var(--reject);font-weight:600">reject ${counts.reject}</span>
+          <span style="color:var(--amb);font-weight:600">ambiguous ${counts.ambiguous}</span>
+          <span class="note">不适用 ${counts.not_applicable || na} 条 · 申报不足 ${unk} 条 · 缺口 ${gaps.length} 项</span>
+          ${data.coverage && data.coverage.truncated ? '<span class="note" style="color:var(--amb)">覆盖 ' + data.coverage.ran + '/' + data.coverage.applicable + '：其余未跑</span>' : ''}
+        </div>
+        ${allFailed ? '<div class="note" style="color:var(--amb)">这批判定没有出结论：识图整批失败（常见是网关余额或额度）。件已存，补额度后点重试即可，材料不用重传。</div>' : ""}
+        ${(() => {
+          const decl = caseInfo.declaration || {};
+          const dm = [decl.category && "类目 " + decl.category, decl.declared_model && "型号 " + decl.declared_model,
+            decl.package_longest_edge_mm != null && "包装 " + decl.package_longest_edge_mm + " mm"].filter(Boolean).join(" · ") || "申报字段不全";
+          const applicable = routed.filter(r => r.state === "applicable");
+          return `<div style="margin:10px 0 6px;font-size:12.5px">按申报（${esc(dm)}）路由：<b>${applicable.length}</b> 条适用 · ${na} 条不适用 · ${unk} 条申报不足；本次实跑 ${matrix.length} 条。</div>`
+        })()}
+        <div class="note">你这次提交的材料（${(caseInfo.materials || []).length} 张）：</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 4px">${imgs}</div>
+        ${matrix.length > 12 ? `<details class="mx-fold" style="margin-top:10px"><summary>逐条矩阵 ${matrix.length} 条 · 展开</summary>` : ""}
+        <table style="width:100%;margin-top:10px;border-collapse:collapse">
+          <thead><tr><th align="left">规则</th><th align="left">结论</th><th align="left">理由 / 依据</th><th align="left">缺口</th></tr></thead>
+          <tbody>${rows || '<tr><td class="note" colspan="4">没有适用规则，补申报字段后重提</td></tr>'}</tbody></table>
+        ${matrix.length > 12 ? "</details>" : ""}
+      </details>
       <div class="row" style="margin-top:12px;gap:10px">
-        <button class="primary" onclick="openCase('${esc(caseId)}')">查看完整详情 ›</button>
-        <button class="sm" onclick="go('mycases')">我的提交</button>
+        ${retryOnly ? "" : '<button class="sm" onclick="setDeskFocus(false)">改材料重审</button>'}
         <button class="sm" onclick="newSubmission()">再提一件</button>
-        <button class="sm" onclick="setDeskFocus(false)">改材料重审</button>
+        <button class="sm" onclick="openCase('${esc(caseId)}')">完整详情 ›</button>
+        <button class="sm" onclick="go('mycases')">我的提交</button>
       </div>
     </div>`;
   setDeskFocus(true);
@@ -4264,6 +4624,34 @@ function refreshDeskQuality(result){
     if (report.source) summary.title = `评估来源 ${report.source}`;
   });
 }
+function aiReadStrip(result, photos){
+  const ev = result.evidence || [];
+  if (!ev.length) return "";
+  const grab = re => { for (const e of ev) { const m = String(e.fact || "").match(re); if (m) return {v: m[1].trim(), e}; } return null; };
+  const model = grab(/型号[：:]\s*([^，。；]+)/) || grab(/（(?:model|型号)）[：:]?\s*([^，。；]+)/);
+  const codeNo = grab(/编号[：:]\s*([^，。；]+)/);
+  const bad = ev.filter(e => /无法辨认|遮挡|拍不清|读不出|模糊|反光|看不清/.test(String(e.fact || "")));
+  const pic = id => {
+    const m = (result.materials_meta || []).find(x => x.material_id === id) ||
+      (photos || []).find(x => x.id === id);
+    return m && m.url ? `<img src="${m.url}" alt="${esc(id)}">` : "";
+  };
+  const cell = (label, hit) => hit
+    ? `<div class="ar-cell"><span class="k">${label}</span><b class="mono">${esc(hit.v)}</b>` +
+      `<span class="src">取自 ${esc(hit.e.material_id)} · 第 ${hit.e.page_index || 1} 页</span></div>`
+    : `<div class="ar-cell miss"><span class="k">${label}</span><b>没读出</b><span class="src">图上没有可读的该字段</span></div>`;
+  return `<div class="ai-read">
+    <div class="ar-hd"><span class="ttl">AI 从这批图里读到</span><span class="note">读到的字段与判定共用同一批图，不是另起一套</span></div>
+    <div class="ar-grid">${cell("型号", model)}${cell("材料编号", codeNo)}</div>
+    ${bad.length ? `<div class="ar-bad">${bad.slice(0, 2).map(e => `
+      <div class="bad-row">${pic(e.material_id)}
+        <div><b>${esc(e.material_id)} 第 ${e.page_index || 1} 页拍不清</b>
+        <span>${esc(String(e.fact || "").replace(/[：:]/, "："))}</span></div></div>`).join("")}
+      <div class="note" style="margin-top:6px">补这一张就够，不用重拍整件；补齐后只复查受影响的条款。</div></div>`
+      : `<div class="ar-ok">图上该读的都读到了，没有拍不清的地方</div>`}
+  </div>`;
+}
+
 function renderDeskResult(result,artifact,photos,manual){
   const word = LABEL_WORD[result.label] || LABEL_WORD.error;
   if (!marketOn("o2.evidence")) {
@@ -4285,8 +4673,11 @@ function renderDeskResult(result,artifact,photos,manual){
       <div>${esc(item.fact)}</div><div class="mono">${esc(item.material_id)} · 第 ${item.page_index} 页${box ? " · "+esc(box) : ""}</div>
     </div>`;
   }).join("");
+  const todoRules = [...new Set((result.todo || []).flatMap(t => t.resolves || []))];
+  const rerunWord = todoRules.length ? `补这张图，只复查 ${todoRules.length} 条` : "补材料重审";
   $("#d-result").innerHTML = `
     ${caseStrip(result)}
+    ${aiReadStrip(result, photos)}
     <div class="verdict ${esc(result.label || "error")}">
       <div class="vl">${esc(result.rule_id)} v${esc(result.rule_version)}</div>
       <div class="vv mono">${esc(labelToken(result.label))}</div>
@@ -4295,7 +4686,7 @@ function renderDeskResult(result,artifact,photos,manual){
       <div class="row" style="margin-top:12px">
         ${result.label === "pass"
           ? `<button class="primary" onclick="go('mycases')">去审核件</button>`
-          : `<button class="primary" onclick="retryFromResult()">补材料重审</button>`}
+          : `<button class="primary" onclick="retryFromResult()">${esc(rerunWord)}</button>`}
         <button onclick="openSource('${esc(result.rule_id)}','${esc(result.rule_version)}','${esc(result.reason_code || result.error_code || "")}','${esc(result.rule_id)} 本次结论')">查看规则原文</button>
         <span class="note">补材料重审保留本次材料与申报，不清空</span>
       </div>
@@ -4507,7 +4898,16 @@ function openHelp(){
       <div style="font-size:13px;font-weight:600;margin-bottom:6px">${t}</div>
       ${items.map(x => `<div style="font-size:12.5px;color:var(--muted2);line-height:1.85;margin-bottom:2px">· ${x}</div>`).join("")}
     </div>`;
+  const navItems = ((ROLES[ROLE] || {}).groups || []).flatMap(g => g.items.filter(i => i.d));
+  const navSec = navItems.length ? sec("各入口做什么", navItems.map(i => `<b style="color:var(--ink);font-weight:500">${i.t}</b>：${i.d}`)) : "";
   const both = [
+    navSec,
+    sec("查找与筛选", [
+      "规则：搜索框按规则 ID 或标题过滤（如 B001、包装），右侧显示命中数；点一行展开适用条件与原文。",
+      "提交记录 / 审核详情：按件号与日期看，列表只列前 10 件，全选会把全部勾上。",
+      "我的待补：按命中次数排序，先补次数最多的那类，往往一件卡在同几类上。",
+      "批量：勾选后点「重跑勾选的件」，按每件自己的申报条件重新路由，结论写回件里。"
+    ]),
     sec("商家侧", [
       "传材料：同一件的包装正面、附签、证明文件一起传，最后合并成一个结论；一张一件用「一张一件 · 批量」。",
       "申报：导入 CSV / JSON / PDF 自动抽字段；缺项时点提交按钮下方的虚线胶囊，就地展开手填。",
@@ -4555,8 +4955,9 @@ const ROLES = {
       {id:"govern", t:"治理", c:"#525866", cs:"#f1f3f7", items:[
         {v:"gaps", t:"缺口账本", d:"被拦原因归类，决定补材料还是改规则"},
         {v:"rules", t:"规则管理", d:"62 版规则、适用条件与原文", n:()=> D && D.rules ? D.rules.length : "", id:"n-rules"},
+        {v:"release", t:"激活与回滚", d:"活动指针、候选、退回", tag:{t:"新",c:"warn"}},
         {v:"build", t:"构建任务", d:"加载规则的已构建产物", id:"n-build"},
-        {v:"market", t:"插件市场", tag:{t:"演示",c:"ghost"}, n:()=> MARKET ? (MARKET.platform || []).length : "", id:"n-plug"}
+        {v:"market", t:"插件市场", d:"插件声明、上架与质量开关", tag:{t:"演示",c:"ghost"}, n:()=> MARKET ? (MARKET.platform || []).length : "", id:"n-plug"}
       ]}
     ]
   },
@@ -4960,7 +5361,7 @@ function impactCard(){
       ${rows.length
         ? `这 ${rows.length} 件都在 <b>${[...new Set(rows.map(r => r.edge + " mm"))].join(" / ")}</b>：旧版可过、新版会判 reject；其余 ${pageCaseRows().length - rows.length} 件两条版本结论一致。`
         : `我这批没有卡在 80–100 mm 之间的件，这次改版不影响结论。`}
-      <br><span class="note">${ROLE === "platform" ? `按公开开发集 ${caseCounts().all} 件现算；` : ""}只看这一批件的申报最长边，不是线上店铺流水。</span></div>
+      <br><span class="note">${ROLE === "platform" ? `公开集 ${caseCounts().all} 件现算` : "只看我的件"}</span></div>
     <div class="btns" style="display:flex;gap:8px;flex-wrap:wrap">
       ${rows.length ? `<button class="sm" onclick="filterImpact()">看这 ${rows.length} 件 ›</button>` : ""}
       <button class="sm" onclick="openSource('${IMPACT.rule}','${IMPACT.to}','','新规影响')">看规则原文 ›</button>
@@ -5185,7 +5586,7 @@ function renderMBatch(){
     if (!rows.length){
       body.innerHTML = `<div class="card" style="padding:26px 22px">
         <div style="font-weight:650;font-size:15px">还没有可处理的件</div>
-        <div class="note" style="margin-top:8px">先在「提交审核」提一件，回来就能在这里一次勾多件重跑。</div>
+        <div class="note" style="margin-top:8px">先提交一件</div>
         <div style="margin-top:14px"><button class="primary" onclick="go('desk')">去提交第一件</button></div></div>`;
       return;
     }
@@ -5210,8 +5611,8 @@ function renderMBatch(){
             <td class="note" style="padding:9px 8px" data-role="mb-why">${esc(caseWhy(c))}</td>
             <td class="note" style="padding:9px 8px;text-align:right" data-role="mb-ms">${c.ms ? c.ms + " ms" : "—"}</td></tr>`;
         }).join("")}</tbody></table></div>
-      ${rows.length > 10 ? `<div class="note" style="margin-top:8px">只列前 10 件（共 ${rows.length} 件）；全选会勾全部，想逐件看全去${ROLE === "merchant" ? "「提交记录」" : "「审核详情」"}。</div>` : ""}
-      <div class="note" style="margin-top:12px">勾选后点「重跑勾选的件」，按每件自己的申报条件重新路由规则；结论会写回件里，和「提交记录」看到的一致。</div>`;
+      ${rows.length > 10 ? `<div class="note" style="margin-top:8px">列前 10 / 共 ${rows.length} 件 · 全选 = 全部</div>` : ""}
+      <div class="note" style="margin-top:12px">按各件申报重路由</div>`;
     $("#mb-run").onclick = runMBatch;
     const allBtn = $("#mb-all");
     if (allBtn) allBtn.onclick = () => mbSelectAll(true);
@@ -5360,9 +5761,7 @@ function renderMyCases(){
         <div class="note" style="margin-top:8px">提交一件商品后，它就会出现在这里，结论、证据、要补哪几张图都跟着它走。</div>
         <div style="margin-top:14px"><button class="primary" onclick="go('desk')">去提交第一件</button></div>
       </div>`}</div>
-      <div class="note" style="margin-top:14px">${ROLE === "merchant"
-        ? '这里只有你自己提交的件，别人的件不会出现在这个列表里；同一件号可以多次补交，结案、重开都会留痕。'
-        : '带「测试数据」徽标的是平台自测/回归件，不进商家侧；其余带 <b class="mono">C-</b> 件号的是商家真实提交件。'}</div>`;
+      <div class="note" style="margin-top:14px">${ROLE === "merchant" ? "只有我的件" : "测试件不进商家侧"}</div>`;
     renderNav();
   });
 }
@@ -5433,7 +5832,93 @@ async function openCase(id){
   const shownLabel = labelToken(c.label);
   const shownCls = shownLabel === "pass" ? "pass" : shownLabel === "reject" ? "reject" : shownLabel === "ambiguous" ? "ambiguous" : "review";
   $("#cd-sub").innerHTML = `<span class="st ${shownCls}">${esc(shownLabel || "—")}</span>　<span class="note">${esc(c.date || "")}　${c.materialCount} 张材料 / ${c.evidence} 条证据</span>`;
+  const shotCards = (detailCase && detailCase.shot_cards) || [];
   const gaps = c.gaps.map(g => `<li style="margin:3px 0"><b>${esc(g.item)}</b> — ${esc(g.supply)}${g.resolved ? "（已补）" : ""}</li>`).join("");
+  const shotCardHtml = card => {
+    const badge = card.action === "wait" ? `<span class="st review" style="font-size:11px">等平台给口径</span>`
+      : card.action === "retry" ? `<span class="st ambiguous" style="font-size:11px">重跑即可</span>`
+      : `<span class="st ambiguous" style="font-size:11px">可补拍</span>`;
+    const act = card.action === "wait" ? "" : card.action === "retry" ? `
+      <div class="row" style="gap:8px;align-items:center;margin-top:8px">
+        <button class="primary sm" onclick="shotRetry('${esc(id)}','${esc(card.rule_key)}','${esc(card.id)}')">重跑这一条</button>
+        <span class="note grow">不用重拍，只重跑 ${esc(card.rule_id)}</span>
+      </div>
+      <div class="note" id="shot-stage-${esc(card.id)}" style="margin-top:6px;min-height:15px"></div>` : `
+      <div class="row" style="gap:8px;align-items:center;margin-top:8px">
+        <button class="primary sm" onclick="shotPick('${esc(id)}','${esc(card.id)}')">＋ 按这张卡补拍</button>
+        <span class="note grow">传上来只重跑 ${esc(card.rule_id)} 这一条</span>
+      </div>
+      <div class="note" id="shot-stage-${esc(card.id)}" style="margin-top:6px;min-height:15px"></div>
+      <div class="row" id="shot-thumb-${esc(card.id)}" style="gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+      <input type="file" id="shot-file-${esc(card.id)}" accept="image/*,.pdf" class="hide">`;
+    return `<div class="shot-card" style="border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:8px">
+      <div class="row" style="align-items:center;gap:8px">
+        <b style="font-size:13px">${esc(card.title)}</b>${badge}
+        <span class="note mono grow" style="text-align:right">${esc(card.rule_key)}</span>
+      </div>
+      <div style="margin-top:6px;line-height:1.8">${esc(card.shot)}</div>
+      <div class="note" style="margin-top:4px">${esc(card.why)}</div>
+      ${act}
+    </div>`;
+  };
+  const actionable = shotCards.filter(c => c.action !== "wait");
+  const waiting = shotCards.filter(c => c.action === "wait");
+  const shotHead = actionable.slice(0, 4).map(shotCardHtml).join("");
+  const shotRest = actionable.slice(4).map(shotCardHtml).join("");
+  const shotHtml = actionable.length || waiting.length ? shotHead
+    + (shotRest ? `<details style="margin-top:8px"><summary class="note" style="cursor:pointer">还有 ${actionable.length - 4} 条可补项 ▾</summary>${shotRest}</details>` : "")
+    + (waiting.length ? `<div class="note" style="margin-top:8px">另有 ${waiting.length} 条要等平台给口径，商家这边不用动。</div>` : "") : "";
+  // —— AI 读到的：只展示、要你点一下才写进申报
+  const OBS_MAP = {
+    "package.model": ["包装型号", "f-p-model"],
+    "package.material_id": ["材料编号", "f-p-id"],
+    "package.same_label": ["同一标签", "f-same-label"],
+    "package.tag_connected": ["附签连接", "f-tag-conn"],
+    "package.carrier": ["编号载体", "f-carrier"],
+    "cert.material_id": ["证明编号", "f-c-id"],
+    "cert.covered_models": ["覆盖型号", "f-c-cover"],
+    "cert.valid_from": ["生效起始日", "f-c-from"],
+    "cert.valid_to": ["截止日", "f-c-to"],
+    "cert.fields_complete": ["证明四字段", "f-c-fields"]
+  };
+  const flatFacts = (obj, prefix) => {
+    const out = [];
+    Object.entries(obj || {}).forEach(([k, v]) => {
+      if (v && typeof v === "object" && !Array.isArray(v)) out.push(...flatFacts(v, prefix ? prefix + "." + k : k));
+      else out.push([prefix ? prefix + "." + k : k, v]);
+    });
+    return out;
+  };
+  window.__OBS = window.__OBS || {};
+  const obs = (detailCase && detailCase.observed) || {rules: []};
+  const obsRow = (obs.rules || []).find(r => r.rule_id === "B001" && r.facts && Object.keys(r.facts).length) || (obs.rules || []).find(r => r.facts && Object.keys(r.facts).length);
+  const obsFlat = obsRow ? flatFacts(obsRow.facts, "") : [];
+  const obsMaterial = (() => {
+    const ev = (obsRow && obsRow.evidence) || [];
+    const mid = ev[0] && ev[0].material_id;
+    const m = (mats || []).find(x => x.material_id === mid);
+    return m ? "/api/cases/" + encodeURIComponent(id) + "/assets/" + encodeURIComponent(String(m.file || "").split("/").pop()) : "";
+  })();
+  const obsRows = obsFlat.filter(([k, v]) => v !== null && v !== undefined && String(v).trim() !== "").slice(0, 8)
+    .map(([k, v]) => {
+      const meta = OBS_MAP[k];
+      const label = meta ? meta[0] : k.split(".").slice(-1)[0];
+      const fid = meta ? meta[1] : "";
+      const shown = typeof v === "boolean" ? (v ? "是" : "否") : String(v);
+      const btn = fid ? `<button class="sm" onclick="applyObservedKey('${esc(fid)}','${esc(String(v))}')">用它填申报</button>` : "";
+      const pic = obsMaterial ? `<button class="sm" onclick="window.open('${obsMaterial}','_blank')">看原图</button>` : "";
+      return `<div class="row" style="align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line2)">
+        <span style="min-width:92px;color:var(--muted);font-size:12px">${esc(label)}</span>
+        <b class="mono" style="font-size:13px">${esc(shown)}</b>
+        <span class="grow"></span>${pic}${btn}
+      </div>`;
+    }).join("");
+  const observedHtml = obsRows ? `<div class="lbl">AI 读到的 · 你确认后才写进申报</div>
+    <div class="box">
+      <div class="note" style="margin-bottom:4px">来自 ${esc(String(obs.at || "").slice(5, 16))} 那次识图；读不到的字段不会列出来，也不替你猜。</div>
+      ${obsRows}
+      <div class="note" style="margin-top:6px">点「用它填申报」只是把值放到提交页的表单里，最后仍由你提交。</div>
+    </div>` : "";
   const runsHtml = (c.runsDetail && c.runsDetail.length) ? `
     <div class="lbl">这件跑过 ${c.runsDetail.length} 次（同一件号，可对照）</div>
     <div class="box mono" style="font-size:11px">${c.runsDetail.map((r, i) => {
@@ -5450,6 +5935,7 @@ async function openCase(id){
       }).join("")}</div>` : "";
   $("#cd-body").innerHTML = `
     ${matsHtml}
+    ${observedHtml}
     ${(st === "pending" || st === "reject") ? `
     <div class="lbl">补材料重审 · 件号 ${esc(id)} 不变</div>
     <div class="box">
@@ -5473,9 +5959,10 @@ async function openCase(id){
     ${st === "reject" ? `<div class="lbl">怎么改</div><div class="box">${esc(String(c.reason || "").split("：")[0] && /[\u4e00-\u9fa5]/.test(String(c.reason || "").split("：")[0]) ? "按「" + String(c.reason).split("：")[0] + "」改材料或货物，改完只重跑这一件。" : (RULE_NEXT[c.rule] || "按理由改材料或货物；改完只重跑这一件。"))}</div>` : ""}
     <div class="lbl">判定字段</div>
     <div class="box mono" style="font-size:11.5px">rules=${esc(c.rule)}@${esc(c.ver)}　edge=${c.edge == null ? "—" : esc(c.edge) + " mm"}　evidence=${c.evidence}</div>
-    ${gaps ? `<div class="lbl">还差什么（补上就能重判）</div><div class="box"><ol style="margin:0;padding-left:18px">${gaps}</ol></div>`
+    ${shotHtml ? `<div class="lbl">还差什么 · 按卡补拍</div><div>${shotHtml}</div>`
+      : (gaps ? `<div class="lbl">还差什么（补上就能重判）</div><div class="box"><ol style="margin:0;padding-left:18px">${gaps}</ol></div>`
       : (st === "pending" && c.code === "insufficient_evidence" && missingFields(c).length
-        ? `<div class="lbl">引擎点名缺的字段</div><div class="box">${missingFields(c).map(f => `<div style="margin:2px 0">· ${esc(f)} — 补一张能读清该字段的近景，或补对应证明页</div>`).join("")}</div>` : "")}
+        ? `<div class="lbl">引擎点名缺的字段</div><div class="box">${missingFields(c).map(f => `<div style="margin:2px 0">· ${esc(f)} — 补一张能读清该字段的近景，或补对应证明页</div>`).join("")}</div>` : ""))}
     ${evItems.length ? `<div class="fold-box" style="margin-top:14px"><details>
       <summary><span class="fd-l">证据 ${evItems.length} 条</span>
         <span class="fd-s">${esc(String(evItems[0].fact).slice(0, 40))}</span>
@@ -5502,6 +5989,85 @@ async function openCase(id){
   const rf = $("#refill-files");
   if (rf) { REFILL.files = []; REFILL.caseId = id; rf.onchange = e => refillPick(e.target.files); }
 }
+/* 读数确认：把 AI 读到的值放回提交页表单，不自动提交 */
+function applyObservedKey(fieldId, value){
+  if (!fieldId) return;
+  go('desk');
+  setTimeout(() => {
+    const el = document.getElementById(fieldId);
+    if (!el) return toast("提交页上没找到这个字段：" + fieldId);
+    const v = String(value);
+    if (el.tagName === "SELECT") {
+      const hit = [...el.options].find(o => o.value === v || (v === "是" && o.value === "true") || (v === "否" && o.value === "false"));
+      if (!hit) return toast("这个值不在选项里：" + v);
+      el.value = hit.value;
+    } else {
+      el.value = v;
+    }
+    el.dispatchEvent(new Event("change", {bubbles: true}));
+    toast("已填入，确认后自己点提交");
+  }, 80);
+}
+/* 补拍卡：一张卡 -> 一次上传 -> 只重跑卡上那一条规则 */
+async function shotRetry(caseId, ruleKey, cardId){
+  const stage = document.getElementById("shot-stage-" + cardId);
+  if (stage) stage.textContent = "重跑中…";
+  try {
+    const d = await postJSON(`/api/cases/${encodeURIComponent(caseId)}/rerun`,
+      {rule_ids: [ruleKey], merge: true, fresh: false});
+    const got = (d.matrix || []).find(m => m.key === ruleKey) || {};
+    if (stage) stage.textContent = `重跑完成 → ${got.label || "—"}`;
+    toast(`重跑完成：${ruleKey.split("@")[0]} → ${got.label || "—"}`);
+    CASE_DB = null;
+    await openCase(caseId);
+    renderMyCases();
+  } catch (e) {
+    if (stage) stage.textContent = "没跑通：" + e.message;
+    toast("重跑没跑通：" + e.message);
+  }
+}
+const SHOT = {caseId: null, card: null};
+function shotPick(caseId, cardId){
+  SHOT.caseId = caseId; SHOT.card = cardId;
+  const input = document.getElementById("shot-file-" + cardId);
+  if (input) input.click();
+}
+document.addEventListener("change", async ev => {
+  const t = ev.target;
+  if (!t || !t.id || !t.id.startsWith("shot-file-")) return;
+  const cardId = t.id.slice("shot-file-".length);
+  const file = (t.files || [])[0];
+  if (!file) return;
+  const stage = document.getElementById("shot-stage-" + cardId);
+  const thumb = document.getElementById("shot-thumb-" + cardId);
+  if (thumb && String(file.type || "").startsWith("image/")) {
+    thumb.innerHTML = `<img src="${URL.createObjectURL(file)}" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line)">`;
+  }
+  const card = ((window.__openCaseDetail || {}).shot_cards || []).find(x => x.id === cardId);
+  if (!card) return;
+  if (stage) stage.textContent = "上传中…";
+  try {
+    const materials = [{
+      id: "mat-shot" + Date.now().toString(36),
+      media_type: file.type || "image/png",
+      role: card.role || "package_photos",
+      bytes: await fileBytes(file)
+    }];
+    const d = await postJSON(`/api/cases/${encodeURIComponent(SHOT.caseId)}/rerun`, {
+      materials, rule_ids: [card.rule_key], merge: true, fresh: true
+    });
+    const got = (d.matrix || []).find(m => m.key === card.rule_key) || {};
+    if (stage) stage.textContent = `已补 1 张 · 重跑 ${card.rule_id} → ${got.label || "—"}`;
+    toast(`补拍已生效：${card.rule_id} 重判为 ${got.label || "—"}`);
+    t.value = "";
+    CASE_DB = null;
+    await openCase(SHOT.caseId);
+    renderMyCases();
+  } catch (e) {
+    if (stage) stage.textContent = "没跑通：" + e.message;
+    toast("补拍没跑通：" + e.message);
+  }
+});
 /* 详情内就地补材料：追加到同一件，只重跑受影响规则 */
 const REFILL = {caseId: null, files: []};
 let REFILL_TIMER = null;
@@ -6164,16 +6730,11 @@ function paintGaps(){
     host.innerHTML = kpi + `<div class="vz-grid"><div class="card">
       <div class="card-hd"><span class="ttl">要补的材料</span><span class="note">${mats.length} 类 · 按命中次数排</span></div>
       ${matRows || '<div class="note">这一批没有需要补材料的地方。</div>'}
-      <div class="note" style="margin-top:10px">这里只回答“我总共要交什么”。为什么被拦、是哪张图、补了能解哪几条，去「我的提交」点开那一件看。</div>
+      <div class="note" style="margin-top:10px">这里只答“总共要交什么”</div>
     </div>
     <div class="card">
       <div class="card-hd"><span class="ttl">怎么用这份清单</span><span class="note">跨件聚合</span></div>
-      <div class="note" style="line-height:2">
-        1. 先补命中次数最多的那类材料，一件往往卡在同几类上。<br>
-        2. 补完回「我的提交」，点那一件的「补证后重跑」，只重跑受影响的条目。<br>
-        3. 「未读出 ${(g.summary || {}).cannot_observe || 0} 条」不是材料问题：识图没跑通，直接重跑，别重复上传。<br>
-        4. 「规则缺口」是平台还没给口径，等通知即可，你这边无需动作。
-      </div>
+      <div class="note" style="line-height:2">先补命中次数最多的那类 · 补完回「我的提交」重跑<br>「未读出 ${(g.summary || {}).cannot_observe || 0} 条」= 识图没跑通，重跑即可</div>
       <div style="margin-top:12px"><button onclick="go('mycases')">去我的提交 ›</button></div>
     </div></div>`;
     return;
@@ -6617,7 +7178,7 @@ function renderDeskSwitches(){
 function renderSessionChips(){
   renderDeskSwitches();
   const note = $("#sess-note");
-  if (note) note.textContent = MARKET ? "和插件市场使用同一份开关设置" : "等待插件配置与本地服务连接";
+  if (note) note.textContent = MARKET ? "与插件市场同源" : "等待插件配置与本地服务连接";
 }
 function openPluginUpload(){
   const modal = $("#plugin-up-modal");
