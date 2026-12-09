@@ -17,12 +17,16 @@ NAME = "O2_提交包"
 
 INCLUDE_DIRS = ["policy", "artifacts", "plugins", "产品审核台", "output", "tools",
                 "state"]   # state：导入规则、激活指针、覆盖层产物，缺了导入规则就不生效
+SERVER_FILES = [
+    "index11_server.py", "audit_runtime.py", "audit_service.py", "evaluation_service.py",
+    "rule_admin.py", "case_store.py", "dashboard.py", "gap_ledger.py", "ingest.py",
+    "model_settings.py", "plugin_registry.py", "precheck.py", "shot_guide.py",
+    "declaration_ocr.swift", "requirements.txt",
+]
+WEB_FILES = ["entry.html", "index11.html", "index11-data.js", "report_data.js"]
 INCLUDE_FILES = [
-    "index11.html", "index11_server.py", "index11-data.js", "report_data.js",
-    # 服务端 import 的三个根模块，缺一个服务就起不来
-    "dashboard.py", "plugin_registry.py", "model_settings.py",
-    # 审核台会话/案件存储（服务端 import），以及台账输入
-    "case_store.py", "gap_ledger.py",
+    *SERVER_FILES,
+    *WEB_FILES,
     "output/README_提交.md",
     "output/requirements.txt",
     "规则台账_62行判定口径补全.xlsx",
@@ -54,8 +58,8 @@ SKIP_SUFFIX = {".pyc", ".pyo"}
 
 def want(rel: Path) -> bool:
     parts = rel.parts
-    # policy/ 下这份是本地跑测时写出的工作缓存，和 artifacts/ 里那份逐字节相同，不进包
-    if len(parts) >= 2 and parts[0] == "policy" and parts[1] == ".observe_cache":
+    # 新检出的仓库可能只有 policy 下的入库缓存，打包时放到引擎读取的位置。
+    if parts[:2] == ("policy", ".observe_cache") and (ROOT / "artifacts" / Path(*parts[1:])).is_file():
         return False
     if any(p in SKIP_NAMES for p in parts):
         return False
@@ -102,7 +106,8 @@ def check(files):
     required = [
         "policy/app.py", "policy/engine/observe.py", "policy/engine/decide.py",
         "artifacts/engine/policy.json", "artifacts/artifact_manifest.json",
-        "index11.html", "index11_server.py", "index11-data.js", "report_data.js",
+        *SERVER_FILES,
+        *WEB_FILES,
         "output/README_提交.md",
         PUBLIC + "/03_公开开发集/inputs/audit_inputs.jsonl",
         PUBLIC + "/03_公开开发集/references/audit_gold.jsonl",
@@ -131,8 +136,8 @@ def build(files):
             arc = Path(NAME) / rel
             if rel.as_posix() == "output/README_提交.md":
                 arc = Path(NAME) / "README_提交.md"
-            elif rel.as_posix() == "output/requirements.txt":
-                arc = Path(NAME) / "requirements.txt"
+            elif rel.parts[:2] == ("policy", ".observe_cache"):
+                arc = Path(NAME) / "artifacts" / Path(*rel.parts[1:])
             zf.write(src, arc.as_posix())
     size = target.stat().st_size / 1024 / 1024
     print(f"已生成：{target}（{size:.1f} MB）")
