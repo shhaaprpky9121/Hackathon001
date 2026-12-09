@@ -2126,6 +2126,34 @@ def check_evidence(task, row, workdir):
 PUSH_FILE = ROOT / "push.local.json"
 _BATCH = {"status": "idle", "job": None}
 _BATCH_LOCK = threading.Lock()
+BATCH_STATE = ROOT / "var" / "batch_state.json"
+
+
+def _batch_save():
+    """把批次进度落到 var/batch_state.json：进程被杀、机器重启都能接着跑。"""
+    try:
+        BATCH_STATE.parent.mkdir(parents=True, exist_ok=True)
+        snap = {k: v for k, v in _BATCH.items() if k != "started"}
+        snap["saved_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        BATCH_STATE.write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _batch_load():
+    """读回上次进度；上次没收尾的，标成 interrupted 等人点续跑。"""
+    try:
+        data = json.loads(BATCH_STATE.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+    if data.get("status") == "running":
+        done = int(data.get("done") or 0)
+        data["status"] = "interrupted"
+        data["note"] = "上次在第 %d/%s 个单元中断，已完成的不丢，可从这里接着跑" % (done, data.get("total"))
+    return data
+
+
+_BATCH.update(_batch_load())
 
 LABEL_CN = {"pass": "通过", "reject": "不通过", "ambiguous": "待补证", "error": "执行错误"}
 
@@ -2226,18 +2254,27 @@ def batch_text(summary, online):
     return "\n".join(lines)
 
 
-def batch_worker(limit, online, push):
+def batch_worker():
     started = time.time()
     try:
+        total = int(_BATCH.get("total") or 0)
+        limit = int(_BATCH.get("limit") or total)
+        start = int(_BATCH.get("done") or 0) + 1
+        online = bool(_BATCH.get("online"))
+        push = bool(_BATCH.get("push_asked"))
         subset = [row for row in read_jsonl(BATCHES["public"]["inputs"])][:limit]
-        stamp = time.strftime("%Y%m%d_%H%M%S")
-        out_path = ROOT / "output" / "runs" / ("批量审核_%s.jsonl" % stamp)
+        stamp = _BATCH.get("stamp") or time.strftime("%Y%m%d_%H%M%S")
+        out_path = Path(_BATCH.get("out_path")) if _BATCH.get("out_path") else \
+            ROOT / "output" / "runs" / ("批量审核_%s.jsonl" % stamp)
+        _BATCH.update({"stamp": stamp, "out_path": str(out_path)})
         unit_in = BATCHES["public"]["inputs"].parent / ".batch_unit.jsonl"
-        rows, errors = [], []
+        rows = read_jsonl(out_path) if out_path.exists() else []
+        errors = []
         old_cache = os.environ.get("O2_OBSERVE_CACHE")
         if online:
             os.environ["O2_OBSERVE_CACHE"] = "off"
-        for index, unit in enumerate(subset, 1):
+        _batch_save()
+        for index, unit in enumerate(subset[start - 1:], start):
             unit_in.write_text(json.dumps(unit, ensure_ascii=False) + "\n", encoding="utf-8")
             tmp_out = ROOT / "output" / "runs" / ".batch_one.jsonl"
             try:
@@ -2251,6 +2288,7 @@ def batch_worker(limit, online, push):
                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")
             _BATCH["done"] = index
             _BATCH["elapsed_ms"] = round((time.time() - started) * 1000)
+            _batch_save()
         if old_cache is None:
             os.environ.pop("O2_OBSERVE_CACHE", None)
         else:
@@ -2265,14 +2303,30 @@ def batch_worker(limit, online, push):
         _BATCH.update({"status": "done", "summary": summary})
         if push:
             _BATCH["push"] = post_webhook(batch_text(summary, online))
+        _batch_save()
     except Exception as error:  # noqa: BLE001
         _BATCH.update({"status": "failed", "error": str(error)[:300]})
+        _batch_save()
 
 
 def handle_batch(body):
     with _BATCH_LOCK:
         if _BATCH.get("status") == "running":
             return 409, {"ok": False, "error": "上一批还在跑", "job": _BATCH.get("job")}
+        if body.get("resume"):
+            state = _batch_load()
+            done = int(state.get("done") or 0)
+            total_state = int(state.get("total") or 0)
+            if state.get("status") == "done" or not done or done >= total_state:
+                return 409, {"ok": False, "error": "没有可续跑的批次（已完成或还没开跑）",
+                             "done": done, "total": total_state}
+            _BATCH.clear()
+            _BATCH.update({k: v for k, v in state.items() if k != "note"})
+            _BATCH.update({"status": "running", "started": time.time(), "error": None})
+            _batch_save()
+            threading.Thread(target=batch_worker, daemon=True).start()
+            return 202, {"ok": True, "job": _BATCH.get("job"), "total": total_state,
+                         "done": done, "resumed": True}
         total = len(read_jsonl(BATCHES["public"]["inputs"]))
         limit = int(body.get("limit") or total)
         limit = max(1, min(limit, total))
@@ -2281,8 +2335,10 @@ def handle_batch(body):
         stamp = time.strftime("%H%M%S")
         _BATCH.clear()
         _BATCH.update({"status": "running", "job": "B" + stamp, "total": limit,
-                       "done": 0, "online": online, "started": time.time()})
-        thread = threading.Thread(target=batch_worker, args=(limit, online, push), daemon=True)
+                       "done": 0, "online": online, "push_asked": push, "limit": limit,
+                       "stamp": time.strftime("%Y%m%d_%H%M%S"), "started": time.time()})
+        _batch_save()
+        thread = threading.Thread(target=batch_worker, daemon=True)
         thread.start()
         return 202, {"ok": True, "job": _BATCH["job"], "total": limit}
 

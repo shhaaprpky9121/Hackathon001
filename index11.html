@@ -1232,6 +1232,24 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
   #eval-plugin-state{display:none}
   .tip{display:none}
 .fld .note{display:none}
+/* ---------- 适用性预检 ---------- */
+.pc-form{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.pc-f{display:flex;flex-direction:column;gap:6px}
+.pc-f span{font-size:12px;color:var(--muted)}
+.pc-f input{height:36px;border:1px solid var(--line2);border-radius:10px;padding:0 12px;font-size:13px;background:#fff}
+.pc-f input:focus{outline:none;border-color:#9be7c4;box-shadow:0 0 0 3px rgba(31,138,92,.10)}
+@media (max-width:1100px){.pc-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pc-counts{display:flex;gap:10px;margin:2px 0 12px}
+.pc-c{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.pc-c b{font-size:20px;font-weight:650}
+.pc-c span{font-size:12.5px;color:var(--muted)}
+.pc-c .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.pc-table{width:100%;border-collapse:collapse;font-size:13px}
+.pc-table th{font-size:12px;color:var(--muted);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line)}
+.pc-table td{padding:9px 10px;border-bottom:1px solid #f1f3f7;vertical-align:middle}
+.pc-table tr:last-child td{border-bottom:0}
+.pc-why{color:var(--muted);font-size:12.5px}
+
 </style>
 <style>#diff-pick select{width:auto;flex:0 0 auto;min-width:92px}/* ===== 品牌主题：商家 = GreenPass 绿；平台 = SHEIN 黑白 ===== */
 :root{
@@ -1391,6 +1409,58 @@ body[data-role="merchant"]{
 .desk-review-options .rvsel{width:auto;min-width:0;padding-right:32px;color:var(--ink);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
 /* ═════════ 商家提交台 · chat 式（店铺 → 品类分组 → 提交批次） ═════════ */
 #view-submit{--sub-line:#e7e9ee;--sub-bg:#fbfbfd}
+/* 提交台顶部：规则版本 + 插件开关 */
+.sub-cfg{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 16px;border-top:1px solid var(--sub-line);border-bottom:1px solid var(--sub-line);background:var(--paper)}
+.sub-cfg .cfg-lb{font-size:11px;letter-spacing:.08em;color:var(--muted2)}
+.sub-cfg .grow{flex:1}
+.sub-cfg .cfg-div{width:1px;height:20px;background:var(--sub-line)}
+/* 3.0 / 3.1 分段：两个等宽胶囊，别继承全局 button 的 36px 高 */
+.cfg-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--sub-line);border-radius:999px;background:var(--sub-bg)}
+.cfg-seg-b{height:24px;min-width:42px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--muted2);font:inherit;font-size:12px;font-weight:600;line-height:24px;cursor:pointer;transition:.16s}
+.cfg-seg-b:hover{background:transparent;color:var(--accent)}
+.cfg-seg-b.on,.cfg-seg-b.on:hover{background:var(--accent);color:#fff}
+/* 插件胶囊开关：轨道 26×14，圆点全在轨道里，不越界 */
+.cfg-sw{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 11px 0 8px;border:1px solid var(--sub-line);border-radius:999px;background:var(--paper);color:var(--muted);font:inherit;font-size:12px;font-weight:600;line-height:26px;cursor:pointer;transition:.16s}
+.cfg-sw .sw{display:block;flex:0 0 26px;width:26px;height:14px;border:1px solid #d3d8e0;border-radius:999px;background:#dfe3ea;position:relative;transition:.16s}
+.cfg-sw .sw::after{content:"";position:absolute;left:1px;top:1px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.14);transition:.16s}
+.cfg-sw .sw i{display:none}
+.cfg-sw .sw.on::after{content:""}
+.cfg-sw:hover{background:var(--paper);color:var(--accent);border-color:var(--accent)}
+.cfg-sw[aria-checked="true"],.cfg-sw[aria-checked="true"]:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.cfg-sw[aria-checked="true"] .sw{background:var(--accent);border-color:var(--accent)}
+.cfg-sw[aria-checked="true"] .sw::after{left:13px;background:#fff}
+/* 连接器 / 技能：胶囊 + 向上弹的多选菜单 */
+.cfg-pick-wrap{position:relative}
+.cfg-pick{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 11px;border:1px solid var(--sub-line);border-radius:999px;background:var(--paper);color:var(--muted);font:inherit;font-size:12px;font-weight:600;line-height:26px;cursor:pointer;transition:.16s}
+.cfg-pick:hover{background:var(--paper);color:var(--accent);border-color:var(--accent)}
+.cfg-pick b{font-weight:700;color:var(--ink)}
+.cfg-pick:hover b{color:var(--accent)}
+.cfg-pick[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+.cfg-pick[aria-expanded="true"] b{color:var(--accent)}
+.cfg-pick .car{font-style:normal;font-size:10px;line-height:1;color:var(--muted2)}
+.cfg-menu{left:0;bottom:36px;min-width:214px;padding:5px}
+.cfg-menu .it{display:flex;align-items:center;gap:9px;width:100%;height:32px;padding:0 9px;border:0;background:var(--paper);font-size:12px;color:var(--ink);text-align:left;cursor:pointer}
+.cfg-menu .it:hover{background:var(--mist)}
+.cfg-menu .it .lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfg-menu .it[aria-checked="true"] .lb{color:var(--accent)}
+.cfg-menu .it .sw{display:block;flex:0 0 26px;width:26px;height:14px;border:1px solid #d3d8e0;border-radius:999px;background:#dfe3ea;position:relative;transition:.16s}
+.cfg-menu .it .sw::after{content:"";position:absolute;left:1px;top:1px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.14);transition:.16s}
+.cfg-menu .it .sw.on::after{content:""}
+.cfg-menu .it[aria-checked="true"] .sw{background:var(--accent);border-color:var(--accent)}
+.cfg-menu .it[aria-checked="true"] .sw::after{left:13px}
+/* 平台审核台：同一条配置栏（规则版本 + 插件开关），插件沿用 #desk-plugin-controls */
+.desk-cfg{--sub-line:var(--line);--sub-bg:#fff;margin:0 0 14px}
+.desk-cfg-plugins{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.desk-cfg .desk-plugin-option{display:inline-flex;align-items:center;gap:0;white-space:nowrap}
+.desk-cfg .desk-plugin-option .note{display:none}
+.desk-cfg .desk-plugin-toggle{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 11px 0 8px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--muted);font:inherit;font-size:12px;font-weight:600;line-height:26px;cursor:pointer;transition:.16s}
+.desk-cfg .desk-plugin-toggle:hover:not(:disabled){border-color:var(--accent)}
+.desk-cfg .desk-plugin-toggle[aria-checked="true"]{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.desk-cfg .desk-plugin-toggle:disabled{opacity:.6;cursor:progress}
+.desk-cfg .desk-plugin-toggle .sw{display:block;flex:0 0 26px;width:26px;height:14px;border:1px solid #d3d8e0;border-radius:999px;background:#dfe3ea;position:relative;transition:.16s}
+.desk-cfg .desk-plugin-toggle .sw::after{content:"";position:absolute;left:1px;top:1px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.14);transition:.16s}
+.desk-cfg .desk-plugin-toggle .sw.on{background:var(--accent);border-color:var(--accent)}
+.desk-cfg .desk-plugin-toggle .sw.on::after{content:"";left:13px}
 .sub-shell{display:flex;border:1px solid var(--line);background:var(--paper);height:calc(100vh - 156px);min-height:600px;overflow:hidden}
 /* 左栏 */
 .sub-rail{flex:0 0 232px;width:232px;border-right:1px solid var(--line);background:var(--sub-bg);display:flex;flex-direction:column;min-height:0}
@@ -1429,6 +1499,21 @@ body[data-role="merchant"]{
 .sub-menu .hd{padding:6px 10px 4px;font-size:10.5px;letter-spacing:.08em;color:#a8a8a8}
 /* 对话流 */
 .sub-thread{flex:1;overflow:auto;padding:20px 22px 6px;background:var(--sub-bg);min-height:0}
+.sub-recent{display:flex;align-items:center;gap:10px;padding:8px 22px;border-bottom:1px solid var(--line2);background:#fff;overflow:hidden}
+.sub-recent .lb{font-size:10.5px;letter-spacing:.07em;color:var(--muted);white-space:nowrap}
+.sub-recent .list{display:flex;gap:8px;overflow-x:auto;flex:1;padding:2px 0}
+.sub-rc{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;cursor:pointer;white-space:nowrap;font:inherit}
+.sub-rc:hover{border-color:var(--accent);background:var(--accent-soft)}
+.sub-rc .st{font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:5px}
+.sub-rc .st.pass{background:var(--pass-soft);color:var(--pass)}
+.sub-rc .st.reject{background:#fdecea;color:var(--reject)}
+.sub-rc .st.ambiguous{background:var(--amb-soft);color:var(--amb)}
+.sub-rc .st.none{background:var(--mist);color:var(--muted2)}
+.sub-rc b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
+.sub-rc em{font-style:normal;font-size:11px;color:var(--muted)}
+.sub-recent .all{font-size:11.5px;color:var(--accent);white-space:nowrap}
+.sub-link{display:block;text-align:left;border:0;background:none;padding:1px 0;cursor:pointer;color:var(--accent);font:inherit;font-size:12px;line-height:1.9}
+.sub-link:hover{text-decoration:underline}
 .sub-empty{margin:6vh auto 0;max-width:520px;text-align:center;color:var(--muted)}
 .sub-empty .big{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border:1px solid var(--line2);font-size:20px;color:var(--muted2);margin-bottom:14px}
 .sub-empty .t{color:var(--ink);font-size:14px;font-weight:600}
@@ -1457,6 +1542,10 @@ body[data-role="merchant"]{
 .sub-step .dots i{width:3px;height:3px;border-radius:50%;background:var(--accent);display:block;animation:subPulse 1s ease-in-out infinite}
 .sub-step .dots i:nth-child(2){animation-delay:.15s}
 .sub-step .dots i:nth-child(3){animation-delay:.3s}
+.sub-think .think{display:inline-flex;align-items:center;gap:6px;padding:3px 0}
+.sub-think .think i{width:6px;height:6px;border-radius:50%;background:var(--muted2);display:block;animation:subPulse 1.2s ease-in-out infinite}
+.sub-think .think i:nth-child(2){animation-delay:.18s}
+.sub-think .think i:nth-child(3){animation-delay:.36s}
 .sub-para{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font-size:11.5px;color:var(--muted2);border-top:1px dashed var(--line);padding-top:8px}
 .sub-para b{font-weight:600;color:var(--ink)}
 .sub-kpis{display:flex;gap:14px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
@@ -1675,10 +1764,22 @@ body[data-role="merchant"],body[data-role="platform"]{
     <section id="view-desk">
       <div class="page-hd desk-hd">
         <div class="desk-hd-l">
-          <h1 id="d-title">审核测试</h1>
-          <div class="sub" id="d-sub">交一件商品做测试：材料和申报一起传，按申报条件自动命中规则，直接出结论。</div>
+          <h1 id="d-title">规则审核测试</h1>
+          <div class="sub" id="d-sub">材料和申报一起传，按申报条件自动命中规则，结论落库进件库。</div>
           <div id="d-service" class="note" role="status"></div>
         </div>
+      </div>
+
+      <div class="sub-cfg desk-cfg" id="desk-cfg" role="group" aria-label="本次审核的规则版本与插件">
+        <span class="cfg-lb">规则版本</span>
+        <div class="cfg-seg" id="desk-ver-seg">
+          <button type="button" class="cfg-seg-b" data-deskver="3.0">3.0</button>
+          <button type="button" class="cfg-seg-b" data-deskver="3.1">3.1</button>
+        </div>
+        <span class="cfg-div" aria-hidden="true"></span>
+        <div class="desk-cfg-plugins" id="desk-cfg-plugins"></div>
+        <span class="grow"></span>
+        <span class="cfg-note" id="desk-cfg-note"></span>
       </div>
 
       <div id="d-retry" class="hide"></div>
@@ -1848,11 +1949,36 @@ body[data-role="merchant"],body[data-role="platform"]{
             </div>
           </div>
 
+          <div class="sub-recent hide" id="sub-recent"></div>
+
           <div class="sub-thread" id="sub-thread"></div>
 
-          <div class="sub-selfcheck hide" id="sub-selfcheck">
-            <div class="sc-row" id="sub-sc-row"></div>
-            <div class="sc-body hide" id="sub-sc-body"></div>
+          <div class="sub-cfg" id="sub-cfg" role="group" aria-label="本次提交的规则版本与插件">
+            <span class="cfg-lb">规则版本</span>
+            <div class="cfg-seg" id="sub-ver-seg">
+              <button type="button" class="cfg-seg-b" data-subver="3.0">3.0</button>
+              <button type="button" class="cfg-seg-b" data-subver="3.1">3.1</button>
+            </div>
+            <span class="cfg-div" aria-hidden="true"></span>
+            <button type="button" class="cfg-sw" id="sub-sw-evidence" role="switch" aria-checked="true">
+              <span class="sw" aria-hidden="true"></span>证据依据
+            </button>
+            <button type="button" class="cfg-sw" id="sub-sw-quality" role="switch" aria-checked="true">
+              <span class="sw" aria-hidden="true"></span>结论质量
+            </button>
+            <span class="cfg-div" aria-hidden="true"></span>
+            <div class="cfg-pick-wrap" id="sub-pick-conn-wrap">
+              <button type="button" class="cfg-pick" id="sub-pick-conn" aria-haspopup="menu" aria-expanded="false" onclick="subPickMenu(event,'connector')">
+                连接器<b id="sub-pick-conn-n">0</b><i class="car">▾</i>
+              </button>
+              <div class="sub-menu cfg-menu hide" id="sub-menu-conn"></div>
+            </div>
+            <div class="cfg-pick-wrap" id="sub-pick-skill-wrap">
+              <button type="button" class="cfg-pick" id="sub-pick-skill" aria-haspopup="menu" aria-expanded="false" onclick="subPickMenu(event,'skill')">
+                技能<b id="sub-pick-skill-n">0</b><i class="car">▾</i>
+              </button>
+              <div class="sub-menu cfg-menu hide" id="sub-menu-skill"></div>
+            </div>
           </div>
 
           <div class="sub-composer" id="sub-composer">
@@ -1963,6 +2089,27 @@ body[data-role="merchant"],body[data-role="platform"]{
         <div class="sub">全部项目、所选区间内的失败结构：四类结论 → 原因下钻（每条带结论和具体归因）→ 整改建议与环比。单轮的补材料引导在「提交审核」结果区。</div>
       </div>
       <div id="mfail-body"></div>
+    </section>
+
+    <section id="view-precheck" class="hide">
+      <div class="page-hd">
+        <h1>适用性预检</h1>
+        <div class="sub">只判断这条规则管不管你这件商品：按申报条件筛规则，不读图、不调模型、不计费。</div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="ttl">申报条件</span><span class="note" id="pc-readout"></span></div>
+        <div class="row pc-form">
+          <label class="pc-f"><span>市场</span><input id="pc-market" list="pc-dl-market" placeholder="如 Q"></label>
+          <label class="pc-f"><span>品类</span><input id="pc-category" list="pc-dl-category" placeholder="如 桌面灯"></label>
+          <label class="pc-f"><span>供电方式</span><input id="pc-power" list="pc-dl-power_mode" placeholder="如 可充电"></label>
+          <label class="pc-f"><span>申报型号</span><input id="pc-model" placeholder="包装上的型号"></label>
+          <label class="pc-f"><span>包装最长边 mm</span><input id="pc-edge" inputmode="numeric" placeholder="如 120"></label>
+        </div>
+        <datalist id="pc-dl-market"></datalist>
+        <datalist id="pc-dl-category"></datalist>
+        <datalist id="pc-dl-power_mode"></datalist>
+      </div>
+      <div id="pc-body"></div>
     </section>
 
     <section id="view-gaps" class="hide">
@@ -2251,6 +2398,7 @@ body[data-role="merchant"],body[data-role="platform"]{
           <label class="note" style="display:flex;gap:6px;align-items:center;height:38px"><input type="checkbox" id="batch-push"> 跑完推送</label>
           <span class="grow"></span>
           <button class="primary" id="batch-run">开始这批</button>
+          <button class="sm hide" id="batch-resume">继续未完成批次 ›</button>
         </div>
         <div class="note" id="batch-state" style="margin-top:10px;color:#8a8a8a">默认走观察缓存回放：不联网、秒级出结果；勾上在线识图才会真调模型。</div>
         <div id="batch-prog" style="margin-top:10px"></div>
@@ -2310,7 +2458,7 @@ body[data-role="merchant"],body[data-role="platform"]{
       <div class="card">
         <div class="row">
           <button class="primary" id="btn-rule-upload">上传规则</button>
-          <button class="only-platform" id="btn-import-all" onclick="importAllRules()">导入全部规则 · 62</button>
+          <button class="only-platform" id="btn-import-all" onclick="importAllRules()">导入全部规则 · 60 条进阶 + B001 两版</button>
           <button class="only-platform" id="btn-demo-import" onclick="demoImportBad()">演练：坏行导入</button>
           <button id="btn-import">刷新目录</button>
           <button id="btn-import-again">核对版本</button>
@@ -3028,9 +3176,11 @@ function relRowHtml(r){
         <div class="note" style="margin-top:3px">${relShort(a.sha256)} · ${relTime(a.at)}</div></td>
     <td>${cand ? `<span class="tag" style="background:var(--accent-soft);color:var(--accent);border-color:var(--line)">v${cand.version}</span>
         <div class="note" data-keep="1" style="margin-top:3px">${relShort(cand.sha256)} · ${relReg(cand.regression)}</div>` : `<span class="note">无候选</span>`}</td>
-    <td>${rollbackReady ? `<span class="note">v${r.baseline}</span>` : `<span class="note">同一版</span>`}</td>
+    <td>${rollbackReady ? `<span class="note">v${r.baseline}</span>` : `<span class="note">v${r.baseline || a.version} · 当前即基线</span>`}</td>
     <td>${cand ? `<button class="primary sm" onclick="relAskActivate('${r.rule}','${cand.version}')">激活候选</button>` : ""}
-        ${rollbackReady ? `<button class="sm" onclick="relRollback('${r.rule}')">退回 v${r.baseline}</button>` : (cand ? "" : `<span class="note">—</span>`)}</td>
+        ${rollbackReady
+          ? `<button class="sm" onclick="relRollback('${r.rule}')">退回 v${r.baseline}</button>`
+          : `<button class="sm" disabled title="当前活动版本正好是基线，退回去也是同一版" style="opacity:.5;cursor:not-allowed">退回 v${r.baseline || a.version}</button>`}</td>
   </tr>`;
 }
 
@@ -3234,14 +3384,14 @@ async function renderRelease(){
 }
 
 /* ---------- 导航 ---------- */
-const VIEWS = ["desk","submit","mycases","sop","rules","release","build","detail","diff","batch","market","model","charts","mfail","gaps","mdetail","review"];
+const VIEWS = ["desk","submit","mycases","precheck","sop","rules","release","build","detail","diff","batch","market","model","charts","mfail","gaps","mdetail","review"];
 function go(v){
   if (v === "desk" && ROLE === "merchant") v = "submit";
   if (ROLE && !ROLES[ROLE].views.includes(v)) v = ROLES[ROLE].home;
   CUR = v;
-  // 平台侧「审核测试」与「正式审核」共用同一块审核台，只是结论落不落库不同
-  TEST_MODE = (ROLE === "platform" && v === "test");
-  const section = v === "test" ? "desk" : v;
+  // 旧的「审核测试」并入「规则审核测试」，不再单独占一页
+  if (v === "test") v = "desk";
+  const section = v;
   const g = ROLE ? groupOf(v) : null;
   if (g && !NAV_OPEN.has(g.id)) { NAV_OPEN.add(g.id); renderNav(); }
   if (ROLE) localStorage.setItem(VIEW_KEY + ROLE, v);
@@ -3280,6 +3430,7 @@ function go(v){
       : "按规则看卡点：证据缺口补材料，规则缺口等口径；未读出的是模型侧没跑通，重跑即可。";
     renderGaps();
   }
+  if (v === "precheck") renderPrecheck();
   if (v === "mycases") renderMyCases();
   if (v === "mdetail") loadMerchantHistory();
   if (v === "review") renderReview();
@@ -3304,17 +3455,16 @@ function go(v){
   }
   if (v === "desk" || v === "test") {
     const m = ROLE === "merchant", t = TEST_MODE;
-    $("#d-title").textContent = m ? "提交审核" : t ? "审核测试" : "正式审核";
+    $("#d-title").textContent = m ? "提交审核" : "规则审核测试";
     $("#d-sub").textContent = m
       ? "传实拍图和型号，自动出判定矩阵与待补清单。"
-      : t ? "只试判：不建件、不进件库，跑完即删；要留档去「正式审核」再跑一遍。"
-          : "和测试同一条判定链路，结论落库进件库，可在「待复核」里回看。";
+      : "选版本、传材料跑一次：用真实判定的结果检验这套规则判得对不对。";
     // 两页都不再需要选规则 / 加载产物 / 手填材料事实，只留版本下拉
     $("#card-rule").classList.add("hide");
     $("#card-facts").classList.add("hide");
     $("#card-plugins").classList.add("hide");
-    $("#desk-review-options").classList.remove("hide");
-    $("#d-run").textContent = m ? "提交审核" : t ? "开始测试" : "开始审核";
+    $("#desk-review-options").classList.add("hide");
+    $("#d-run").textContent = m ? "提交审核" : "开始审核";
     $("#d-build").classList.toggle("hide", m);
     paintDeskResult();
     renderMBatch();
@@ -4905,6 +5055,7 @@ async function renderBatch(){
   } catch (error) {
     $("#push-state").textContent = "推送接口没连上：" + error.message;
   }
+  pollBatch();
 }
 
 $("#push-save").onclick = async () => {
@@ -4949,8 +5100,10 @@ function _batchPushNote(sum){ return ""; }
 async function pollBatch(){
   try {
     const s = await policyApi("batch-status");
+    const rb = $("#batch-resume");
     if (s.status === "running") {
       const done = s.done || 0, total = s.total || 0;
+      if (rb) rb.classList.add("hide");
       $("#batch-state").textContent = `第 ${done}/${total} 个单元 · 已用 ${(s.elapsed_ms / 1000).toFixed(1)} s`;
       $("#batch-prog").innerHTML = `<div style="height:6px;background:#eee;border-radius:3px;overflow:hidden">
         <div style="height:6px;width:${total ? (done / total * 100).toFixed(1) : 0}%;background:#111;transition:width .3s"></div></div>`;
@@ -4959,16 +5112,42 @@ async function pollBatch(){
     clearInterval(BATCH_TIMER); BATCH_TIMER = null;
     $("#batch-run").disabled = false;
     if (s.status === "done") {
+      if (rb) rb.classList.add("hide");
       $("#batch-state").textContent = "这一批跑完了";
       $("#batch-prog").innerHTML = "";
       const push = s.push ? (s.push.ok ? `<div class="note" style="margin-top:10px">已推送到群里（${esc(s.push.kind || "")}）</div>`
         : `<div class="note" style="margin-top:10px;color:#a33">推送失败：${esc(s.push.error || "")}</div>`) : "";
       $("#batch-out").innerHTML = batchSummaryHtml(s.summary || {}) + push;
     } else if (s.status === "failed") {
+      if (rb) rb.classList.add("hide");
       $("#batch-state").textContent = "这批失败了：" + (s.error || "");
+    } else if (s.status === "interrupted") {
+      const done = s.done || 0, total = s.total || 0;
+      $("#batch-state").textContent = `上次在第 ${done}/${total} 个单元中断 · 已写入的记录不丢，可从第 ${done + 1} 个接着跑`;
+      $("#batch-prog").innerHTML = `<div style="height:6px;background:#eee;border-radius:3px;overflow:hidden">
+        <div style="height:6px;width:${total ? (done / total * 100).toFixed(1) : 0}%;background:#c58a2a"></div></div>`;
+      $("#batch-run").disabled = false;
+      if (rb) { rb.classList.remove("hide"); rb.disabled = false; rb.textContent = `从第 ${done + 1} 个续跑 ›`; }
+    } else if (rb) {
+      rb.classList.add("hide");
     }
   } catch (error) { $("#batch-state").textContent = "查询进度失败：" + error.message; }
 }
+$("#batch-resume").onclick = async () => {
+  const rb = $("#batch-resume");
+  rb.disabled = true;
+  rb.textContent = "正在续跑…";
+  try {
+    const data = await policyPost("batch-audit", {resume: true});
+    $("#batch-state").textContent = `已续跑 · 从第 ${(data.done || 0) + 1} 个接着跑到第 ${data.total} 个`;
+    if (BATCH_TIMER) clearInterval(BATCH_TIMER);
+    BATCH_TIMER = setInterval(pollBatch, 700);
+    pollBatch();
+  } catch (error) {
+    rb.disabled = false;
+    $("#batch-state").textContent = "续跑没起来：" + error.message;
+  }
+};
 $("#batch-run").onclick = async () => {
   const btn = $("#batch-run");
   btn.disabled = true;
@@ -5545,6 +5724,24 @@ function rvThreshold(v){ return v === "3.1" ? 80 : 100; }
 function renderRuleVersion(){
   const sel = $("#rv-sel");
   if (sel) sel.value = DESK_VER;
+  paintDeskCfg();
+}
+
+/* 平台审核台顶部：版本胶囊 + 插件开关（插件开关走插件市场的平台开关，改了立刻生效） */
+function paintDeskCfg(){
+  const seg = $("#desk-ver-seg");
+  if (seg) Array.prototype.forEach.call(seg.querySelectorAll("[data-deskver]"), b => {
+    b.classList.toggle("on", b.dataset.deskver === DESK_VER);
+  });
+  const note = $("#desk-cfg-note");
+  if (note) {
+    if (!MARKET) { note.textContent = "等插件配置连上本地服务"; return; }
+    const off = [];
+    if (!marketOn("o2.evidence")) off.push("证据依据");
+    if (!marketOn("o2.quality")) off.push("结论质量");
+    note.textContent = off.length ? `这次不参与：${off.join("、")}` : "两个插件都参与本次判定";
+  }
+  subResCount("connector"); subResCount("skill");
 }
 
 function setDeskVersion(v){
@@ -5554,9 +5751,124 @@ function setDeskVersion(v){
   if (typeof updateDeclSummary === "function") updateDeclSummary();
   refreshRoute();
 }
+(function bindDeskCfg(){
+  const seg = $("#desk-ver-seg");
+  if (seg) seg.addEventListener("click", e => {
+    const b = e.target.closest("[data-deskver]");
+    if (b) setDeskVersion(b.dataset.deskver);
+  });
+})();
+
+/* 商家提交台顶部：规则版本 3.0/3.1 + 两个插件开关（不勾的这次不参与，跑完照旧落库） */
+let SUB_VER = localStorage.getItem("o2.subver") === "3.1" ? "3.1" : "3.0";
+let SUB_PLG = (function(){
+  try {
+    const o = JSON.parse(localStorage.getItem("o2.subplg") || "{}");
+    return {evidence: o.evidence !== false, quality: o.quality !== false};
+  } catch (e) { return {evidence: true, quality: true}; }
+})();
+function subPlgOn(key){ return SUB_PLG[key] !== false; }
+/* 连接器 / 技能：本批启用哪些，按 id 存，默认全开 */
+let SUB_RES = (()=>{ try{ const o = JSON.parse(localStorage.getItem("o2.subres") || "{}"); return (o && typeof o === "object") ? o : {}; }catch(e){ return {}; } })();
+function subResSave(){ try{ localStorage.setItem("o2.subres", JSON.stringify(SUB_RES)); }catch(e){} }
+function subResItems(kind){
+  if (!MARKET) return [];
+  const p = (MARKET.platform || []).filter(x => x.kind === kind);
+  const loc = ((MARKET.merchant && MARKET.merchant.local_plugins) || []).filter(x => x.kind === kind);
+  return p.concat(loc);
+}
+function subResOn(kind, id){
+  const m = SUB_RES[kind] || (SUB_RES[kind] = {});
+  return m[id] !== false;
+}
+function subResIds(kind){
+  return subResItems(kind).filter(x => subResOn(kind, x.plugin_id)).map(x => x.plugin_id);
+}
+function subResBody(){ return {connectors: subResIds("connector"), skills: subResIds("skill")}; }
+function subResCount(kind){
+  const n = $("#" + (kind === "connector" ? "sub-pick-conn-n" : "sub-pick-skill-n"));
+  const wrap = $("#" + (kind === "connector" ? "sub-pick-conn-wrap" : "sub-pick-skill-wrap"));
+  if (!wrap) return;
+  const items = subResItems(kind);
+  wrap.classList.toggle("hide", !items.length);
+  if (n) n.textContent = String(subResIds(kind).length);
+}
+async function ensureSubRes(){
+  if (!MARKET) { try { await fetchRegistry(); } catch (e) {} }
+  subResCount("connector"); subResCount("skill");
+}
+async function subPickMenu(ev, kind){
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  const menu = $("#" + (kind === "connector" ? "sub-menu-conn" : "sub-menu-skill"));
+  const btn = $("#" + (kind === "connector" ? "sub-pick-conn" : "sub-pick-skill"));
+  if (!menu || !btn) return;
+  const wasOpen = !menu.classList.contains("hide");
+  subCloseMenus();
+  if (wasOpen) return;
+  if (!MARKET) await fetchRegistry();
+  const items = subResItems(kind);
+  menu.innerHTML = items.length
+    ? items.map(x => `<button type="button" class="it" role="switch" aria-checked="${subResOn(kind, x.plugin_id) ? "true" : "false"}" data-res="${kind}" data-id="${esc(x.plugin_id)}"><span class="sw" aria-hidden="true"></span><span class="lb">${esc(x.display_name || x.plugin_id)}</span></button>`).join("")
+    : `<div class="hd">注册中心没连上</div>`;
+  menu.classList.remove("hide");
+  btn.setAttribute("aria-expanded", "true");
+  SUB_MENU_OPEN = true;
+}
+function paintSubCfg(){
+  const seg = $("#sub-ver-seg");
+  if (seg) Array.prototype.forEach.call(seg.querySelectorAll("[data-subver]"), b => {
+    b.classList.toggle("on", b.dataset.subver === SUB_VER);
+  });
+  const map = [["#sub-sw-evidence", "evidence"], ["#sub-sw-quality", "quality"]];
+  map.forEach(([sel, key]) => {
+    const el = $(sel);
+    if (el) el.setAttribute("aria-checked", subPlgOn(key) ? "true" : "false");
+  });
+  const note = $("#sub-cfg-note");
+  if (note) {
+    const off = [];
+    if (!subPlgOn("evidence")) off.push("证据依据");
+    if (!subPlgOn("quality")) off.push("结论质量");
+    note.textContent = off.length ? `这次不参与：${off.join("、")}` : "两个插件都参与本次判定";
+  }
+}
+function setSubVer(v){
+  SUB_VER = v === "3.1" ? "3.1" : "3.0";
+  localStorage.setItem("o2.subver", SUB_VER);
+  paintSubCfg();
+}
+function toggleSubPlg(key){
+  SUB_PLG[key] = !subPlgOn(key);
+  localStorage.setItem("o2.subplg", JSON.stringify(SUB_PLG));
+  paintSubCfg();
+}
+(function bindSubCfg(){
+  const seg = $("#sub-ver-seg");
+  if (seg) seg.addEventListener("click", e => {
+    const b = e.target.closest("[data-subver]");
+    if (b) setSubVer(b.dataset.subver);
+  });
+  const ev = $("#sub-sw-evidence");
+  if (ev) ev.addEventListener("click", () => toggleSubPlg("evidence"));
+  const q = $("#sub-sw-quality");
+  if (q) q.addEventListener("click", () => toggleSubPlg("quality"));
+  document.addEventListener("click", e => {
+    const it = e.target && e.target.closest ? e.target.closest(".cfg-menu .it") : null;
+    if (!it) return;
+    const kind = it.dataset.res, id = it.dataset.id;
+    const m = SUB_RES[kind] || (SUB_RES[kind] = {});
+    m[id] = m[id] === false;
+    it.setAttribute("aria-checked", m[id] !== false ? "true" : "false");
+    subResSave(); subResCount(kind);
+  });
+  paintSubCfg();
+  /* MARKET 在脚本后段才声明，等脚本跑完再拉一次注册表 */
+  setTimeout(() => { try { ensureSubRes(); } catch (e) {} }, 0);
+})();
 
 function merchantAuditPlugins(){
-  return {plugins: {"o2.evidence": marketOn("o2.evidence")}};
+  return {plugins: {"o2.evidence": subPlgOn("evidence"), "o2.quality": subPlgOn("quality")},
+    ...(typeof subResBody === "function" ? subResBody() : {})};
 }
 
 /* 商家侧按申报条件路由；平台侧可指定规则单跑 */
@@ -5656,7 +5968,7 @@ function paintDeskResult(){
     ? '<div class="res-empty">尚未测试<br>传材料和申报后点「开始测试」，结论出现在这里；不建件、不进件库</div>'
     : ROLE === "merchant"
       ? '<div class="res-empty">尚未提交<br>传完材料后点「提交审核」，判定矩阵会出现在这里</div>'
-      : '<div class="res-empty">尚未审核<br>传材料和申报后点「开始审核」，结论落库，可在「待复核」里回看</div>');
+      : '<div class="res-empty">尚未审核<br>传材料和申报后点「开始审核」，出结论与证据，可在「待复核」里回看</div>');
 }
 
 function testAgain(){
@@ -5703,10 +6015,10 @@ function renderTestResult(data){
           <thead><tr><th align="left">规则</th><th align="left">结论</th><th align="left">理由</th></tr></thead>
           <tbody>${rows || '<tr><td class="note" colspan="3">没有适用规则</td></tr>'}</tbody></table>
       </details>
-      <div class="note" style="margin-top:10px">这次只试判：没有建件、没有进件库，跑完临时文件已删。要留档或给人复核，去「正式审核」用同一套材料再跑一遍。</div>
+      <div class="note" style="margin-top:10px">这次只试判：没有建件、没有进件库，跑完临时文件已删。要留档或给人复核，去「正式审核」页用同一套材料再跑一遍。</div>
       <div class="row" style="margin-top:10px;gap:10px">
         ${cov.truncated ? `<button class="sm" onclick="runTestAudit(true)">跑全量（共 ${cov.applicable || 0} 条适用）</button>` : ""}
-        <button class="sm" onclick="go('desk')">去正式审核（落库）</button>
+        <button class="sm" onclick="go('desk')">回审核台</button>
         <button class="sm" onclick="testAgain()">再测一件</button>
       </div>
     </div>`;
@@ -6409,7 +6721,11 @@ function caseStrip(result){
       ${resultLink}
       <span id="case-strip-meta" class="chip" style="margin-left:auto;background:#fff;border:1px solid var(--line2)">已记进台账</span>
     </div>
-    <div style="margin-top:8px;font-size:13px;color:var(--muted2)">补材料重审记在同一件：件号不变，历次结论可在「我的提交」里对照。</div>
+    <div style="margin-top:8px;font-size:13px;color:var(--muted2)">补材料重审记在同一件：件号不变，历次结论都在这件里。</div>
+    <div class="row" style="margin-top:8px;gap:8px">
+      <button class="sm" onclick="openCase('${esc(result.case_id)}')">打开这件 ›</button>
+      <span class="note" data-keep="1">判定矩阵、证据、材料原图、历次结论都在里面</span>
+    </div>
   </div>`;
 }
 function decorateCaseStrip(caseId){
@@ -6589,6 +6905,7 @@ function renderDeskResult(result,artifact,photos,manual){
           : failed
             ? `<button class="primary" onclick="retryOriginal('${esc(result.case_id || "")}', this)">重试原件</button>`
             : `<button class="primary" onclick="retryFromResult()">${esc(rerunWord)}</button>`}
+        ${result.case_id ? `<button onclick="openCase('${esc(result.case_id)}')">看这件详情 ›</button>` : ""}
         <button onclick="openSource('${esc(result.rule_id)}','${esc(result.rule_version)}','${esc(result.reason_code || result.error_code || "")}','${esc(result.rule_id)} 本次结论')">查看规则原文</button>
         <span class="note">${failed ? "重试只重跑这一件的原件，不加材料；要补图请走补材料" : "补材料重审保留本次材料与申报，不清空"}</span>
       </div>
@@ -6805,12 +7122,12 @@ const HELP_NAV = {
   merchant: [
     {v:"desk",  t:"提交审核", sub:"交一件商品，系统自动判定。"},
     {v:"mycases", t:"提交记录 · 新规影响", sub:"每次送审的件、结论，以及换规则后谁翻盘。"},
+    {v:"precheck", t:"适用性预检", sub:"平台改了规则，先看管不管你这件：不读图、不调模型。"},
     {v:"rules", t:"规则要求 · 插件市场", sub:"每条规则的门槛和原文；插件用来扩展判定能力。"},
     {v:"charts", t:"结论看板 · 失败归因", sub:"通过 / 不通过 / 待补的比例，以及被什么挡住的。"}
   ],
   platform: [
-    {v:"test",  t:"审核测试", sub:"只试判：不建件、不进件库，跑完即删。"},
-    {v:"desk",  t:"正式审核", sub:"同一条判定链路，结论落库进件库。"},
+    {v:"desk",  t:"规则审核测试", sub:"用真实判定检验规则。"},
     {v:"review", t:"待复核 · 缺口账本", sub:"人复核模型结论，缺证归账。"},
     {v:"detail", t:"公开集结果 · 批量评测", sub:"64 单元逐条看结论与证据，或整批跑一致率。"},
     {v:"mbatch", t:"批量处理", sub:"勾多件重跑，或一次传多件新件。"},
@@ -6837,6 +7154,11 @@ const HELP_LINES = {
       "待补件的详情里能直接补材料并重审，不用退回提交页从头再来。",
       "对结论有异议就点「申请平台复核」：件号、规则、结论、理由都替你填好了，你只写一句说明和想要的结论，不用打电话或发邮件；平台的回复就在件详情里。"
     ],
+    precheck: [
+      "填市场、品类、供电方式、申报型号、包装最长边五项，页面立刻按每条规则的适用条件给出适用 / 待定 / 不适用。",
+      "纯本地计算：不读图、不调模型、不计费，平台改完规则也能先看影不影响自己这件。",
+      "待定说明申报没填全，把缺的那项补上再判。"
+    ],
     rules: [
       "搜索框按规则 ID 或标题过滤（如 B001、包装），右侧显示命中数。",
       "点一行展开适用条件、要交的材料与判定口径，原文折叠在行内。",
@@ -6849,16 +7171,10 @@ const HELP_LINES = {
     ]
   },
   platform: {
-    test: [
-      "只试判：传包装实拍图 / 证明文件 + 填申报，点「开始测试」就出结论，<b>不建件、不进件库</b>。",
-      "跑完临时文件就删了，件库、看板、待复核都不会多一条；材料多想留档，去「正式审核」再跑。",
-      "测试默认只跑首发 12 条（B001 + 通用包装规则），图省时；要补齐就点结论里的「跑全量」。"
-    ],
     desk: [
-      "和「审核测试」同一套界面与判定链路，区别只有一处：结论会建件落库，件号可在「待复核」里回看。",
+      "结论会建件落库，件号可在「待复核」里回看。",
       "<b>不用选规则、不用先加载产物</b>：系统按申报条件自动命中适用规则，材料和申报齐了直接出结论。",
-      "版本下拉只切 3.0 / 3.1 判定口径；结论带适用性、原因、证据与待补清单。",
-      "两页材料互通：在测试页传过图，切到正式审核可以直接再跑一遍，不用重传。"
+      "版本下拉只切 3.0 / 3.1 判定口径；结论带适用性、原因、证据与待补清单。"
     ],
     review: [
       "「待复核」队列逐条确认，改判写回同一件，不另开一条记录。",
@@ -6965,18 +7281,14 @@ function renderHelp(){
 function closeHelp(){
   showGuide(false);
   HELP_OPEN = false;
-  try { if (HELP_ROLE) localStorage.setItem("o2.help." + HELP_ROLE, "1"); } catch (e) {}
+  try { if (HELP_ROLE) localStorage.setItem("o2.help." + HELP_ROLE, "1"); localStorage.setItem("o2.help.seen", "1"); } catch (e) {}
 }
 function helpNext(){ if (hi < HP.length - 1){ hiDir = 1; hi++; renderHelp(); } }
 function helpPrev(){ if (hi > 0){ hiDir = -1; hi--; renderHelp(); } }
 function jumpHelp(i){ if (i >= 0 && i < HP.length){ hiDir = i > hi ? 1 : -1; hi = i; renderHelp(); } }
 
-/* 第一次进某一侧，先看这一侧的使用说明；看过一次就不再弹 */
-function maybeShowHelp(role){
-  if (!ROLES[role]) return;
-  try { if (localStorage.getItem("o2.help." + role) === "1") return; } catch (e) {}
-  setTimeout(() => { if (!HELP_OPEN) openHelp(role); }, 450);
-}
+/* 进入时不再自动弹使用说明：要用时点导航里的「使用说明」自己开 */
+function maybeShowHelp(role){ /* 不自动弹出 */ }
 
 /* 键盘：左右方向键翻页，Esc 关闭 */
 document.addEventListener("keydown", ev => {
@@ -7278,8 +7590,7 @@ const ROLES = {
     label: "平台 · 运营", home: "desk",
     groups: [
       {id:"audit", t:"作业", c:"var(--ink)", cs:"var(--mist)", items:[
-        {v:"test", t:"审核测试", d:"只试判，不建件、不进件库"},
-        {v:"desk", t:"正式审核", d:"结论落库进件库，可在待复核回看"},
+        {v:"desk", t:"规则审核测试", d:"跑一次真实判定，检验规则判得对不对"},
         {v:"review", t:"待复核", d:"人复核模型结论，改判写回同一件", tag:{t:"待办",c:"warn"}, n:()=> (typeof REVIEW_STATS !== "undefined" && REVIEW_STATS ? REVIEW_STATS.pending : ""), id:"n-review"},
         {v:"detail", t:"公开集结果", d:"公开集 64 单元逐条看结论与证据", n:()=> (D.units || []).length, id:"n-detail"},
         {v:"mbatch", t:"批量处理", d:"勾多件重跑，或一次传多件新件"},
@@ -7307,6 +7618,7 @@ const ROLES = {
         {v:"diff", t:"新规影响", d:"规则升级后哪些件翻盘"}
       ]},
       {id:"govern", t:"规则与帮助", c:"#525866", cs:"#f1f3f7", items:[
+        {v:"precheck", t:"适用性预检", d:"只筛规则：不读图、不调模型、不计费"},
         {v:"rules", t:"规则要求", d:"每条规则的门槛和原文", n:()=> D && D.rules ? D.rules.length : "", id:"n-rules-m"},
         {v:"market", t:"插件市场", d:"装插件扩展判定能力", n:()=> MARKET ? (MARKET.local || MARKET.platform || []).length : "", id:"n-plug-m"}
       ]},
@@ -7351,19 +7663,17 @@ function applyRoleCopy(){
   document.querySelectorAll(".only-platform").forEach(el => el.classList.toggle("hide", m));
   const options = $("#desk-review-options");
   const plugins = $("#desk-plugin-controls");
-  options.classList.remove("hide");
-  if (m) {
-    options.append(plugins);
-  } else {
-    $("#desk-plugin-actions").before(plugins);
-  }
+  options.classList.add("hide");
+  const slot = $("#desk-cfg-plugins");
+  if (slot && plugins) slot.append(plugins);
   renderRuleVersion();
+  paintDeskCfg();
   const t = $("#d-title"), sub = $("#d-sub"), b = $("#d-build");
   const tm = TEST_MODE && !m;
   if (t) t.textContent = m ? "提交审核" : tm ? "审核测试" : "正式审核";
   if (sub) sub.textContent = m
     ? "传包装实拍图和申报型号就够了：系统按申报条件自动判定适用哪些规则，回一张判定矩阵和待补清单。"
-    : tm ? "只试判：不建件、不进件库，跑完即删；要留档去「正式审核」再跑一遍。"
+    : tm ? "选版本、传材料跑一次：用真实判定的结果检验这套规则判得对不对，不建件、不进件库。"
          : "和测试同一条判定链路，结论落库进件库，可在「待复核」里回看。";
   if (m && $("#f-date") && !$("#f-date").value) {
     const now = new Date();
@@ -7467,7 +7777,7 @@ function openFixedRolePop(ev){
     `<div class="pop-hint">两侧共用同一套规则与判定。</div>` +
     `<button onclick="location.href='${other.href}'"><i style="background:${other.c}"></i>切到${esc(other.t)}` +
     `<span class="now">${esc(other.d)}</span></button>` +
-    `<button onclick="location.href='/'"><i></i>回到入口页<span class="now">选择身份</span></button>`;
+    `<button onclick="location.href='/?pick=1'"><i></i>回到入口页<span class="now">重新选择身份</span></button>`;
   document.body.appendChild(box);
   const chip = $("#role-chip").getBoundingClientRect();
   const w = box.offsetWidth || 248;
@@ -7941,7 +8251,7 @@ async function renderReview(){
       <div class="kpi"><div class="l">最该改的规则</div><div class="v" style="font-size:18px">${esc((st.by_rule && st.by_rule[0] && st.by_rule[0].rule_id) || "—")}</div><div class="note">${(st.by_rule && st.by_rule[0]) ? st.by_rule[0].changed + " 次被人工改判" : "暂无改判"}</div></div>
     </div>`;
     if (!items.length) {
-      host.innerHTML = reqHtml + '<div class="card"><div class="note">还没有带判定的件。先在「审核测试」跑一件。</div></div>';
+      host.innerHTML = reqHtml + '<div class="card"><div class="note">还没有带判定的件。先在「规则审核测试」跑一件。</div></div>';
       return;
     }
     const rows = items.map(i => `<tr>
@@ -7975,10 +8285,14 @@ async function openReviewQueueItem(id){
   const vs = run.verdicts || {}, done = c.review_run_reviews || {};
   const rows = Object.keys(vs).map(k => {
     const v = vs[k] || {}, r = done[k];
+    const [rid, rver] = k.split("@");
+    const p = policyOf(rid, rver || run.version);
     return `<tr>
       <td class="mono" style="padding:7px 4px">${esc(k)}</td>
       <td style="padding:7px 4px">${esc(v.label ? CN[v.label] : "无结论")}</td>
-      <td class="note" style="padding:7px 4px">${esc(v.reason || "—")}${caseEvidence(id, c.materials || [], v.evidence || [])}</td>
+      <td class="note" style="padding:7px 4px">${esc(v.reason || "—")}${caseEvidence(id, c.materials || [], v.evidence || [])}
+        <div class="note" style="margin-top:4px">产物 ${esc(v.artifact_version || run.artifact_version || "—")}${v.trace_id ? " · trace " + esc(v.trace_id) : ""}</div>
+        ${p && p.text ? `<details style="margin-top:4px"><summary style="cursor:pointer;font-size:11.5px;color:var(--muted)">规则原文 v${esc(rver || "")}（逐字）</summary><div class="note" style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(p.text)}</div></details>` : ""}</td>
       <td style="padding:7px 4px">${r
         ? `<b style="color:var(--pass)">人：${esc(CN[r.verdict] || r.verdict)}</b><div class="note">${esc(r.note || "")}</div>`
         : v.label ? Object.entries(CN).map(([label, text]) => `<button class="sm" onclick="submitReview('${esc(id)}','${esc(k)}','${esc(run.run_id)}','${label}',this)">${text}</button>`).join(" ")
@@ -8169,6 +8483,95 @@ function detailWhy(c){
   if (st === "pending") return "材料没交齐，判定停在待补证；补上就能重判";
   return "判定处理中，稍后刷新";
 }
+/* ---------- 适用性预检：只按申报条件筛规则，不读图、不调模型、不计费 ---------- */
+const PC_LABEL = {market:"市场", category:"品类", power_mode:"供电方式",
+  declared_model:"申报型号", package_longest_edge_mm:"包装最长边"};
+const PC_STATE = {
+  applicable:     {t:"适用",     c:"c-pass",  mean:"这条管你这件商品，会进判定"},
+  not_applicable: {t:"不适用",   c:"c-reject",mean:"条件不符，提交后直接跳过"},
+  unknown:        {t:"待定",     c:"c-amb",   mean:"申报没填全，无法判断"}
+};
+function pcDecl(){
+  const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; };
+  return {market:v("#pc-market"), category:v("#pc-category"), power_mode:v("#pc-power"),
+          declared_model:v("#pc-model"), package_longest_edge_mm:v("#pc-edge")};
+}
+function pcStateOf(policy, decl){
+  const pp = policy.params || {};
+  if ("applies_when" in pp && pp.applies_when != null){
+    return pp.applies_when === true ? {state:"applicable", why:"适用条件成立"}
+                                    : {state:"not_applicable", why:"适用条件不成立"};
+  }
+  const fields = pp.applicability_fields || (pp.applicability && pp.applicability.fields) || [];
+  const values = pp.applicability_values || (pp.applicability && pp.applicability.values) || {};
+  if (!fields.length) return {state:"applicable", why:"无适用条件"};
+  const miss = [], bad = [];
+  fields.forEach(f => {
+    const got = decl[f], want = values[f];
+    if (got == null || got === "") { miss.push(f); return; }
+    if (String(got).trim() !== String(want == null ? "" : want).trim()) bad.push(f);
+  });
+  if (bad.length) return {state:"not_applicable", why:"与适用条件不符：" + bad.map(f => PC_LABEL[f] || f).join("、")};
+  if (miss.length) return {state:"unknown", why:"缺申报项：" + miss.map(f => PC_LABEL[f] || f).join("、")};
+  return {state:"applicable", why:"申报条件命中"};
+}
+function pcFillLists(){
+  const seen = {market:new Set(), category:new Set(), power_mode:new Set()};
+  (D.policies || []).forEach(pp => {
+    const vals = (pp.params || {}).applicability_values || ((pp.params || {}).applicability || {}).values || {};
+    Object.keys(seen).forEach(f => { if (vals[f] != null && vals[f] !== "") seen[f].add(String(vals[f])); });
+  });
+  Object.keys(seen).forEach(f => {
+    const dl = $("#pc-dl-" + f); if (!dl) return;
+    dl.innerHTML = [...seen[f]].map(v => `<option value="${esc(v)}">`).join("");
+  });
+}
+document.addEventListener("input", ev => {
+  if (ev.target && ev.target.closest && ev.target.closest("#view-precheck")) renderPrecheck();
+});
+function renderPrecheck(){
+  if (!$("#pc-body")) return;
+  pcFillLists();
+  const decl = pcDecl();
+  const filled = Object.values(decl).filter(v => v !== "").length;
+  const ro = $("#pc-readout");
+  if (ro) ro.textContent = filled ? `已填 ${filled} / 5 项` : "";
+  const body = $("#pc-body");
+  if (!filled){
+    body.innerHTML = "";
+    return;
+  }
+  const pool = (D.policies || []).filter(p => !(ROLE === "merchant" && p.local));
+  const rows = pool.map(p => {
+    const st = pcStateOf(p, decl);
+    return {id:p.rule, ver:String(p.version), title:p.title, family:p.family, ...st};
+  }).sort((a,b) => {
+    const rank = {applicable:0, unknown:1, not_applicable:2};
+    return (rank[a.state] - rank[b.state]) || a.id.localeCompare(b.id) || a.ver.localeCompare(b.ver);
+  });
+  const n = k => rows.filter(r => r.state === k).length;
+  const counts = `<div class="pc-counts">
+    <div class="pc-c"><b>${n("applicable")}</b><span>适用</span><i class="dot c-pass"></i></div>
+    <div class="pc-c"><b>${n("unknown")}</b><span>待定</span><i class="dot c-amb"></i></div>
+    <div class="pc-c"><b>${n("not_applicable")}</b><span>不适用</span><i class="dot c-reject"></i></div>
+  </div>`;
+  const table = `<table class="pc-table">
+    <thead><tr><th align="left">规则</th><th align="left">版本</th><th align="left">名称</th><th align="left">适用性</th><th align="left">依据</th></tr></thead>
+    <tbody>${rows.map(r => {
+      const ST = PC_STATE[r.state];
+      return `<tr>
+        <td class="mono">${esc(r.id)}</td>
+        <td class="mono">${esc(r.ver)}</td>
+        <td>${esc(r.title || "")}</td>
+        <td><span class="chip ${ST.c}">${ST.t}</span></td>
+        <td class="pc-why">${esc(r.why)}</td>
+      </tr>`;
+    }).join("")}</tbody></table>`;
+  body.innerHTML = `<div class="card">
+    <div class="card-hd"><span class="ttl">按当前申报，${rows.length} 条规则的适用性</span>
+      <span class="note">只在页面本地筛，未调用模型，也没花 token</span></div>
+    ${counts}${table}</div>`;
+}
 function renderMyCases(){
   const body = $("#mycases-body");
   if (!body) return;
@@ -8295,10 +8698,13 @@ async function openCase(id){
   }
   OPEN_CASE = id; OPEN_CASE_OBJ = c; window.__openCaseDetail = detailCase;
   const st = statusOf(c), meta = CASE_META[st];
-  $("#cd-rule").textContent = `${c.rule} · v${c.ver}　${st === "closed" ? "· 已归档" : ""}`;
+  const hasRule = c.rule && c.rule !== "—";
+  $("#cd-rule").textContent = hasRule ? `${c.rule} · v${c.ver}　${st === "closed" ? "· 已归档" : ""}` : "待判定 · 这件还没跑过规则";
   const histRow = historyRows().find(r => r.id === c.id);
   $("#cd-name").textContent = HIST_NAMES[c.id] || (histRow && histRow.defaultName) || c.name;
-  const shownLabel = c.real && !c.label && c.runsDetail?.length ? "检查未完成" : labelToken(c.label);
+  const runCount = (c.runsDetail || []).length;
+  const noRun = c.real && !runCount && !c.label;
+  const shownLabel = noRun ? "尚未判定" : (c.real && !c.label && runCount ? "检查未完成" : labelToken(c.label));
   const shownCls = shownLabel === "pass" ? "pass" : shownLabel === "reject" ? "reject" : shownLabel === "ambiguous" ? "ambiguous" : "review";
   $("#cd-sub").innerHTML = `<span class="st ${shownCls}">${esc(shownLabel || "—")}</span>　<span class="note">${esc(c.date || "")}　${c.materialCount} 张材料 / ${c.evidence} 条证据</span>`;
   const shotCards = (detailCase && detailCase.shot_cards) || [];
@@ -8423,15 +8829,24 @@ async function openCase(id){
       <div class="row" id="refill-thumbs" style="gap:6px;flex-wrap:wrap;margin-top:8px"></div>
       <input type="file" id="refill-files" accept="image/*,.pdf,.zip" multiple class="hide">
     </div>` : ""}
+    ${noRun ? `<div class="lbl">这件还没出结论</div>
+    <div class="box" style="border-left:3px solid var(--amb)">
+      <div>建件成功了（材料 <b>${c.materialCount}</b> 张已存），但那次判定没跑完：多是识图排队或网关超时，件里没留下结论。</div>
+      <div class="note" style="margin-top:4px">材料还在，直接跑这一件就行，不用重传；跑完这一页会自动刷出矩阵。</div>
+      <div class="row" style="margin-top:10px;gap:8px;align-items:center">
+        <button class="primary sm" onclick="runCaseOne('${esc(id)}')">跑这一件</button>
+        <span class="note" id="run-case-note" style="min-height:15px">共 ${c.materialCount} 张材料 · 通常 1–3 分钟</span>
+      </div>
+    </div>` : ""}
     <div class="lbl">结论</div>
     <div class="box" style="border-left:3px solid var(--${st === "pending" ? "amb" : st === "pass" ? "pass" : st === "reject" ? "reject" : "muted"})">
       <div class="mono" style="font-size:18px;font-weight:600">${esc(shownLabel)}</div>
-      <div style="margin-top:6px">${esc(zhReason(c.reason) || "—")}</div>
+      <div style="margin-top:6px">${noRun ? esc("这次没跑完，件里没有结论记录——点上面的「跑这一件」补跑就行，材料不用重传。") : esc(zhReason(c.reason) || "—")}</div>
     </div>
     <div id="rr-slot"></div>
     ${st === "reject" ? `<div class="lbl">怎么改</div><div class="box">${esc(String(c.reason || "").split("：")[0] && /[\u4e00-\u9fa5]/.test(String(c.reason || "").split("：")[0]) ? "按「" + String(c.reason).split("：")[0] + "」改材料或货物，改完只重跑这一件。" : (RULE_NEXT[c.rule] || "按理由改材料或货物；改完只重跑这一件。"))}</div>` : ""}
     <div class="lbl">判定字段</div>
-    <div class="box mono" style="font-size:11.5px">rules=${esc(c.rule)}@${esc(c.ver)}　edge=${c.edge == null ? "—" : esc(c.edge) + " mm"}　evidence=${c.evidence}</div>
+    <div class="box mono" style="font-size:11.5px">${hasRule ? `rules=${esc(c.rule)}@${esc(c.ver)}　edge=${c.edge == null ? "—" : esc(c.edge) + " mm"}　evidence=${c.evidence}` : `rules=尚未跑　材料=${c.materialCount} 张　edge=${c.edge == null ? "—" : esc(c.edge) + " mm"}`}</div>
     ${shotHtml ? `<div class="lbl">还差什么 · 按卡补拍</div><div>${shotHtml}</div>`
       : (gaps ? `<div class="lbl">还差什么（补上就能重判）</div><div class="box"><ol style="margin:0;padding-left:18px">${gaps}</ol></div>`
       : (st === "pending" && c.code === "insufficient_evidence" && missingFields(c).length
@@ -8575,6 +8990,7 @@ async function loadRecheckSlot(id, c){
     : "对结论有疑问";
   if (!last) {
     if (ROLE !== "merchant") { slot.innerHTML = ""; return; }
+    if (!c || !(c.label || (c.runsDetail || []).length)) { slot.innerHTML = ""; return; }
     slot.innerHTML = `<div class="box" style="border-left:3px solid var(--line)">
       <div class="row" style="gap:10px;align-items:center">
         <div class="grow"><b style="font-size:12.5px">对这条结论有疑问？直接发给平台复核</b>
@@ -8596,6 +9012,34 @@ async function loadRecheckSlot(id, c){
         <b>平台回复</b>　${esc(last.reply)}<div class="note">${esc(String(last.handled_at || "").slice(5, 16).replace("T", " "))} · ${esc(last.handled_by || "")}</div></div>` : ""}
       <div class="row" style="margin-top:10px;gap:8px"><button class="sm" onclick="openRecheck('${esc(id)}')">再提一条</button></div>
     </div>`;
+}
+
+/* 件里没结论时，直接在这件上跑一遍，跑完自动刷新抽屉 */
+async function runCaseOne(id){
+  const btn = document.querySelector("#case-drawer button[onclick*=\"runCaseOne\"]");
+  const note = $("#run-case-note");
+  if (btn) { btn.disabled = true; btn.textContent = "正在跑…"; }
+  if (note) note.textContent = "已提交判定，正在跑（识图排队时可能要 1–3 分钟）…";
+  const before = (window.__openCaseDetail && (window.__openCaseDetail.runs || []).length) || 0;
+  fetch("/api/cases/" + encodeURIComponent(id) + "/audit",
+        {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}).catch(() => {});
+  for (let i = 0; i < 45; i++) {
+    await new Promise(r => setTimeout(r, 8000));
+    if (OPEN_CASE !== id) return;
+    try {
+      const d = await (await fetch("/api/cases/" + encodeURIComponent(id), {cache: "no-store"})).json();
+      const runs = (d.case && d.case.runs) || [];
+      if (runs.length > before) {
+        CASE_DB = null;
+        toast("跑完了，结论已更新");
+        openCase(id);
+        return;
+      }
+    } catch (e) { /* 网络抖一下继续等 */ }
+    if (note) note.textContent = `正在跑… 已等 ${Math.round((i + 1) * 8 / 60 * 10) / 10} 分钟`;
+  }
+  if (note) note.textContent = "还没跑完，稍后点「重试」或重新打开这件看结果";
+  if (btn) { btn.disabled = false; btn.textContent = "跑这一件"; }
 }
 
 /* 读数确认：把 AI 读到的值放回提交页表单，不自动提交 */
@@ -9805,6 +10249,7 @@ function renderDeskSwitches(){
     };
   }
   $("#sess-note").textContent = MARKET ? "" : "等待插件配置与本地服务连接";
+  paintDeskCfg();
 }
 function renderSessionChips(){
   renderDeskSwitches();
@@ -10100,7 +10545,7 @@ function renderBaselineCharts(){
     if (DASH_SRC === "live") {
       const live = m.live || {};
       if (!live.ok || !live.total) {
-        body.innerHTML = tabs + '<div class="card"><div class="note">本机还没有跑过审核件。去「审核测试」建一件并审核，这里立刻用同一套图换成本机实时口径。</div></div>';
+        body.innerHTML = tabs + '<div class="card"><div class="note">本机还没有跑过审核件。去「规则审核测试」建一件并审核，这里立刻用同一套图换成本机实时口径。</div></div>';
         return;
       }
       body.innerHTML = tabs + platformDash(live) + reviewDash(m.review);
@@ -10784,7 +11229,7 @@ function renderMerchantCharts(){
         <div style="font-weight:650;font-size:15px">${has ? "这个区间没有送审件" : "还没有送审数据"}</div>
         <div class="note" data-keep="1" style="margin-top:8px">${has ? "换一个时间范围试试；件还在，只是不在当前区间。" : "先提交一件商品，这里会按四类结论统计，并给出整改建议。"}</div>
         <div style="margin-top:14px">${isPlatform
-          ? `<button class="primary" onclick="go('batch')">去审核测试</button>`
+          ? `<button class="primary" onclick="go('desk')">去规则审核测试</button>`
           : `<button class="primary" onclick="go('desk')">去提交一件</button>`}</div></div>`;
       return;
     }
@@ -11361,7 +11806,7 @@ function subInit(){
       ["dragleave", "drop"].forEach(ev => box.addEventListener(ev, e => { e.preventDefault(); box.style.borderTopColor = ""; }));
       box.addEventListener("drop", e => { subAddFiles([].slice.call((e.dataTransfer || {}).files || [])); });
     }
-    document.addEventListener("click", e => { if (!(e.target.closest && e.target.closest(".sub-export-wrap"))) subCloseMenus(); });
+    document.addEventListener("click", e => { if (!(e.target.closest && e.target.closest(".sub-export-wrap,.cfg-pick-wrap"))) subCloseMenus(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") { if (SUB_RP) subCloseReport(); subCloseMenus(); } });
     subScopeInit();
   }
@@ -11369,6 +11814,7 @@ function subInit(){
 }
 function subCloseMenus(){
   document.querySelectorAll(".sub-menu").forEach(m => m.classList.add("hide"));
+  document.querySelectorAll(".cfg-pick[aria-expanded]").forEach(b => b.setAttribute("aria-expanded", "false"));
   SUB_MENU_OPEN = false;
 }
 function subRender(){
@@ -11425,7 +11871,39 @@ function subRenderHead(){
   const c = subCounts(rows);
   const running = (g.batches || []).filter(b => b.state === "run").length;
   el.textContent = `${(g.batches || []).length} 个批次 · ${rows.length} 条结论 · 通过 ${c.pass + c.na} / 待补 ${c.amb} / 不通过 ${c.rej}${running ? " · " + running + " 个在跑" : ""}`;
+  subRenderRecent();
 }
+function subRecentItems(){
+  const g = subGroup();
+  if (!g) return [];
+  const out = [];
+  (g.batches || []).forEach(b => {
+    (b.cases || []).forEach(c => {
+      if (!c.caseId) return;
+      const mx = c.matrix || [];
+      const labels = mx.map(m => m.label);
+      const label = labels.includes("reject") ? "reject" : labels.includes("ambiguous") ? "ambiguous"
+        : (labels.length && labels.every(l => l === "pass")) ? "pass" : (c.state === "fail" ? "none" : "");
+      out.push({caseId: c.caseId, name: c.name || "", label, at: b.at || "", n: mx.length, state: c.state});
+    });
+  });
+  out.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+  return out;
+}
+function subRenderRecent(){
+  const host = $("#sub-recent");
+  if (!host) return;
+  const items = subRecentItems().slice(0, 6);
+  if (!items.length) { host.classList.add("hide"); host.innerHTML = ""; return; }
+  const word = {pass: "通过", reject: "不通过", ambiguous: "待补证", none: "未出结论", "": "未出结论"};
+  host.innerHTML = `<span class="lb">本组近期提交</span>
+    <div class="list">${items.map(it => `<button class="sub-rc" type="button" onclick="openCase('${esc(it.caseId)}')" title="${esc(it.caseId)} · 点开看判定矩阵和证据">
+      <span class="st ${it.label || "none"}">${esc(word[it.label || ""])}</span>
+      <b>${esc(it.caseId.slice(-4))}</b><em>${esc(it.n ? it.n + " 条 · " : "")}${esc(String(it.at || "").slice(5, 10))}</em></button>`).join("")}</div>
+    <a class="all" href="javascript:go('mycases')">全部提交记录 ›</a>`;
+  host.classList.remove("hide");
+}
+
 function subRenderAttach(){
   const host = $("#sub-attach");
   if (!host) return;
@@ -11466,17 +11944,8 @@ function subMsgHtml(b){
   const okN = (b.cases || []).filter(x => x.state === "ok").length;
   let bot;
   if (b.state === "run") {
-    bot = `<div class="sub-bub sub-think">
-      <div style="display:flex;align-items:center;gap:8px">
-        <span class="spin" style="border-color:rgba(var(--accent-rgb),.22);border-top-color:var(--accent)"></span>
-        <b style="font-size:12.5px">正在审核</b><span class="mt">${esc(b.step || "排队")}</span></div>
-      <div class="rows">
-        ${subStep(built > 0, "材料体检 · 建件 <span class='note'>" + built + "/" + total + " 件</span>")}
-        ${subStep(fin === total, "逐件判规则 <span class='note'>" + fin + "/" + total + " 件" + (okN ? "，出结论 " + okN + " 件" : "") + "</span>")}
-        ${subStep(false, "汇总结论")}
-      </div>
-      <div class="sub-para"><span>并跑 <b>${b.conc || 1}</b> 件</span><span>规则版本 <b>${esc(b.ruleVer || "")}</b></span><span>可以切走，后台继续跑</span></div>
-    </div>`;
+    /* 跑的时候只说"在跑"：不写进度、不写规则版本、不写可以切走 */
+    bot = `<div class="sub-bub sub-think"><span class="think"><i></i><i></i><i></i></span></div>`;
   } else if (b.state === "done") {
     const sec = Math.round(((b.cases || []).reduce((a, x) => a + (x.ms || 0), 0)) / 1000);
     bot = `<div class="sub-bub">
@@ -11488,7 +11957,9 @@ function subMsgHtml(b){
         <div class="sub-kpi rej"><b>${c.rej}</b>不通过</div>
         ${c.err ? `<div class="sub-kpi"><b>${c.err}</b>未出结论</div>` : ""}
       </div>
-      <div class="sub-para">${b.cases.map(x => esc(x.name) + " · " + (x.state === "ok" ? (x.matrix || []).length + " 条" : "失败")).join("<br>")}</div>
+      <div class="sub-para">${b.cases.map(x => x.caseId
+        ? `<button class="sub-link" type="button" onclick="openCase('${esc(x.caseId)}')">${esc(x.name)} · ${x.state === "ok" ? (x.matrix || []).length + " 条" : "未出结论"} · ${esc(String(x.caseId).slice(-4))} ›</button>`
+        : `${esc(x.name)} · ${x.state === "ok" ? (x.matrix || []).length + " 条" : "失败"}`).join("<br>")}</div>
       <button class="sub-open" type="button" onclick="subOpenReport('${b.id}')">打开结论页面 ›</button>
     </div>`;
   } else {
@@ -11627,7 +12098,7 @@ async function subSend(){
   subRenderAttach();
   const b = {
     id: subUid("B"), at: new Date().toISOString(), state: "run", step: "材料体检",
-    ruleVer: (typeof DESK_VER !== "undefined" && DESK_VER) ? DESK_VER : "3.0",
+    ruleVer: SUB_VER,
     scope: subScope(),
     conc: subConc(), note: note, decl: subDecl(), files: [], cases: [], shelf: [], error: ""
   };
@@ -11691,13 +12162,31 @@ async function subRunOne(b, item, i){
     subRenderThread();
     const data = await subTimeout(postJSON("/api/cases/" + encodeURIComponent(c.caseId) + "/audit",
       Object.assign({rule_pack_version: b.ruleVer, quick: b.scope !== "all", all: b.scope === "all"},
-        (typeof merchantAuditPlugins === "function" ? merchantAuditPlugins() : {}))), b.scope === "all" ? 900000 : 300000, "判定");
+        (typeof merchantAuditPlugins === "function" ? merchantAuditPlugins() : {}))), b.scope === "all" ? 1200000 : 720000, "判定");
     c.matrix = (data.matrix || []).map(subSlimMatrix);
     c.ms = data.ms || 0;
     c.state = "ok";
     c.advice = (data.status_view && data.status_view.action) || "";
   } catch (e) {
     c.state = "fail"; c.error = String((e && e.message) || e);
+    // 页面这头超时了，服务端往往已经跑完：回读件内结论，别让它只剩一个空件
+    if (c.caseId) {
+      try {
+        const d = await (await fetch("/api/cases/" + encodeURIComponent(c.caseId), {cache: "no-store"})).json();
+        const runs = (d.case && d.case.runs) || [];
+        if (runs.length) {
+          const run = runs[runs.length - 1];
+          c.matrix = Object.entries(run.verdicts || {}).map(([k, v]) => ({
+            key: k, label: (v || {}).label, applicability: (v || {}).applicability,
+            reason_code: (v || {}).reason_code, reason: (v || {}).reason,
+            evidence_facts: ((v || {}).evidence || []).slice(0, 3).map(x => x.fact), gap: null
+          }));
+          c.state = "ok"; c.error = "";
+          c.ms = run.ms || c.ms || 0;
+          c.advice = "服务端已跑完，页面这边先超时了；结论从件内记录补齐。";
+        }
+      } catch (e2) { /* 读不到就保持失败，件详情里能重跑 */ }
+    }
   } finally {
     subGateRelease();
   }
@@ -11785,6 +12274,7 @@ function subRowHtml(b, r){
           : canShelf
             ? `<button class="sm" type="button" onclick="subShelfOne('${b.id}','${r.id}')">上架这一条</button>`
             : `<button class="sm" type="button" onclick="subSupp('${b.id}','${r.id}')">补充审核</button>`}
+        ${r.caseId ? `<button class="sm" type="button" onclick="openCase('${esc(r.caseId)}')">看这件详情 ›</button>` : ""}
         <button class="sm" type="button" onclick="subCopyCase('${esc(r.caseId)}')">复制件号</button>
         ${rid ? `<button class="sm" type="button" onclick="openSource('${esc(rid)}','${esc(ver)}','','${esc(rid)} 本次结论')">规则原文</button>` : ""}
       </div>

@@ -4,6 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GreenPass · 选择入口</title>
+<script>
+/* 记住上次进的入口：直接进去，不再闪这一页；?pick=1 才留在这里重选 */
+(function(){
+  try{
+    var p = new URLSearchParams(location.search);
+    if (p.get("pick") === "1") return;
+    var r = localStorage.getItem("o2.role");
+    if (r !== "merchant" && r !== "platform") return;
+    document.documentElement.setAttribute("data-booting", "1");
+    location.replace(r === "merchant" ? "/merchant" : "/admin");
+  }catch(e){}
+})();
+</script>
+<style>html[data-booting] body{visibility:hidden}</style>
 <style>
   :root{
     --ink:#0d1117; --muted:#6b7280; --muted2:#9097a5; --line:#e6e9f0; --line2:#d6dae5;
@@ -60,7 +74,7 @@
   <h1>你从哪个入口进来？</h1>
 
   <div class="grid">
-    <a class="entry merchant" href="/merchant">
+    <a class="entry merchant" href="/merchant" onclick="try{localStorage.setItem('o2.role','merchant')}catch(e){}">
       <div class="tag">商家入口</div>
       <div class="arrow">→</div>
       <b>商家工作台</b>
@@ -73,7 +87,7 @@
       <div class="go">进入商家工作台 →</div>
     </a>
 
-    <a class="entry admin" href="/admin">
+    <a class="entry admin" href="/admin" onclick="try{localStorage.setItem('o2.role','platform')}catch(e){}">
       <div class="tag">平台入口</div>
       <div class="arrow">→</div>
       <b>平台工作台</b>
