@@ -3682,7 +3682,7 @@ function renderQualityControls(){
   $("#btn-eval").disabled = !on || qualityRunning || location.protocol === "file:";
   $("#btn-eval-offline").disabled = !on || qualityRunning;
   $("#eval-plugin-state").textContent = on
-    ? "使用已跑完的公开开发集预测计算质量指标。"
+    ? "用当前引擎重跑公开开发集，再计算质量指标。"
     : "结论质量插件已关闭。请在审核页或插件市场开启。";
   if (!on) $("#eval-out").textContent = "";
 }
@@ -3759,7 +3759,7 @@ $("#btn-eval").onclick = async () => {
   qualityRunning = true;
   const label = btn.textContent; btn.textContent = "评估中…";
   renderQualityControls();
-  out.innerHTML = '<div class="note">正在隔离进程里跑 evaluate_cli.py（公开集 64 单元）…</div>';
+  out.innerHTML = '<div class="note" data-keep="1">正在用当前引擎重跑公开开发集并评分…</div>';
   try {
     if (!MARKET) await fetchRegistry();
     if (!marketOn("o2.quality")) return;
@@ -3776,8 +3776,7 @@ $("#btn-eval").onclick = async () => {
     out.innerHTML = evalBody(data.report, {head, foot});
     if ($("#eval-batch")) $("#eval-batch").textContent = `批次：${data.batch.label} · ${data.batch.outputs}`;
   } catch (error) {
-    out.innerHTML = `<div class="note">实时评估没跑起来：${esc(error.message)}<br>
-      需要服务端能找到公开开发集与跑测结果。可先用「查看离线报告」。</div>`;
+    out.innerHTML = `<div class="note" data-keep="1">本次公开集评估未完成。${esc(error.message)}</div>`;
   } finally {
     qualityRunning = false;
     btn.textContent = label;
@@ -5250,8 +5249,8 @@ function refreshDeskQuality(result){
   summary.className = "pchk desk-quality-summary";
   summary.setAttribute("aria-labelledby", "desk-quality-title");
   summary.innerHTML = `
-    <div class="pchk-hd"><h2 id="desk-quality-title">结论质量</h2><span class="note">公开开发集</span></div>
-    <div class="desk-quality-metrics" role="status"><strong hidden></strong><span>正在评估…</span></div>`;
+    <div class="pchk-hd"><h2 id="desk-quality-title">结论质量</h2><span class="note">公开集本次重跑</span></div>
+    <div class="desk-quality-metrics" role="status"><strong hidden></strong><span>正在重跑公开集并评分…</span></div>`;
   const score = summary.querySelector("strong");
   const detail = summary.querySelector(".desk-quality-metrics span");
   verdict.after(summary);
@@ -5268,16 +5267,13 @@ function refreshDeskQuality(result){
         throw new Error("公开集评估没有有效结果");
       }
       return {metrics, source: data.batch?.outputs};
-    }).catch(() => {
-      deskQualityReports.delete(result);
-      return null;
-    });
+    }).catch(() => null).finally(() => deskQualityReports.delete(result));
     deskQualityReports.set(result, request);
   }
   deskQualityReports.get(result).then(report => {
     if (!summary.isConnected) return;
     if (!report) {
-      detail.textContent = "暂无公开集评估结果";
+      detail.textContent = "本次公开集评估未完成";
       return;
     }
     const {quality, counts} = report.metrics;
