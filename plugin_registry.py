@@ -32,6 +32,8 @@ ALLOWED_PERMISSIONS = {
 REDLINE_FIELDS = {"label", "applicability", "policy_params"}
 PLUGIN_ID = re.compile(r"[a-z][a-z0-9]*(\.[a-z][a-z0-9_-]*)+$")
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+$")
+EVALUATION_PLUGIN_IDS = ("o2.quality", "o2.evidence")
+_EVALUATION_ALIASES = {"quality": "o2.quality", "evidence": "o2.evidence"}
 
 BUILTIN = [
     {"plugin_id": "o2.gateway.openai", "kind": "connector", "display_name": "模型网关",
@@ -212,6 +214,28 @@ def validate_manifest(manifest):
 
 
 # ------------------------------------------------------------------ 写
+def evaluation_switches(body):
+    """校验本次审核或评估的开关，并应用对应角色的注册表状态。"""
+    flags = body.get("plugins", {})
+    if not isinstance(flags, dict):
+        raise ValueError("插件开关必须是对象")
+    switches = {}
+    for pid, value in flags.items():
+        name = _EVALUATION_ALIASES.get(pid, pid)
+        if name not in EVALUATION_PLUGIN_IDS or type(value) is not bool or name in switches:
+            raise ValueError(f"无效的插件开关：{pid}")
+        switches[name] = value
+    role = body.get("plugin_role", "platform")
+    if role not in ("platform", "merchant"):
+        raise ValueError("插件角色无效")
+    field = "local_enabled" if role == "merchant" else "enabled"
+    for item in snapshot(role)["platform"]:
+        pid = item["plugin_id"]
+        if pid in EVALUATION_PLUGIN_IDS and not item.get(field, True):
+            switches[pid] = False
+    return switches
+
+
 def toggle(role, plugin_id, enabled, tenant=DEFAULT_TENANT):
     platform, local = ensure()
     if role == "merchant":
