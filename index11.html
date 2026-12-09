@@ -5501,7 +5501,6 @@ const ROLES = {
       {id:"work", t:"商品审核", c:"var(--accent)", cs:"var(--accent-soft)", items:[
         {v:"desk", t:"提交审核", d:"交一件商品，自动判定"},
         {v:"mycases", t:"提交记录", d:"每次送审的件和结论", n:()=> (CASE_DB ? CASE_DB.length : ""), id:"n-mycases"},
-        {v:"mbatch", t:"批量重跑", d:"一批件重判，新旧对比"},
         {v:"diff", t:"新规影响", d:"规则升级后哪些件翻盘"}
       ]},
       {id:"govern", t:"规则与帮助", c:"#525866", cs:"#f1f3f7", items:[
@@ -5518,7 +5517,7 @@ const ROLES = {
 for (const k in ROLES) {
   const r = ROLES[k];
   r.nav = r.groups.flatMap(g => g.items);
-  r.views = r.nav.map(i => i.v).concat(["mbatch"]);
+  r.views = r.nav.map(i => i.v).concat(k === "platform" ? ["mbatch"] : []);
 }
 // 商家侧不放进导航、但可从「我的提交 / 设置」进入的两页
 ROLES.merchant.views = ROLES.merchant.views.concat([]);
@@ -6256,7 +6255,7 @@ function renderMerchantDetail(){
         }).join("")}</tbody>
       </table>
     </div>
-    <div class="note" style="margin-top:10px">点整行打开件抽屉：历次结论、未解缺口和每次 run 的证据都在里面；批量重跑去「批量处理」。</div>`;
+    <div class="note" style="margin-top:10px">点整行打开件抽屉：历次结论、未解缺口和每次 run 的证据都在里面。${ROLE === "merchant" ? "" : "批量重跑去「批量处理」。"}</div>`;
   });
 }
 function detailWhy(c){
@@ -8270,7 +8269,7 @@ function renderMerchantCharts(){
       <div class="card">
         <div class="card-hd"><span class="ttl">数据口径</span></div>
         <div class="note" style="line-height:1.9">只统计商家 ID <b>${esc(MERCHANT_ID)}</b> 自己提交的件，按服务端件库现算；平台公开集 64 单元、别家商家的件都不在商家侧展示。<br>
-          当前区间：<b>${esc(dashBounds().from ? dashBounds().from + " → " + dashBounds().to : "全部时间")}</b>；看逐件明细去「提交记录」，重跑受影响的件去「批量重跑」。</div>
+          当前区间：<b>${esc(dashBounds().from ? dashBounds().from + " → " + dashBounds().to : "全部时间")}</b>；看逐件明细去「提交记录」。</div>
       </div>
     </div>`;
   });
