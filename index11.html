@@ -1706,19 +1706,19 @@ body[data-role="merchant"],body[data-role="platform"]{
 
           <div class="card" id="card-decl">
             <div class="card-hd">
-              <span class="ttl">申报信息</span>
+              <span class="ttl">申报信息（选填）</span>
               <span class="note" id="d-decl-sum" style="margin-left:auto;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">未导入</span>
             </div>
             <div class="decl-drop" id="d-decl" role="button" tabindex="0" aria-label="导入申报文件">
               <span class="decl-ico">↑</span>
               <div class="decl-tx">
                 <b>导入申报文件</b>
-                
+                <span data-keep="1">支持 Word、Excel、PDF、图片、JSON、CSV 和文本</span>
               </div>
               <span class="decl-act">选择文件</span>
             </div>
-            <input type="file" id="d-decl-file" accept=".json,.csv,.tsv,.xlsx,.xlsm,.txt,.md,.pdf,.png,.jpg,.jpeg,.webp" class="hide">
-            <div class="note" id="d-decl-out" style="margin-top:10px"></div>
+            <input type="file" id="d-decl-file" accept=".doc,.docx,.xls,.xlsx,.xlsm,.pdf,image/png,image/jpeg,image/webp,image/bmp,image/tiff,.heic,.heif,.json,.csv,.tsv,.txt,.md" class="hide">
+            <div class="note" id="d-decl-out" role="status" data-keep="1" style="margin-top:10px"></div>
             <div id="d-decl-body" class="decl-hidden" aria-hidden="true">
               <div class="two" id="d-b001-meta">
                 <div class="fld"><label>市场</label><input type="text" id="f-market" placeholder="Q"></div>
@@ -1864,7 +1864,6 @@ body[data-role="merchant"],body[data-role="platform"]{
               <textarea id="sub-text" rows="1" placeholder="点左边＋上传包装实拍，或写型号／备注；Enter 提交，Shift+Enter 换行"></textarea>
               <div class="sub-compose-bar">
                 <button class="sub-link" type="button" onclick="subToggleDecl()">申报信息 <b id="sub-decl-tag">默认</b></button>
-                <span class="sub-hint" id="sub-hint">一批多件会并发跑，跑完自动进结论页</span>
                 <button class="primary" type="button" id="sub-send" onclick="subSend()">提交审核</button>
               </div>
               <div class="sub-decl hide" id="sub-decl">
@@ -11468,18 +11467,10 @@ function subMsgHtml(b){
 }
 function subEmptyHtml(){
   const g = subGroup(), s = subShop();
-  let have = 0;
-  try { have = (typeof subGroupStat === "function") ? subGroupStat(g).total : 0; } catch (e) {}
-  const t = have
-    ? `${esc(g.name)} 在这个提交台还没有批次 · 已有 ${have} 件在件库`
-    : `${esc(g.name)} 还没有提交记录`;
-  const sub = have
-    ? `这 ${have} 件是直接建件的（没有走提交台的批次），结论在「提交记录」里能看到；从这里再交，会自动归到 ${esc(g.name)}。<br>点输入框左边的＋上传包装实拍图（可一次多张），提交后跑完会自动跳到结论页。`
-    : `点输入框左边的＋上传包装实拍图（可一次多张），提交后跑完会自动跳到结论页。<br>一批多件会同时判，不用等前一件跑完再传下一件。`;
+  const t = `${esc(g.name)} 还没有提交记录`;
   return `<div class="sub-empty">
     <div class="big">＋</div>
     <div class="t" data-keep="1">${t}</div>
-    <div class="s" data-keep="1">${sub}</div>
     <div class="chips">${(s.groups || []).map(x => `<button class="sm" type="button" onclick="subPickGroup('${x.id}')">${esc(x.name)}</button>`).join("")}</div>
   </div>`;
 }
