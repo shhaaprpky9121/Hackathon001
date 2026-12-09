@@ -1166,9 +1166,7 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
               <div class="m">选文件，或拖到这里</div>
               <div class="s">图片 / PDF / ZIP；可一次传多张，同一件合并出一个结论</div>
             </div>
-            <div class="d-example">什么算材料：<b>包装实拍图</b>（整面、四边不裁切）· <b>证明文件</b>（整页、含型号与有效期）。拍不清就重拍，系统会先做一遍材料体检。</div>
             <input type="file" id="d-file" accept="image/png,image/jpeg,image/webp,application/pdf,application/zip,.pdf,.zip,.heic" multiple class="hide">
-            <div class="note" id="d-intake-note" data-keep="1" style="margin-top:10px">多张图合并成一件</div>
             <div class="thumbs" id="d-thumbs"></div>
             <div class="presum hide" id="d-presum"></div>
           </div>
@@ -1796,7 +1794,92 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
       <div id="diff-impact"></div>
       <div id="diff-ruleset"></div>
 
-      <style>#diff-pick select{width:auto;flex:0 0 auto;min-width:92px}</style>
+      <style>#diff-pick select{width:auto;flex:0 0 auto;min-width:92px}/* ===== 品牌主题：商家 = GreenPass 绿；平台 = SHEIN 黑白 ===== */
+:root{
+  --brand-font:"Avenir Next","Helvetica Neue","Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;
+}
+body{font-family:var(--brand-font); -webkit-font-smoothing:antialiased;}
+h1,h2,h3,.brand b,.kpi .v,.page-hd h1{
+  font-family:var(--brand-font); letter-spacing:-.025em;
+}
+h1,.page-hd h1{font-weight:700;}
+.brand b{letter-spacing:-.04em;}
+
+/* ---------- 商家：GreenPass 绿（柔和，不用荧光） ---------- */
+body[data-role="merchant"]{
+  --accent:#1f8a5c;
+  --accent-soft:#eaf6ef;
+  --accent-rgb:31,138,92;
+  --ok:#1f8a5c;
+  --ok-soft:#eaf6ef;
+  --warn:#a9762a;
+  --warn-soft:#f8f1e4;
+  --bg:#f6faf8;
+  --line:#e2ece6;
+  --line2:#cfe0d7;
+  background:
+    radial-gradient(900px 430px at 4% -12%, #e3f3ea 0%, rgba(227,243,234,0) 62%),
+    radial-gradient(700px 350px at 102% -6%, #edf8f1 0%, rgba(237,248,241,0) 60%),
+    #f6faf8;
+}
+body[data-role="merchant"] aside{
+  background:linear-gradient(180deg,#eef8f2 0%,#f5fbf8 40%,#ffffff 100%);
+  border-right:1px solid #e2ece6;
+}
+body[data-role="merchant"] aside .brand b{
+  background:linear-gradient(116deg,#17734c 0%,#3fae82 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+body[data-role="merchant"] .nav-group .nav.sub.on{background:#e6f4ec;color:#17694a}
+body[data-role="merchant"] .nav-group .nav.sub.on b{background:rgba(31,138,92,.14);color:#17694a}
+body[data-role="merchant"] button.primary,
+body[data-role="merchant"] .btn-primary{
+  background:#1f8a5c;border-color:#1f8a5c;
+}
+body[data-role="merchant"] button.primary:hover{background:#1a7751;border-color:#1a7751}
+
+/* ---------- 平台：SHEIN 黑白 ---------- */
+body[data-role="platform"]{
+  --accent:#111111;
+  --accent-soft:#f2f2f2;
+  --accent-rgb:17,17,17;
+  --ok:#111111;
+  --ok-soft:#f2f2f2;
+  --warn:#767676;
+  --warn-soft:#f4f4f4;
+  --bg:#fafafa;
+  --line:#e8e8e8;
+  --line2:#d4d4d4;
+  --mist:#f6f6f6;
+  background:#fafafa;
+}
+body[data-role="platform"] aside{
+  background:#ffffff;
+  border-right:1px solid #ececec;
+}
+body[data-role="platform"] aside .brand b{
+  background:none;
+  -webkit-text-fill-color:#111111;
+  color:#111111;
+}
+body[data-role="platform"] .nav-group .nav.sub.on{background:#f2f2f2;color:#111}
+body[data-role="platform"] .nav-group .nav.sub.on b{background:#e6e6e6;color:#111}
+body[data-role="platform"] button.primary,
+body[data-role="platform"] .btn-primary{
+  background:#111111;border-color:#111111;color:#fff;
+}
+body[data-role="platform"] button.primary:hover{background:#2b2b2b;border-color:#2b2b2b}
+body[data-role="platform"] .tag,
+body[data-role="platform"] .chip{border-color:#e0e0e0}
+
+/* 平台图表走灰阶：不通过最重、待补中间、通过最轻 */
+body[data-role="platform"]{
+  --vz-pass:#cfcfcf; --vz-rej:#111111; --vz-amb:#7c7c7c;
+}
+body[data-role="merchant"]{
+  --vz-pass:#1f8a5c; --vz-rej:#c2453d; --vz-amb:#a9762a;
+}
+</style>
       <div class="row" id="diff-pick" style="gap:8px;margin:0 0 8px;align-items:center">
         <span class="note">选版本对比</span>
         <select id="impact-rule" onchange="syncImpactVersions()" style="min-width:120px"></select>
@@ -2185,7 +2268,7 @@ function impRowHtml(r){
   return `<tr>
     <td class="mono" style="width:60px">第 ${r.line} 行</td>
     <td class="mono" style="width:78px">${r.rule || "—"}</td>
-    <td style="width:66px;color:${bad ? "#b54708" : "#0e9a6a"}">${bad ? "拒绝" : "入库"}</td>
+    <td style="width:66px;color:${bad ? "var(--warn)" : "var(--ok)"}">${bad ? "拒绝" : "入库"}</td>
     <td>${bad ? (r.errors || []).join("；") : (r.note || "成活 · 字段齐，口径待构建")}</td>
   </tr>`;
 }
@@ -2202,7 +2285,7 @@ function renderImpPanel(d, title){
       <span class="grow"></span>
       <button class="sm" onclick="document.getElementById('imp-panel').classList.add('hide')">收起</button>
     </div>
-    ${fails.length ? `<div style="font-size:11.5px;color:#b54708;line-height:1.8;margin:2px 0 10px">
+    ${fails.length ? `<div style="font-size:11.5px;color:var(--warn);line-height:1.8;margin:2px 0 10px">
       被拒 ${fails.length} 条：${fails.map(f => `第 ${f.line} 行 ${f.rule || ""} ${(f.errors || []).join("；")}`).join(" · ")}</div>` : ""}
     <table>
       <thead><tr><th style="width:80px">行号</th><th style="width:92px">规则</th><th style="width:70px">结果</th><th>原因 / 备注</th></tr></thead>
@@ -2239,21 +2322,21 @@ async function runScenario(name){
       log.innerHTML = `
         <div style="color:var(--ink);font-weight:600">${titles[name]} · 共 ${d.lines} 行，入库 ${d.imported}，拒绝 ${d.failed}</div>
         <div style="margin-top:6px">${(d.failures || []).map(f =>
-          `第 ${f.line} 行 <span class="mono">${f.rule || "—"}</span>：<span style="color:#b54708">${(f.errors || []).join("；")}</span>`).join("<br>")}</div>
+          `第 ${f.line} 行 <span class="mono">${f.rule || "—"}</span>：<span style="color:var(--warn)">${(f.errors || []).join("；")}</span>`).join("<br>")}</div>
         <div>合法的 ${d.imported} 行照常入库，坏行不连坐。</div>`;
     } else if (name === "build_fail") {
       const stepHtml = st => st.map(x => `${x.ok ? "✓" : "✗"} ${x.step}${x.ok ? "" : "：" + (x.error || "")}`).join("<br>");
       log.innerHTML = `
         <div style="color:var(--ink);font-weight:600">${titles[name]} · ${d.rule}</div>
-        <div style="margin-top:6px">第一次：<span style="color:#b54708">${d.first.ok ? "成功" : "失败于「" + d.first.failed_step + "」"}</span></div>
+        <div style="margin-top:6px">第一次：<span style="color:var(--warn)">${d.first.ok ? "成功" : "失败于「" + d.first.failed_step + "」"}</span></div>
         <div style="margin-left:12px">${stepHtml(d.first.steps || [])}</div>
-        <div style="margin-top:6px">补齐口径后重试：<span style="color:#0e9a6a">${d.retry.ok ? "成功" : "仍失败"}</span>
+        <div style="margin-top:6px">补齐口径后重试：<span style="color:var(--ok)">${d.retry.ok ? "成功" : "仍失败"}</span>
           ${d.retry.sha256 ? "· sha256 " + d.retry.sha256.slice(0, 12) + "…" : ""}</div>
         <div style="margin-left:12px">${stepHtml(d.retry.steps || [])}</div>`;
     } else {
       log.innerHTML = `
         <div style="color:var(--ink);font-weight:600">${titles[name]} · ${d.plugin}</div>
-        <div style="margin-top:6px">框架记 <span class="mono" style="color:#b54708">${d.error_code}</span>；
+        <div style="margin-top:6px">框架记 <span class="mono" style="color:var(--warn)">${d.error_code}</span>；
           报错 ${(d.errors || []).length} 条：${((d.errors || [])[0] || {}).detail || (d.errors || [])[0]?.message || ""}</div>
         <div>同一轮里 o2.quality 照常算完：accuracy=${d.quality_accuracy}、all=${d.quality_all}；
           其他插件继续跑 = ${d.others_continue}。崩溃插件不改任何一条审核结论。</div>`;
@@ -2294,13 +2377,13 @@ function renderLfunc(){
   if (!LFUNC) return;
   const checks = LFUNC.checks || [];
   const passed = LFUNC.passed || 0, total = LFUNC.total || checks.length;
-  $("#lf-tip").innerHTML = `<strong style="color:${passed === total ? "#0e9a6a" : "#b54708"}">${passed}/${total} 通过</strong>`
+  $("#lf-tip").innerHTML = `<strong style="color:${passed === total ? "var(--ok)" : "var(--warn)"}">${passed}/${total} 通过</strong>`
     + `<span style="margin-left:8px">${(LFUNC.generated_at || "").replace("T", " ")}</span>`;
   $("#lf-chips").innerHTML = checks.map(c => {
     const on = c.id === LF_SEL;
-    return `<button class="sm" onclick="lfSelect('${c.id}')" style="border-color:${c.ok ? "#c8ecdd" : "#f7ddb9"};
-      background:${on ? (c.ok ? "#e9f8f2" : "#fef4e6") : "var(--paper)"};
-      color:${c.ok ? "#0e9a6a" : "#b54708"}">${c.ok ? "✓" : "✗"} ${c.id.replace("L-FUNC-", "LF")}</button>`;
+    return `<button class="sm" onclick="lfSelect('${c.id}')" style="border-color:${c.ok ? "var(--line)" : "#f7ddb9"};
+      background:${on ? (c.ok ? "var(--ok-soft)" : "#fef4e6") : "var(--paper)"};
+      color:${c.ok ? "var(--ok)" : "var(--warn)"}">${c.ok ? "✓" : "✗"} ${c.id.replace("L-FUNC-", "LF")}</button>`;
   }).join("");
   const sel = checks.find(c => c.id === LF_SEL);
   $("#lf-detail").innerHTML = sel ? `
@@ -2344,9 +2427,9 @@ function relRowHtml(r){
   const rollbackReady = r.baseline && r.baseline !== a.version;
   return `<tr>
     <td><strong>${r.rule}</strong></td>
-    <td><span class="tag" style="background:#e9f8f2;color:#0e9a6a;border-color:#c8ecdd">v${a.version}</span>
+    <td><span class="tag" style="background:var(--ok-soft);color:var(--ok);border-color:var(--line)">v${a.version}</span>
         <div class="note" style="margin-top:3px">${relShort(a.sha256)} · ${relTime(a.at)}</div></td>
-    <td>${cand ? `<span class="tag" style="background:#f0ecff;color:#6a4cf5;border-color:#ded2ff">v${cand.version}</span>
+    <td>${cand ? `<span class="tag" style="background:var(--accent-soft);color:var(--accent);border-color:var(--line)">v${cand.version}</span>
         <div class="note" data-keep="1" style="margin-top:3px">${relShort(cand.sha256)} · ${relReg(cand.regression)}</div>` : `<span class="note">无候选</span>`}</td>
     <td>${rollbackReady ? `<span class="note">v${r.baseline}</span>` : `<span class="note">同一版</span>`}</td>
     <td>${cand ? `<button class="primary sm" onclick="relAskActivate('${r.rule}','${cand.version}')">激活候选</button>` : ""}
@@ -2423,7 +2506,7 @@ function renderRelGate(){
   ];
   $("#rel-gate").innerHTML = items.map(([t, ok, d]) => `
     <div class="row" style="gap:8px;padding:7px 0;border-bottom:1px dashed var(--line)">
-      <span style="color:${ok ? "#0e9a6a" : "#b54708"};font-weight:600">${ok ? "✓" : "!"}</span>
+      <span style="color:${ok ? "var(--ok)" : "var(--warn)"};font-weight:600">${ok ? "✓" : "!"}</span>
       <span style="font-size:12.5px;min-width:190px">${t}</span>
       <span class="note" data-keep="1">${d}</span>
     </div>`).join("");
@@ -2436,7 +2519,7 @@ function renderRelGate(){
   $("#rel-chain").innerHTML = lastAct
     ? `最近一次激活链路：<b>${lastAct.rule}</b> v${lastAct.from}（${relShort(lastAct.from_sha)}）→ v${lastAct.to}（${relShort(lastAct.to_sha)}）`
       + ` · 同 ${rg.size || "—"} 组 / ${rg.materials || "—"} 张材料 · ${diffTxt}`
-      + ` · ${lastAct.force ? '<span style="color:#b54708">强制激活（已记原因）</span>' : "门禁通过"}`
+      + ` · ${lastAct.force ? '<span style="color:var(--warn)">强制激活（已记原因）</span>' : "门禁通过"}`
     : "还没有激活记录：初始指针直接取已构建产物，切一次才会出现链路。";
 }
 
@@ -2454,9 +2537,9 @@ function renderRelHist(){
   $("#rel-hist").innerHTML = hist.length ? hist.map(h => `
     <div class="row" style="gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)">
       <span class="note" style="min-width:92px">${h.at ? h.at.replace("T", " ").slice(5) : ""}</span>
-      <span class="tag" style="background:${h.action === "rollback" ? "#fef4e6" : "#e9f8f2"};
-            color:${h.action === "rollback" ? "#b54708" : "#0e9a6a"};
-            border-color:${h.action === "rollback" ? "#f7ddb9" : "#c8ecdd"}">${h.action === "rollback" ? "回滚" : "激活"}</span>
+      <span class="tag" style="background:${h.action === "rollback" ? "#fef4e6" : "var(--ok-soft)"};
+            color:${h.action === "rollback" ? "var(--warn)" : "var(--ok)"};
+            border-color:${h.action === "rollback" ? "#f7ddb9" : "var(--line)"}">${h.action === "rollback" ? "回滚" : "激活"}</span>
       <span style="font-size:12.5px">${h.rule} v${h.from} → v${h.to}${h.n > 1 ? ` <span class="note">×${h.n}</span>` : ""}</span>
       <span class="note" data-keep="1">${relShort(h.to_sha)}${h.regression ? ` · 同 ${h.regression.size} 组 ${h.regression.regressions ? h.regression.regressions + " 差异" + (((h.regression.label || {}).flips) ? "（结论 " + h.regression.label.flips + " 翻盘）" : "") : "0 差异"}` : ""}${h.force ? " · 强制" : ""}${h.reason ? " · " + h.reason : ""} · ${h.by || ""}</span>
     </div>`).join("") : `<div class="note" style="padding:10px 0">还没有激活记录：初始指针直接取已构建产物，切一次才会出现日志。</div>`;
@@ -2498,7 +2581,7 @@ function renderRelConfirm(){
       活动版本 <b>${p.rule} v${p.from}</b>（${relShort(p.fromSha)}）
       → 候选 <b>v${p.ver}</b>（${relShort(p.sha)}）<br>
       同 ${rep.set ? rep.set.size : "—"} 组材料 / ${rep.set ? rep.set.materials : "—"} 张图：
-      <b style="color:${bad ? "#b54708" : "#0e9a6a"}">${rep.error ? "回归失败" : (rep.regressions ? rep.regressions + " 处差异" : "0 差异")}</b>
+      <b style="color:${bad ? "var(--warn)" : "var(--ok)"}">${rep.error ? "回归失败" : (rep.regressions ? rep.regressions + " 处差异" : "0 差异")}</b>
       ${rep.error ? `（${rep.error}）` : (rep.label ? `（路由 ${(rep.regressions || 0) - (rep.label.flips || 0)} 处 + 结论级 ${rep.label.flips} 翻盘 / 公开集 ${rep.label.size} 单元）` : "（结论级本次未覆盖）")}<br>
       ${deltas ? `差异：${deltas}<br>` : ""}
       切完后下一件审核用新产物，历史件不重算；不满意可退回 v${row.baseline}。
@@ -4066,7 +4149,7 @@ function applyDeclaration(r, filename){
   }
   out.innerHTML = `<b>${esc(filename || "已导入")}</b>　·　抽取 <b>${mapped}</b> 个字段（${esc(r.source || "文件")}）` +
     (unmapped.length ? `　·　没对上 ${unmapped.length} 列：<span class="mono">${esc(unmapped.slice(0, 6).join("、"))}</span>${unmapped.length > 6 ? "…" : ""}` : "") +
-    (r.warnings && r.warnings.length ? `<br><span style="color:var(--amber,#b54708)">${esc(r.warnings.join("；"))}</span>` : "");
+    (r.warnings && r.warnings.length ? `<br><span style="color:var(--amber,var(--warn))">${esc(r.warnings.join("；"))}</span>` : "");
   updateDeclSummary();
   refreshRoute();
   schedulePresum();
@@ -5392,14 +5475,14 @@ const ROLES = {
   platform: {
     label: "平台 · 运营", home: "desk",
     groups: [
-      {id:"audit", t:"作业", c:"#0e9a6a", cs:"#e9f8f2", items:[
+      {id:"audit", t:"作业", c:"var(--ink)", cs:"var(--mist)", items:[
         {v:"desk", t:"审核 · 抽检", d:"选规则版本，抽 1 件或 1 批来判"},
         {v:"review", t:"待复核", d:"人复核模型结论，改判写回同一件", tag:{t:"待办",c:"warn"}, n:()=> (typeof REVIEW_STATS !== "undefined" && REVIEW_STATS ? REVIEW_STATS.pending : ""), id:"n-review"},
         {v:"detail", t:"公开集结果", d:"公开集 64 单元逐条看结论与证据", n:()=> (D.units || []).length, id:"n-detail"},
         {v:"mbatch", t:"批量处理", d:"勾多件重跑，或一次传多件新件"},
         {v:"batch", t:"公开集批量评测", d:"整批跑公开集，出一致率与耗时"}
       ]},
-      {id:"insight", t:"洞察", c:"#b54708", cs:"#fef4e6", items:[
+      {id:"insight", t:"洞察", c:"var(--warn)", cs:"#fef4e6", items:[
         {v:"charts", t:"数据看板", d:"一致率、耗时、缺口分布"},
         {v:"model", t:"模型与用量", d:"识图/文本网关与 token 账本"}
       ]},
@@ -5415,7 +5498,7 @@ const ROLES = {
   merchant: {
     label: "商家 · 卖家", home: "desk",
     groups: [
-      {id:"work", t:"商品审核", c:"#6a4cf5", cs:"#f0ecff", items:[
+      {id:"work", t:"商品审核", c:"var(--accent)", cs:"var(--accent-soft)", items:[
         {v:"desk", t:"提交审核", d:"交一件商品，自动判定"},
         {v:"mycases", t:"提交记录", d:"每次送审的件和结论", n:()=> (CASE_DB ? CASE_DB.length : ""), id:"n-mycases"},
         {v:"mbatch", t:"批量重跑", d:"一批件重判，新旧对比"},
@@ -5425,7 +5508,7 @@ const ROLES = {
         {v:"rules", t:"规则要求", d:"每条规则的门槛和原文", n:()=> D && D.rules ? D.rules.length : "", id:"n-rules-m"},
         {v:"market", t:"插件市场", d:"装插件扩展判定能力", n:()=> MARKET ? (MARKET.local || MARKET.platform || []).length : "", id:"n-plug-m"}
       ]},
-      {id:"insight", t:"数据看板", c:"#6a4cf5", cs:"#f0ecff", items:[
+      {id:"insight", t:"数据看板", c:"var(--accent)", cs:"var(--accent-soft)", items:[
         {v:"charts", t:"结论看板", d:"通过 / 不通过 / 待补 的比例"},
         {v:"mfail", t:"失败归因", d:"哪些证据和原因挡住的"}
       ]}
@@ -5562,8 +5645,8 @@ function openFixedRolePop(ev){
   ev && ev.stopPropagation();
   closeRolePop();
   const other = ROLE === "merchant"
-    ? {href: "/admin", t: "平台工作台", d: "平台侧", c: "#0e9a6a"}
-    : {href: "/merchant", t: "商家工作台", d: "商家侧", c: "#6a4cf5"};
+    ? {href: "/admin", t: "平台工作台", d: "平台侧", c: "var(--ok)"}
+    : {href: "/merchant", t: "商家工作台", d: "商家侧", c: "var(--accent)"};
   const box = document.createElement("div");
   box.className = "pop"; box.id = "role-pop";
   box.innerHTML =
@@ -7708,7 +7791,7 @@ function toggleSession(pid){ SESS[pid] = !SESS[pid]; renderSessionChips(); }
 
 
 /* ---------- 数据看板 ---------- */
-const VZ = {pass: "#0e9f6e", rej: "#d92d20", amb: "#b54708"};
+const VZ = {pass: "var(--vz-pass,#0e9f6e)", rej: "var(--vz-rej,#d92d20)", amb: "var(--vz-amb,var(--warn))"};
 const REASON_INFO = {
   requirement_not_met: ["硬性不符", "按条款改货物、包装或证明文件；改完只重跑这一条"],
   all_requirements_met: ["全部满足", "不用动"],
@@ -8353,7 +8436,7 @@ if (location.protocol === "file:") {
 (function hideLongHints(){
   if (window.__HLH_ready) return; window.__HLH_ready = true;
   const MIN = 10;
-  const SEL = ".note,.sub,.fine,.desc,.hint,.tip,.drop .s";
+  const SEL = ".note,.sub,.fine,.desc,.hint,.tip,.drop .s,.banner,.decl-tx span,.mb-hint,.d-example";
   function hide(el){
     if (!el || el.nodeType !== 1) return;
     if (el.dataset && el.dataset.keep) return;

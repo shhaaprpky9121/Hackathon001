@@ -19,7 +19,7 @@
   .wrap{width:100%;max-width:980px}
   .brand{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
   .brand b{font-size:17px;letter-spacing:-.01em;
-    background:linear-gradient(95deg,#6a4cf5 0%,#8b6cf6 42%,#0e9a6a 78%,#2fbf88 100%);
+    background:linear-gradient(95deg,#17694a 0%,#2f9e72 48%,#3fae82 100%);
     -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
   .brand span{font-size:12px;color:var(--muted)}
   h1{font-size:34px;line-height:1.2;letter-spacing:-.02em;margin:18px 0 8px}
@@ -29,24 +29,24 @@
     border-radius:16px;padding:26px 26px 22px;transition:.16s;position:relative;box-shadow:0 1px 2px rgba(14,17,22,.04)}
   .entry{overflow:hidden}
   .entry::before{content:"";position:absolute;left:0;right:0;top:0;height:4px}
-  .entry.merchant{background:linear-gradient(165deg,#f3edff 0%,#fcfaff 50%,#ffffff 100%);border-color:#e5dbff}
-  .entry.merchant::before{background:linear-gradient(90deg,#6a4cf5,#a78bfa)}
-  .entry.merchant:hover{border-color:#6a4cf5;box-shadow:0 18px 40px rgba(106,76,245,.17);transform:translateY(-2px)}
-  .entry.admin{background:linear-gradient(165deg,#ecfbf4 0%,#fafffd 50%,#ffffff 100%);border-color:#d3eee3}
-  .entry.admin::before{background:linear-gradient(90deg,#0b8a5e,#4fd1a5)}
-  .entry.admin:hover{border-color:#0e9a6a;box-shadow:0 18px 40px rgba(14,154,106,.17);transform:translateY(-2px)}
+  .entry.merchant{background:linear-gradient(165deg,#eef8f2 0%,#fbfefc 50%,#ffffff 100%);border-color:#d7e9df}
+  .entry.merchant::before{background:linear-gradient(90deg,#1f8a5c,#4fbf8f)}
+  .entry.merchant:hover{border-color:#1f8a5c;box-shadow:0 18px 40px rgba(31,138,92,.16);transform:translateY(-2px)}
+  .entry.admin{background:linear-gradient(165deg,#fafafa 0%,#ffffff 50%,#ffffff 100%);border-color:#e5e5e5}
+  .entry.admin::before{background:linear-gradient(90deg,#111111,#5a5a5a)}
+  .entry.admin:hover{border-color:#111111;box-shadow:0 18px 40px rgba(0,0,0,.10);transform:translateY(-2px)}
   .entry .tag{display:inline-block;font-size:11px;border-radius:999px;padding:3px 9px;margin-bottom:14px}
-  .entry.merchant .tag{color:#5b3ff0;background:#f0ecff}
-  .entry.admin .tag{color:#0b7a52;background:#e9f8f2}
+  .entry.merchant .tag{color:#17694a;background:#eaf6ef}
+  .entry.admin .tag{color:#111111;background:#f2f2f2}
   .entry b{display:block;font-size:21px;letter-spacing:-.01em;margin-bottom:4px}
   .entry .who{font-size:12px;color:var(--muted);margin-bottom:14px}
   .entry ul{margin:0 0 18px;padding-left:17px;font-size:12.5px;line-height:1.95;color:#4b5364}
   .entry .go{font-size:12.5px;font-weight:600}
-  .entry.merchant .go{color:#5b3ff0}
-  .entry.admin .go{color:#0b7a52}
+  .entry.merchant .go{color:#17694a}
+  .entry.admin .go{color:#111111}
   .entry .arrow{position:absolute;right:24px;top:26px;color:var(--muted2);font-size:15px;transition:.16s}
-  .entry.merchant:hover .arrow{color:#5b3ff0;transform:translateX(3px)}
-  .entry.admin:hover .arrow{color:#0b7a52;transform:translateX(3px)}
+  .entry.merchant:hover .arrow{color:#17694a;transform:translateX(3px)}
+  .entry.admin:hover .arrow{color:#111111;transform:translateX(3px)}
   .foot{margin-top:26px;font-size:11.5px;color:var(--muted2);line-height:1.9;
     border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   .foot b{color:var(--muted);font-weight:600}
@@ -57,7 +57,6 @@
 <div class="wrap">
   <div class="brand"><b>GreenPass</b><span>SHEIN 商品审核台</span></div>
   <h1>你从哪个入口进来？</h1>
-  <div class="sub">两个入口共用同一件、同一套规则与同一份判定结果，只是能看什么、能改什么不一样。进去之后不再互相切换，账号权限即入口。</div>
 
   <div class="grid">
     <a class="entry merchant" href="/merchant">
@@ -88,8 +87,6 @@
   </div>
 
   <div class="foot">
-    <span><b>同一个件号</b>：商家提交的件，平台侧看到的是同一份材料、同一份证据。</span>
-    <span>演示数据保存在本机，不对外。</span>
   </div>
 </div>
 </body>
