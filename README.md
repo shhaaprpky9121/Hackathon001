@@ -39,10 +39,11 @@ SHEIN AI 创新挑战赛 · 运营赛道 · **GreenPass（O2「AI 商品审核�
 **看产品原型（正式前端 `index11.html`，审核走真实引擎）**：
 
 ```bash
+python3 -m pip install -r requirements.txt  # Excel、PDF 和图片格式支持
 python3 index11_server.py               # http://127.0.0.1:8770/
 ```
 
-页面顶部应显示「本地审核服务已连接 · 观察缓存回放 · 产物 62 条」。审核页四步：选规则版本 → 加载产物 → 传图并填申报信息 → 开始审核。
+商家审核页可上传商品图片直接提交。申报信息选填，支持 DOCX、DOC、XLSX、XLS、XLSM、PDF、图片、JSON、CSV 和文本。旧版 DOC 由 macOS 的 `textutil` 或 Linux 的 `antiword` 读取。扫描 PDF 和图片优先使用 macOS Vision（需 `swift`）或 Tesseract（中文需要安装对应语言包），识别不到申报字段时可由已配置的视觉模型补充抽取。
 不需要任何模型密钥：命中 `artifacts/.observe_cache/` 直接回放，结论与在线识图一致；公开集样本可完整跑通。
 
 想看真实在线识图（任意新图）：
@@ -475,8 +476,7 @@ POST /api/gaps/feedback                 导出 output/iterate_feedback_*.json
 
 **2. 申报信息可以直接导文件**
 
-- 卡片头「导入文件」调 `POST /api/declaration/parse`（`{filename, media_type, bytes}`），支持 XLSX / CSV / TSV / JSON / TXT / MD；
-  PDF 与图片走视觉模型抽取。
+- 「导入申报文件」调用 `POST /api/declaration/parse`，支持 Word、Excel、PDF、图片、CSV、TSV、JSON 和文本。PDF 优先读取文字层，扫描件和图片可通过 OCR 或视觉模型提取字段。
 - 字段按《元数据字段字典》做中英别名映射（市场 / 类别 / 供电方式 / 申报型号 / 包装最长边 / `scenario.*`），
   布尔词与 `_mm/_cm/_ml` 自动转类型；对不上的列放 `unmapped` 原样列出，不硬塞。
 - 前端只回填认得出来的框，其余合并进「材料观察（JSON）」，并在卡片底部写明「已导入 N 个字段（XLSX）」与未识别列。
@@ -497,7 +497,7 @@ POST /api/gaps/feedback                 导出 output/iterate_feedback_*.json
   现在从标题直接进材料卡，纵向空间留给结果栏。
 - 申报信息卡改成「一行摘要 + 可展开」：填完或导入后自动收成
   `2026-12-08 · Q · 桌面灯 · QL-DL2024A · 边 90mm` 一行，右侧留「展开修改」；提交成功后也自动收起。
-- 导入后的提示（导了几个字段、哪些列没对上）留在卡片底部，不随收起消失；日期为空时点提交会自动展开并提示。
+- 卡片底部显示导入的字段数和无法匹配的列。空申报可直接提交，审核基准日期默认取当天。
 - 商家首次进入默认填当天为审核基准日期，少一次手动输入。
 
 **5. 「本次启用插件」只留开关，不再列插件清单**
@@ -512,7 +512,7 @@ XLSX / CSV / JSON 三种申报都能映射到字段且不误填；服务端 `/ap
 `reject · applicable · requirement_not_met`（申报型号与包装型号不符，符合预期）；Playwright（系统 Chrome）
 跑过上传 ZIP、导入 XLSX、勾选切换、上传插件弹窗与模型页两档，0 pageerror；`node --check` 与 `py_compile` 通过。
 
-**边界**：Office 老格式 `.doc/.xls` 不收；扫描版 PDF 只按页转图，不做 OCR 文字层；12 张图的上限是成本护栏，
+**边界**：扫描版 PDF 默认处理前 6 页。12 张图的上限是成本护栏，
 要放宽改 `ingest.MAX_IMAGES`，但一批图会按规则条数重复识图，token 会线性涨。
 
 ---
