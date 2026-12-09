@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 NAME = "O2_提交包"
 
-INCLUDE_DIRS = ["policy", "artifacts", "plugins", "产品审核台", "output", "tools"]
+INCLUDE_DIRS = ["policy", "artifacts", "plugins", "产品审核台", "output", "tools",
+                "state"]   # state：导入规则、激活指针、覆盖层产物，缺了导入规则就不生效
 INCLUDE_FILES = [
     "index11.html", "index11_server.py", "index11-data.js", "report_data.js",
     # 服务端 import 的三个根模块，缺一个服务就起不来

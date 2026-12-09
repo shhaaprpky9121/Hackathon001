@@ -1,0 +1,80 @@
+{
+  "R061@3.0": {
+    "template_only": false,
+    "rule_id": "R061",
+    "rule_version": "3.0",
+    "source_quotes": [],
+    "sop": {
+      "steps": [],
+      "applicability": "材料标注型号与申报型号一致",
+      "normalization": "按申报字段原值比较"
+    },
+    "build_policy": {
+      "built_from": "imported",
+      "title": "材料标注型号与申报型号一致",
+      "at": "2026-12-09T16:40:24"
+    },
+    "artifact": {
+      "version": "r061-3.0-imported-v1"
+    },
+    "policy_params": {
+      "decision_type": "fact_checks",
+      "scope": "材料标注型号与申报型号一致",
+      "applies_when": true,
+      "priority": [],
+      "facts": {
+        "material_model": {
+          "desc": "材料（包装、标签或证书页）上标注的产品型号，逐字照抄，看不出填 null",
+          "type": "string"
+        }
+      },
+      "checks": [
+        {
+          "name": "材料型号与申报型号一致",
+          "test": {
+            "model_eq": [
+              "$facts.material_model",
+              "$task.metadata.declared_model"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "R021@3.1": {
+    "template_only": false,
+    "rule_id": "R021",
+    "rule_version": "3.1",
+    "source_quotes": [],
+    "sop": {
+      "steps": []
+    },
+    "build_policy": {
+      "built_from": "imported",
+      "title": "标签位置与型号一致（收紧版）",
+      "at": "2026-12-09T16:35:19"
+    },
+    "artifact": {
+      "version": "r021-3.1-imported-v1"
+    },
+    "policy_params": {
+      "decision_type": "fact_checks",
+      "scope": "按任务指定的本条规则范围审核，applicability=applicable。字段/检查参数未知属于规则内证据不足，不自动改为unknown。",
+      "applies_when": true,
+      "facts": {
+        "same_label": "明确分属两标签或完整清楚范围确认缺字段填 false，边界不可辨填 null。"
+      },
+      "checks": [
+        {
+          "name": "至少一张有明确边界的标签同时承载两字段",
+          "test": {
+            "eq": [
+              "$facts.same_label",
+              true
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

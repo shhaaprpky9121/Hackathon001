@@ -885,10 +885,15 @@ def live_policies():
 
 
 def _publish_overlay(rid, ver, rule, cond):
+    cond = json.loads(json.dumps(cond, ensure_ascii=False))
+    if isinstance(cond, dict) and cond.get("decision_type") == "fact_checks":
+        cond.setdefault("facts", {})   # 纯元数据判定不需要识图字段，但不能缺这个空档
     overlay = _overlay()
     overlay["%s@%s" % (rid, ver)] = {
         "template_only": False, "rule_id": rid, "rule_version": ver,
-        "source_quotes": [], "sop": {"steps": []},
+        "source_quotes": [],
+        "sop": {"steps": [], "applicability": rule.get("title") or "",
+                "normalization": "按申报字段原值比较"},
         "build_policy": {"built_from": "imported", "title": rule.get("title"),
                          "at": time.strftime("%Y-%m-%dT%H:%M:%S")},
         "artifact": {"version": "%s-%s-imported-v1" % (rid.lower(), ver)},
@@ -917,7 +922,18 @@ def overlay_artifacts_dir():
                                              encoding="utf-8")
     manifest = ARTIFACTS / "artifact_manifest.json"
     if manifest.is_file():
-        (target / "artifact_manifest.json").write_bytes(manifest.read_bytes())
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        entries = [e for e in data.get("entries", [])
+                   if "%s@%s" % (e.get("rule_id"), e.get("rule_version")) not in overlay]
+        for key, policy in overlay.items():
+            entries.append({"rule_id": policy["rule_id"], "rule_version": policy["rule_version"],
+                            "artifact_version": policy["artifact"]["version"],
+                            "path": "engine",
+                            "sha256": sha256_text(json.dumps(policy, ensure_ascii=False,
+                                                             sort_keys=True))})
+        data["entries"] = entries
+        (target / "artifact_manifest.json").write_text(
+            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return target
 
 

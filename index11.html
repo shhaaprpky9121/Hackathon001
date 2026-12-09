@@ -8219,6 +8219,7 @@ if (location.protocol === "file:") {
   function hide(el){
     if (!el || el.nodeType !== 1) return;
     if (el.dataset && el.dataset.keep) return;
+    if (el.closest && el.closest("#ov-review")) return;  // 复核弹层里的证据/理由不能按灰字收起
     if (el.id === "d-service" || el.closest("#d-service")) return;
     const t = (el.textContent || "").trim();
     if (t.length >= MIN) el.style.display = "none";

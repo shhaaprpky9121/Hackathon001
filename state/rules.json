@@ -681,6 +681,68 @@
       "no_conditions": false,
       "at": "2026-12-09T16:27:51",
       "source": "演练 · 掺 2 条坏行"
+    },
+    "R061@3.0": {
+      "rule_id": "R061",
+      "version": "3.0",
+      "title": "材料标注型号与申报型号一致",
+      "rule_text": "材料上标注的产品型号必须与申报型号一致；不一致判 reject，材料上看不到型号判 ambiguous。",
+      "family": "",
+      "conditions": {
+        "decision_type": "fact_checks",
+        "scope": "材料标注型号与申报型号一致",
+        "applies_when": true,
+        "priority": [],
+        "facts": {
+          "material_model": {
+            "desc": "材料（包装、标签或证书页）上标注的产品型号，逐字照抄，看不出填 null",
+            "type": "string"
+          }
+        },
+        "checks": [
+          {
+            "name": "材料型号与申报型号一致",
+            "test": {
+              "model_eq": [
+                "$facts.material_model",
+                "$task.metadata.declared_model"
+              ]
+            }
+          }
+        ]
+      },
+      "no_conditions": false,
+      "at": "2026-12-09T16:36:30",
+      "source": "演示 · 新增规则"
+    },
+    "R021@3.1": {
+      "rule_id": "R021",
+      "version": "3.1",
+      "title": "标签位置与型号一致（收紧版）",
+      "rule_text": "标签须在包装主面可见区域，且标签型号与申报型号一致；主面被遮挡到不能确认时判 ambiguous。",
+      "family": "",
+      "conditions": {
+        "decision_type": "fact_checks",
+        "scope": "按任务指定的本条规则范围审核，applicability=applicable。字段/检查参数未知属于规则内证据不足，不自动改为unknown。",
+        "applies_when": true,
+        "facts": {
+          "same_label": "明确分属两标签或完整清楚范围确认缺字段填 false，边界不可辨填 null。"
+        },
+        "checks": [
+          {
+            "name": "至少一张有明确边界的标签同时承载两字段",
+            "test": {
+              "eq": [
+                "$facts.same_label",
+                true
+              ]
+            }
+          }
+        ]
+      },
+      "no_conditions": false,
+      "at": "2026-12-09T16:35:19",
+      "source": "演示 · 新版本"
     }
   },
   "builds": {
@@ -745,6 +807,136 @@
       ],
       "at": "2026-12-09T16:27:55",
       "sha256": "dee083bc6e0cc0809f9474be7c4c51c9a91749d2847bd5029ada0efd49141116",
+      "failed_step": null
+    },
+    "R061@3.0": {
+      "status": "ok",
+      "steps": [
+        {
+          "step": "校验字段",
+          "ok": true,
+          "ms": 0.0,
+          "detail": "规则 ID / 版本 / 标题 / 原文齐"
+        },
+        {
+          "step": "编译口径",
+          "ok": true,
+          "ms": 0.0,
+          "detail": "判定条件 6 项"
+        },
+        {
+          "step": "生成产物",
+          "ok": true,
+          "ms": 0.1,
+          "detail": {
+            "rule_id": "R061",
+            "rule_version": "3.0",
+            "title": "材料标注型号与申报型号一致",
+            "rule_text_sha256": "edb37887ae09bac5f8712c2d0ee84d08c561e6975e7a61932d7d602ec99d1dcc",
+            "conditions": {
+              "decision_type": "fact_checks",
+              "scope": "材料标注型号与申报型号一致",
+              "applies_when": true,
+              "priority": [],
+              "facts": {
+                "material_model": {
+                  "desc": "材料（包装、标签或证书页）上标注的产品型号，逐字照抄，看不出填 null",
+                  "type": "string"
+                }
+              },
+              "checks": [
+                {
+                  "name": "材料型号与申报型号一致",
+                  "test": {
+                    "model_eq": [
+                      "$facts.material_model",
+                      "$task.metadata.declared_model"
+                    ]
+                  }
+                }
+              ]
+            },
+            "artifact": {
+              "version": "r061-3.0-imported-v1"
+            }
+          }
+        },
+        {
+          "step": "落盘并算摘要",
+          "ok": true,
+          "ms": 0.9,
+          "detail": {
+            "sha256": "820678e469498d81b74fd97804dab721a96c846968bd380921a23a6a349ef2b3",
+            "path": "state/builds/R061_3.0.json",
+            "artifact_version": "r061-3.0-imported-v1"
+          }
+        }
+      ],
+      "at": "2026-12-09T16:40:24",
+      "sha256": "820678e469498d81b74fd97804dab721a96c846968bd380921a23a6a349ef2b3",
+      "failed_step": null
+    },
+    "R021@3.1": {
+      "status": "ok",
+      "steps": [
+        {
+          "step": "校验字段",
+          "ok": true,
+          "ms": 0.0,
+          "detail": "规则 ID / 版本 / 标题 / 原文齐"
+        },
+        {
+          "step": "编译口径",
+          "ok": true,
+          "ms": 0.0,
+          "detail": "判定条件 5 项"
+        },
+        {
+          "step": "生成产物",
+          "ok": true,
+          "ms": 0.1,
+          "detail": {
+            "rule_id": "R021",
+            "rule_version": "3.1",
+            "title": "标签位置与型号一致（收紧版）",
+            "rule_text_sha256": "f8ba105aa74f8d3e33ec08a2e23d5adf7b409cad2ff09b7ae0f406d8e4299a8b",
+            "conditions": {
+              "decision_type": "fact_checks",
+              "scope": "按任务指定的本条规则范围审核，applicability=applicable。字段/检查参数未知属于规则内证据不足，不自动改为unknown。",
+              "applies_when": true,
+              "facts": {
+                "same_label": "明确分属两标签或完整清楚范围确认缺字段填 false，边界不可辨填 null。"
+              },
+              "checks": [
+                {
+                  "name": "至少一张有明确边界的标签同时承载两字段",
+                  "test": {
+                    "eq": [
+                      "$facts.same_label",
+                      true
+                    ]
+                  }
+                }
+              ]
+            },
+            "artifact": {
+              "version": "r021-3.1-imported-v1"
+            }
+          }
+        },
+        {
+          "step": "落盘并算摘要",
+          "ok": true,
+          "ms": 0.4,
+          "detail": {
+            "sha256": "78c9017f5c80b5f9d335d264ce28f329432f8d6bd85e0b679ac76055f8c26663",
+            "path": "state/builds/R021_3.1.json",
+            "artifact_version": "r021-3.1-imported-v1"
+          }
+        }
+      ],
+      "at": "2026-12-09T16:35:19",
+      "sha256": "78c9017f5c80b5f9d335d264ce28f329432f8d6bd85e0b679ac76055f8c26663",
       "failed_step": null
     }
   },
@@ -952,6 +1144,79 @@
       "at": "2026-12-09T16:27:55",
       "kind": "build",
       "rule": "R003@3.0",
+      "status": "ok",
+      "failed_step": null
+    },
+    {
+      "at": "2026-12-09T16:33:50",
+      "kind": "import",
+      "source": "新建规则演示",
+      "lines": 1,
+      "ok": 1,
+      "failed": 0
+    },
+    {
+      "at": "2026-12-09T16:33:50",
+      "kind": "build",
+      "rule": "R061@3.0",
+      "status": "ok",
+      "failed_step": null
+    },
+    {
+      "at": "2026-12-09T16:35:19",
+      "kind": "import",
+      "source": "演示 · 新版本",
+      "lines": 1,
+      "ok": 1,
+      "failed": 0
+    },
+    {
+      "at": "2026-12-09T16:35:19",
+      "kind": "build",
+      "rule": "R021@3.1",
+      "status": "ok",
+      "failed_step": null
+    },
+    {
+      "at": "2026-12-09T16:36:30",
+      "kind": "import",
+      "source": "演示 · 新增规则",
+      "lines": 1,
+      "ok": 1,
+      "failed": 0
+    },
+    {
+      "at": "2026-12-09T16:36:30",
+      "kind": "build",
+      "rule": "R061@3.0",
+      "status": "ok",
+      "failed_step": null
+    },
+    {
+      "at": "2026-12-09T16:37:08",
+      "kind": "build",
+      "rule": "R061@3.0",
+      "status": "ok",
+      "failed_step": null
+    },
+    {
+      "at": "2026-12-09T16:37:39",
+      "kind": "build",
+      "rule": "R061@3.0",
+      "status": "ok",
+      "failed_step": null
+    },
+    {
+      "at": "2026-12-09T16:38:26",
+      "kind": "build",
+      "rule": "R061@3.0",
+      "status": "ok",
+      "failed_step": null
+    },
+    {
+      "at": "2026-12-09T16:40:24",
+      "kind": "build",
+      "rule": "R061@3.0",
       "status": "ok",
       "failed_step": null
     }

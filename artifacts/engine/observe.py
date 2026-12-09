@@ -348,6 +348,9 @@ def observe(task, policy, input_dir, model):
     model = model or os.environ.get("O2_MODEL")
     params = policy["policy_params"]
     kind = "b001" if task["rule_id"] == "B001" else params["decision_type"]
+    if kind == "fact_checks" and not params.get("facts"):
+        # 口径只查申报元数据、不请求视觉事实：不读图，省一次识图
+        return {"facts": {}}
     shape = params["facts"] if kind == "fact_checks" else FACT_SHAPES[kind]
     key = fingerprint(task, policy, input_dir, shape)
     cached = _cache_load(key)
