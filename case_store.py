@@ -57,7 +57,7 @@ def _sha(data):
 
 
 def new_case(declaration=None, review_date=None, materials=None, source="merchant",
-             owner="", channel=None):
+             owner="", channel=None, shop_id="", shop_name="", group_id="", group_name=""):
     """建件：材料写进 assets/，返回 case 对象与目录。
 
     materials_meta: [{material_id, role, page_index, media_type, bytes(base64)}]
@@ -93,6 +93,11 @@ def new_case(declaration=None, review_date=None, materials=None, source="merchan
         # channel: merchant（商家真提交）/ platform（平台抽检）/ test（演示与回归数据）
         "channel": channel or ("test" if source in ("test", "demo", "public") else "merchant"),
         "owner": owner or "",
+        # 店铺 / 品类分组：件到底是谁、在哪个项目下交的，看板要按这个归集
+        "shop_id": shop_id or "",
+        "shop_name": shop_name or "",
+        "group_id": group_id or "",
+        "group_name": group_name or "",
         "status": "submitted",
         "declaration": declaration or {},
         "review_date": review_date,
@@ -224,13 +229,28 @@ def list_cases(status=None, rule=None, day=None, limit=200, owner=None, channel=
         if not include_test and case_channel == "test":
             continue
         latest = case.get("latest") or {}
+        # 一次判定写到一半、或某条规则没有 verdict 时，这里拿到 None；
+        # 直接 .get 会把整张件列表打成 500，看板首屏就变成「待补证 undefined」。
+        verdict_map = reviewed_verdicts(case, latest)
         items.append({
             "case_id": case["case_id"], "created_at": case.get("created_at"),
             "updated_at": case.get("updated_at"), "status": case.get("status"),
             "declaration": case.get("declaration") or {},
+            "shop_id": case.get("shop_id") or "",
+            "shop_name": case.get("shop_name") or "",
+            "group_id": case.get("group_id") or "",
+            "group_name": case.get("group_name") or "",
             "materials": len(case.get("materials") or []),
             "rules": latest.get("rules") or [],
-            "verdicts": {k: v.get("verdict", v.get("label")) for k, v in reviewed_verdicts(case, latest).items()},
+            "verdicts": {k: (v or {}).get("verdict", (v or {}).get("label")) if isinstance(v, dict) else v
+                         for k, v in verdict_map.items()},
+            # 逐条判定明细：看板要分开数「适用性审核」与「审核结论」，
+            # 也要把 execution_status=error 的条目按执行错误计入
+            "verdict_detail": {k: {f: (v or {}).get(f) for f in
+                                   ("label", "applicability", "execution_status", "error_code",
+                                    "reason_code", "reason")}
+                               for k, v in (latest.get("verdicts") or {}).items()},
+            "run_at": latest.get("at") or case.get("updated_at") or case.get("created_at"),
             "coverage": latest.get("coverage"),
             "review_count": len(reviews_for_run(case, latest)),
             "gaps": len(case.get("gaps") or []),

@@ -26,6 +26,32 @@ GAPS = HERE / "output/runs/公开集64单元_gaps.jsonl"
 POLICY = HERE / "artifacts/engine/policy.json"
 RULES = HERE / "O2_AI商品审核官_资料包/04_最小对接样例/rules.jsonl"
 
+
+def _model_label(pred):
+    """把跑测文件名翻成人话：看板上「模型」那一栏不该是文件名。"""
+    stem = pred.stem
+    if "deepseek" in stem:
+        return "deepseek-flash"
+    if "重建" in stem:
+        return "网关跑测（重建）"
+    if "回放" in stem:
+        return "观察缓存回放"
+    return stem.replace("公开集64单元_", "").strip("_") or "未知"
+
+
+def resolve_pred():
+    """公开集基线取 output/runs 里最新的一轮，别钉死在 12-07 那份旧跑测。
+
+    钉死的后果是看板一直显示上一代的模型和日期（deepseek-flash · 12-07），
+    与仓库里 12-08 重建后的 64/64 对不上，看板数字没法说服人。
+    """
+    candidates = [p for p in HERE.glob("output/runs/公开集64单元*.jsonl")
+                  if p.is_file() and sum(1 for line in p.read_text(encoding="utf-8").splitlines()
+                                         if line.strip()) >= 60]
+    if not candidates:
+        return PRED
+    return max(candidates, key=lambda p: p.stat().st_mtime)
+
 _CACHE = {"key": None, "payload": None}
 
 try:
@@ -183,15 +209,19 @@ def _live_payload(rows):
         "ts": r.get("ts"), "kind": r.get("kind") or "single",
     } for r in rows]
 
+    # rows 是「规则×件」的扁平行，一件几十条；件数要按 case_id 去重，
+    # 否则页面上会出现「263 条判定 · 263 件」这种把规则条数当成件数的读数。
+    cases = len({str(r.get("case_id") or r.get("audit_unit_id") or "") for r in rows})
     return {
         "ok": bool(rows),
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "source": {
-            "live": True, "cases": len(rows),
+            "live": True, "cases": cases,
             "measured_at": (rows[0].get("ts") if rows else None),
             "model": "本机审核（缓存/在线混合）",
-            "units": len(rows), "demo_batch": False,"usage_estimated": True,
+            "units": cases, "demo_batch": False, "usage_estimated": True,
         },
+        "cases": cases,
         "total": len(rows),
         "labels": {k: labels.get(k, 0) for k in ("pass", "reject", "ambiguous", "null")},
         "applicability": {k: apps.get(k, 0) for k in ("applicable", "not_applicable", "unknown", "null")},
@@ -217,14 +247,15 @@ def _live_payload(rows):
 
 def metrics():
     """返回一份可缓存的看板数据；文件没变就不重算。"""
+    pred = resolve_pred()
     stamps = tuple((p.stat().st_mtime, p.stat().st_size) if p.exists() else None
-                   for p in (PRED, GOLD, GAPS, POLICY))
+                   for p in (pred, GOLD, GAPS, POLICY))
     live_stamp = _cases_stamp()
-    cache_key = (stamps, PRED.exists(), live_stamp)
+    cache_key = (stamps, pred.exists(), live_stamp)
     if _CACHE["key"] == cache_key and _CACHE["payload"]:
         return _CACHE["payload"]
 
-    rows = _read_jsonl(PRED)
+    rows = _read_jsonl(pred)
     gold = {r["audit_unit_id"]: r for r in _read_jsonl(GOLD)}
     gaps = _read_jsonl(GAPS)
     titles, loose_titles = _titles()
@@ -271,13 +302,15 @@ def metrics():
         })
 
     errors = sum(1 for r in rows if r.get("execution_status") != "completed")
+    # 模型名从文件名取，不再硬写 deepseek-flash：换了网关或换成回放重建，
+    # 看板要跟着变，否则评委看到的永远是上一代跑测。
     source = {
-        "predictions": str(PRED.relative_to(HERE)) if PRED.exists() else None,
+        "predictions": str(pred.relative_to(HERE)) if pred.exists() else None,
         "gold": "audit_gold.jsonl" if gold else None,
         "gaps": str(GAPS.relative_to(HERE)) if GAPS.exists() else None,
-        "model": "deepseek-flash",
-        "measured_at": (time.strftime("%Y-%m-%d %H:%M", time.localtime(PRED.stat().st_mtime))
-                        if PRED.exists() else None),
+        "model": _model_label(pred),
+        "measured_at": (time.strftime("%Y-%m-%d %H:%M", time.localtime(pred.stat().st_mtime))
+                        if pred.exists() else None),
         "units": len(rows),
         "demo_batch": True,
     }

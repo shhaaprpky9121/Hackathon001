@@ -13,9 +13,10 @@
     POST /api/policy/audit     材料（base64）+ 申报信息（可选事实）→ 一条完整预测
     POST /api/registry/toggle | /api/plugins/upload | /api/plugins/apply
          /api/plugins/review | /api/plugins/unlist | /api/registry/remove   插件市场
-    GET  /api/model            模型网关配置状态（密钥只回尾号）+ token 用量汇总
+    GET  /api/model            模型网关配置状态（密钥只回尾号）+ token 用量汇总 + 额度/最近探测
     POST /api/model/config     保存 base_url / model / api_key（写 config.local.json）
-    POST /api/model/test       发一次最小请求验证连通性（用量同账本）
+    POST /api/model/test       发一次最小请求验证连通性（用量同账本，结果落 var/model_probe.json）
+    POST /api/model/budget     记套餐额度（tokens/月，写 var/token_budget.json；留空即清除）
     POST /api/model/usage/clear  清空本地用量账本
 
 设计边界：识图只在服务端发生，页面不碰模型密钥。没有密钥时自动回放仓库里的
@@ -1230,15 +1231,20 @@ def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_
         env["O2_CASE_ID"] = case_id
     if run_id:
         env["O2_RUN_ID"] = run_id
-    # 一张审核件的几十条规则共用同一批图片：观察并发取，判定顺序不变
-    env.setdefault("O2_OBSERVE_CONCURRENCY", "8")
+    # 一张审核件的几十条规则共用同一批图片：观察并发取，判定顺序不变。
+    # 全量一次跑 60 条规则，单件 8 路、商家端 3 件并跑就是 24 路，网关会限流；
+    # 规则越多单路越收，总并发压在 18 路以内，单件墙钟仍在两分钟左右。
+    env.setdefault("O2_OBSERVE_CONCURRENCY",
+                   "8" if len(tasks) <= 20 else "6")
     # 让引擎把每次识图的用量记进同一本账，才能回答“这次审核花了多少”
     env.setdefault("O2_USAGE_FILE", str(ROOT / "var" / "model_usage.jsonl"))
     env["O2_PLUGIN_ROLE"] = plugin_role
     if plugin_tenant:
         env["O2_PLUGIN_TENANT"] = plugin_tenant
     # 单次识图超时收紧：不能让一条卡住的请求把整单拖到 900s 上限
-    env.setdefault("O2_OBSERVE_TIMEOUT", "60")
+    # 单次识图超时：实测能成功的调用最慢到过 88s，90s 正好贴在天花板上，
+    # 差一点就被判超时、白丢一条规则。放到 120s，代价只是极少数慢调用多等 30s。
+    env.setdefault("O2_OBSERVE_TIMEOUT", "120")
     if fresh:
         # 终审不复用任何旧观察：同一张图也重新识一遍
         env["O2_OBSERVE_CACHE"] = "off"
@@ -1246,8 +1252,11 @@ def run_infer_batch(tasks, workdir, case_id=None, run_id=None, prefix="", cache_
         # 独立观察缓存：二次意见不许复用第一轮的观察结果
         env["O2_OBSERVE_CACHE"] = str(cache_dir)
     started = time.time()
+    # 全量 45 条规则在 4 路并发下可能跑到十几分钟：子进程超时按规则条数放宽，
+    # 别让一条慢规则把已经跑完的整单结果整包丢掉。
+    budget = 900 if len(tasks) <= 20 else 2400
     proc = subprocess.run(cmd, cwd=str(POLICY), capture_output=True, text=True,
-                          timeout=900, env=env)
+                          timeout=budget, env=env)
     elapsed = int((time.time() - started) * 1000)
     if proc.returncode != 0 or not out.is_file():
         raise RuntimeError((proc.stderr or proc.stdout or "infer 失败").strip()[-800:])
@@ -1298,6 +1307,234 @@ def _usage_for(run_id):
             calls += 1
             tokens += int(entry.get("total_tokens") or 0)
     return {"calls": calls, "tokens": tokens}
+
+
+BUDGET_FILE = ROOT / "var" / "token_budget.json"
+PROBE_FILE = ROOT / "var" / "model_probe.json"
+
+
+def _month_usage():
+    """本自然月的真实消耗：同一本用量账里按 ts 前缀累计，token 为 0 的失败调用照记但不算额度。
+    顺手把失败按“状态码 + 错误类型 + 网关回的话”归堆，面板才能回答“为什么失败”。"""
+    month = time.strftime("%Y-%m")
+    calls = failed = tokens = 0
+    groups = {}
+    path = ROOT / "var" / "model_usage.jsonl"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(entry, dict) or str(entry.get("ts") or "")[:7] != month:
+                continue
+            calls += 1
+            tokens += int(entry.get("total_tokens") or 0)
+            if entry.get("ok"):
+                continue
+            failed += 1
+            status = entry.get("status")
+            reason = str(entry.get("error") or "")
+            detail = " ".join(str(entry.get("error_detail") or "").split())[:120]
+            key = (str(status or ""), reason, detail)
+            row = groups.get(key)
+            if row is None:
+                row = groups[key] = {"status": status, "error": reason, "detail": detail,
+                                     "count": 0, "models": [], "last": ""}
+            row["count"] += 1
+            model = entry.get("model")
+            if model and model not in row["models"] and len(row["models"]) < 3:
+                row["models"].append(model)
+            ts = str(entry.get("ts") or "")
+            if ts > row["last"]:
+                row["last"] = ts
+    top = sorted(groups.values(), key=lambda g: -g["count"])[:6]
+    return {"month": month, "tokens": tokens, "calls": calls, "failed": failed, "failures": top}
+
+
+def _budget_state(month=None):
+    """额度只在两处来：环境变量 O2_TOKEN_BUDGET，或本地面板里填的 var/token_budget.json。
+    都没有就不算百分比——不编分母。"""
+    tokens, source = 0, None
+    env = (os.environ.get("O2_TOKEN_BUDGET") or "").strip()
+    if env:
+        try:
+            tokens, source = int(float(env)), "env"
+        except ValueError:
+            tokens = 0
+    if tokens <= 0:
+        try:
+            data = json.loads(BUDGET_FILE.read_text(encoding="utf-8"))
+            n = int(data.get("tokens") or 0)
+            if n > 0:
+                tokens, source = n, "file"
+        except (OSError, ValueError, TypeError):
+            pass
+    used = month or _month_usage()
+    pct = round(used["tokens"] / tokens * 100, 1) if tokens else None
+    return {"tokens": tokens, "source": source, "used": used["tokens"], "month": used["month"],
+            "calls": used["calls"], "failed": used["failed"], "pct": pct,
+            "remaining": max(0, tokens - used["tokens"]) if tokens else None}
+
+
+def _set_budget(tokens):
+    try:
+        n = int(float(tokens or 0))
+    except (TypeError, ValueError):
+        raise ValueError("额度要填数字（tokens / 月）")
+    if n <= 0:
+        try:
+            BUDGET_FILE.unlink()
+        except FileNotFoundError:
+            pass
+        return
+    BUDGET_FILE.parent.mkdir(parents=True, exist_ok=True)
+    BUDGET_FILE.write_text(json.dumps({"tokens": n, "updated": time.strftime("%Y-%m-%dT%H:%M:%S")},
+                                      ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _probe_state():
+    try:
+        return json.loads(PROBE_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _probe_save(result):
+    """把最近一次连通性探测落盘，侧栏小标才有真实依据可显示。"""
+    try:
+        result.setdefault("ts", time.strftime("%Y-%m-%dT%H:%M:%S"))
+        PROBE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        PROBE_FILE.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
+REQ_FILE = ROOT / "var" / "review_requests.jsonl"
+_REQ_LOCK = threading.Lock()
+REQ_ASKS = {
+    "wrong": "认为结论判错，请求改判",
+    "scope": "请平台确认规则口径（我补材料也解不开）",
+    "rerun": "材料已补齐 / 已重跑，请复核新结论",
+    "other": "其他情况",
+}
+
+
+def _req_rows():
+    rows = []
+    if not REQ_FILE.is_file():
+        return rows
+    for line in REQ_FILE.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("id"):
+            rows.append(row)
+    return rows
+
+
+def _req_stats(rows=None):
+    rows = _req_rows() if rows is None else rows
+    open_n = sum(1 for r in rows if (r.get("status") or "open") == "open")
+    return {"total": len(rows), "open": open_n, "handled": len(rows) - open_n}
+
+
+def _req_snapshot(case):
+    """件号对应的真实结论快照，平台侧看到的和商家看到的是同一份。"""
+    decl = case.get("declaration") or {}
+    run, fallback = case_store.effective_run(case)
+    verdicts = run.get("verdicts") or {}
+    counts = {"pass": 0, "reject": 0, "ambiguous": 0, "none": 0}
+    rule_key, reason = "", ""
+    for key, val in verdicts.items():
+        val = val or {}
+        label = val.get("label")
+        counts[label if label in counts else "none"] += 1
+        if label in ("reject", "ambiguous") and not rule_key:
+            rule_key, reason = key, str(val.get("reason") or "")[:200]
+    if counts["reject"]:
+        label = "reject"
+    elif counts["ambiguous"]:
+        label = "ambiguous"
+    elif counts["pass"] and not counts["none"]:
+        label = "pass"
+    elif counts["none"]:
+        label = "error"
+    else:
+        label = ""
+    return {
+        "title": " ".join(x for x in [decl.get("category"), decl.get("declared_model")] if x),
+        "owner": case.get("owner") or "",
+        "channel": case_store._case_channel(case),
+        "label": label, "reason": reason,
+        "rule_key": rule_key or next(iter(verdicts.keys()), ""),
+        "counts": counts, "verdicts_total": len(verdicts),
+        "materials": len(case.get("materials") or []),
+        "status": case.get("status") or "",
+        "run_at": str(run.get("at") or case.get("created_at") or ""),
+        "fallback": bool(fallback),
+    }
+
+
+def _req_add(payload):
+    payload = payload or {}
+    case_id = str(payload.get("case_id") or "").strip()
+    if not case_id:
+        raise ValueError("要带件号")
+    try:
+        case = case_store.detail(case_id)
+    except KeyError:
+        raise ValueError("这件不在件库里：" + case_id)
+    note = " ".join(str(payload.get("note") or "").split())[:600]
+    if len(note) < 5:
+        raise ValueError("说明至少一句话（5 个字以上），平台才知道要复核什么")
+    ask = str(payload.get("ask") or "wrong").strip()
+    if ask not in REQ_ASKS:
+        ask = "other"
+    expect = str(payload.get("expect") or "").strip()
+    if expect not in ("", "pass", "reject", "ambiguous"):
+        expect = ""
+    rows = _req_rows()
+    taken = {r["id"] for r in rows}
+    new_id = "Q-" + time.strftime("%Y%m%d") + "-" + uuid.uuid4().hex[:4]
+    while new_id in taken:
+        new_id = "Q-" + time.strftime("%Y%m%d") + "-" + uuid.uuid4().hex[:4]
+    row = {
+        "id": new_id,
+        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "case_id": case_id,
+        "owner": str(payload.get("owner") or case.get("owner") or "")[:40],
+        "ask": ask, "ask_text": REQ_ASKS[ask], "expect": expect,
+        "note": note,
+        "contact": str(payload.get("contact") or "").strip()[:80],
+        "status": "open", "reply": "", "handled_at": "", "handled_by": "",
+        "snapshot": _req_snapshot(case),
+    }
+    with _REQ_LOCK:
+        REQ_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with REQ_FILE.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return row
+
+
+def _req_ack(req_id, payload):
+    payload = payload or {}
+    reply = " ".join(str(payload.get("reply") or "").split())[:400]
+    rows = _req_rows()
+    row = next((r for r in rows if r.get("id") == req_id), None)
+    if row is None:
+        raise KeyError(req_id)
+    row["status"] = "handled"
+    row["reply"] = reply
+    row["handled_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    row["handled_by"] = str(payload.get("by") or "平台运营")[:40]
+    with _REQ_LOCK:
+        REQ_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = REQ_FILE.with_suffix(".jsonl.tmp")
+        tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        os.replace(tmp, REQ_FILE)
+    return row
 
 
 def route_rules(declaration, rule_ids=None, pack_version=None):
@@ -1354,18 +1591,111 @@ def _applies(policy, declaration):
     return "unknown" if unknown else "applicable"
 
 
+def _params_diff(a, b, path=""):
+    """逐键比对两版 policy_params：只回真正变了的叶子，供「新规影响」页展示。"""
+    out = []
+    if isinstance(a, dict) and isinstance(b, dict):
+        for key in sorted(set(a) | set(b)):
+            out += _params_diff(a.get(key), b.get(key), f"{path}.{key}".strip("."))
+    elif isinstance(a, list) and isinstance(b, list):
+        for i in range(max(len(a), len(b))):
+            out += _params_diff(a[i] if i < len(a) else None,
+                                b[i] if i < len(b) else None, f"{path}[{i}]")
+    elif a != b:
+        out.append({"path": path or "params", "from": a, "to": b})
+    return out
+
+
+def _dev_units(rule_id):
+    """公开开发集里这条规则的单元：案例名 + 申报边长 + 参考答案标签。
+
+    版本之间用的是不同样品（同一份材料只落一个版本），所以「会不会翻」
+    只能按同一场景（案例名 + 边长）跨版本对齐，不能按 sample_id 硬配对。
+    """
+    base = ROOT / "O2_AI商品审核官_资料包" / "03_公开开发集"
+    inputs = base / "inputs" / "audit_inputs.jsonl"
+    gold = base / "references" / "audit_gold.jsonl"
+    if not inputs.is_file() or not gold.is_file():
+        return []
+    gold_by = {}
+    for line in gold.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        gold_by[row.get("audit_unit_id")] = row
+    units = []
+    for line in inputs.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if row.get("rule_id") != rule_id:
+            continue
+        ref = gold_by.get(row.get("audit_unit_id")) or {}
+        units.append({"unit_id": row.get("audit_unit_id"), "sample_id": row.get("sample_id"),
+                      "rule_version": str(row.get("rule_version")),
+                      "case_name": ref.get("case_name") or "",
+                      "edge": (row.get("metadata") or {}).get("package_longest_edge_mm"),
+                      "label": ref.get("label")})
+    return units
+
+
+def handle_impact(query):
+    """GET /api/policy/impact：两版规则到底改了什么、哪些件会翻。
+
+    前端「新规影响」页原来拿不到这个接口，只能靠写死的 100 → 80 常量兜底，
+    换一条规则或改一次门槛，页面就跟不上。
+    """
+    rule_id = str(query.get("rule") or "B001")
+    v_from = str(query.get("from") or "3.0")
+    v_to = str(query.get("to") or "3.1")
+    policies = live_policies()
+    key_from, key_to = f"{rule_id}@{v_from}", f"{rule_id}@{v_to}"
+    if key_from not in policies or key_to not in policies:
+        return 404, {"ok": False, "error": f"没有这两个版本：{key_from} / {key_to}"}
+    params_from = (policies[key_from].get("policy_params") or {})
+    params_to = (policies[key_to].get("policy_params") or {})
+    changes = _params_diff(params_from, params_to)
+    # 门槛：取第一条数值变化，且键名像尺寸/阈值的那处
+    threshold = None
+    for change in changes:
+        if not isinstance(change["from"], (int, float)) or not isinstance(change["to"], (int, float)):
+            continue
+        if any(word in change["path"].lower() for word in ("threshold", "size", "longest", "mm", "edge")):
+            threshold = {"from": change["from"], "to": change["to"], "path": change["path"]}
+            break
+    units = _dev_units(rule_id)
+    groups = {}
+    for unit in units:
+        groups.setdefault((unit["case_name"], unit["edge"]), {}).setdefault(
+            unit["rule_version"], []).append(unit)
+    flips = []
+    for (case_name, edge), by_version in groups.items():
+        got_from = by_version.get(v_from) or []
+        got_to = by_version.get(v_to) or []
+        for a in got_from:
+            for b in got_to:
+                if a["label"] and b["label"] and a["label"] != b["label"]:
+                    flips.append({"case_name": case_name, "edge": edge,
+                                  "from_unit": a["unit_id"], "to_unit": b["unit_id"],
+                                  "from_label": a["label"], "to_label": b["label"]})
+    return 200, {
+        "ok": True, "rule_id": rule_id, "from": v_from, "to": v_to,
+        "source": "artifacts/engine/policy.json + 公开开发集参考答案",
+        "changes": changes[:12], "change_count": len(changes),
+        "threshold": threshold,
+        "flips": flips, "flip_count": len(flips),
+        "dev_units": {"from": sum(1 for u in units if u["rule_version"] == v_from),
+                      "to": sum(1 for u in units if u["rule_version"] == v_to)},
+    }
+
+
 def handle_route(body):
     """提交前的规则路由预览：只按申报条件筛规则，不读图、不调模型、不碰参考答案。"""
     declaration = dict(body.get("metadata") or {})
     routed = route_rules(declaration)
     applicable = [r for r in routed if r["state"] == "applicable"]
-    keys = [r["key"] for r in applicable]
-    truncated = False
-    if len(keys) > 12:
-        base = [k for k in keys if k.startswith("B001")]
-        rest = sorted(k for k in keys if not k.startswith("B001"))
-        keys = (base[-1:] if base else []) + rest[:12 - (1 if base else 0)]
-        truncated = True
+    # 预览要跟真正跑的口径一致：未知适用性的规则提交后也会读图判定，不能少报。
+    keys = [r["key"] for r in routed if r["state"] in ("applicable", "unknown")]
     missing = [f for f in ("market", "category", "power_mode", "declared_model", "package_longest_edge_mm")
                if declaration.get(f) in (None, "")]
     return 200, {
@@ -1374,7 +1704,7 @@ def handle_route(body):
         "not_applicable": sum(1 for r in routed if r["state"] == "not_applicable"),
         "unknown": sum(1 for r in routed if r["state"] == "unknown"),
         "planned": keys,
-        "truncated": truncated,
+        "truncated": False,
         "missing": missing,
         "declaration_ready": bool(declaration) and not missing,
     }
@@ -1473,24 +1803,28 @@ def handle_case_audit(body):
     if requested:
         keys = [r["key"] for r in routed]
     else:
-        keys = [r["key"] for r in routed if r["state"] == "applicable"]
+        # 适用性“未知”的规则也要跑：它们看的是申报里没有的场景字段或图上事实
+        # （是否多件装、是否练习装、两面证明），只有先读图，引擎才能定出适用/不适用。
+        # 不跑就一直挂着“未执行”，状态永远是「检查未完成」。
+        keys = [r["key"] for r in routed if r["state"] in ("applicable", "unknown")]
     if not keys:
         return 400, {"ok": False, "error": "没有适用规则：申报条件不全或没有匹配条款",
                      "routes": routed}
-    # 默认只跑“首发包”：B001 + 通用规则前若干条。通用规则对任何商品都 applicable，
-    # 一次把 62 条全跑等于一张图重复识图几十次，钱和时间都不该这么花。
-    # 要全量矩阵显式传 all=true，返回里会标明截断。
-    all_rules = bool(body.get("all"))
+    # 默认跑全部适用规则：只查一部分就下结论，件件都会停在「检查未完成」，
+    # 商家看不出能不能上架，平台也无法据此放行。要省钱省时的快速抽检显式传 quick=true，
+    # 只跑首发包（B001 + 通用包装规则前若干条），返回里标明截断。
+    # all=true 保留兼容：现在它就是默认行为。
+    quick = bool(body.get("quick")) and not bool(body.get("all"))
     coverage = {"applicable": len(keys), "ran": len(keys), "truncated": False,
                 "fresh": bool(body.get("fresh", True) is not False)}
     if pack_version is not None:
         coverage["rule_pack_version"] = pack_version
-    if not requested and not all_rules and len(keys) > 12:
+    if not requested and quick and len(keys) > 12:
         base = [k for k in keys if k.startswith("B001")]
         rest = sorted(k for k in keys if not k.startswith("B001"))
         keys = (base[-1:] if base else []) + rest[:12 - (1 if base else 0)]
         coverage.update({"ran": len(keys), "truncated": True,
-                         "note": "默认只跑首发 12 条（B001 + 通用包装规则），全量请传 all=true"})
+                         "note": "快速抽检：只跑首发 12 条（B001 + 通用包装规则），全量去掉 quick 即可"})
     run_id = "R-" + time.strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:4]
     workdir = case_store.run_dir(case_id, run_id)
     case = case_store.link_assets(case_id, workdir)
@@ -1585,11 +1919,13 @@ def handle_case_audit(body):
         scope = scope or route_rules(case.get("declaration") or {}, pack_version=pack_version)
         routed = list({r["key"]: r for r in [*scope, *routed]}.values())
     applicable = {r["key"] for r in routed if r["state"] == "applicable"}
-    attempted = applicable.intersection(per_rule)
-    coverage.update(applicable=len(applicable), ran=len(attempted),
+    judged = {r["key"] for r in routed if r["state"] in ("applicable", "unknown")}
+    attempted = judged.intersection(per_rule)
+    coverage.update(applicable=len(applicable), conditional=len(judged) - len(applicable),
+                    ran=len(attempted),
                     checked=sum(per_rule[k].get("label") is not None for k in attempted),
                     unknown_rules=sum(r["state"] == "unknown" and r["key"] not in per_rule for r in routed),
-                    truncated=bool(applicable - attempted))
+                    truncated=bool(judged - attempted))
     gaps = [g for g in gaps if isinstance(g, dict)]
     gap_by_rule = gaps
     usage = _usage_for(run_id)
@@ -1652,6 +1988,103 @@ def handle_case_audit(body):
                  "status_view": status_view,
                  "ms": elapsed + self_check["ms"],
                  "observe_mode": MANIFEST.get("observe_mode")}
+
+
+TEST_RUNS = ROOT / "var" / "test-runs"
+
+
+def handle_test_audit(body):
+    """审核测试：同一条判定链路，但不建件、不进件库，跑完把临时目录删掉。"""
+    materials_in = body.get("materials") or []
+    if not materials_in:
+        return 400, {"ok": False, "error": "没有材料"}
+    declaration = body.get("metadata") or body.get("declaration") or {}
+    review_date = body.get("review_date") or time.strftime("%Y-%m-%d")
+    pack_version = body.get("rule_pack_version")
+    if pack_version not in (None, "3.0", "3.1"):
+        return 400, {"ok": False, "error": "规则版本须为 3.0 或 3.1"}
+    try:
+        mats, notes = ingest.expand_materials(materials_in)
+    except ValueError as err:
+        return 400, {"ok": False, "error": str(err)[:200]}
+    test_id = "T-" + time.strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:4]
+    workdir = TEST_RUNS / test_id
+    (workdir / "assets").mkdir(parents=True, exist_ok=True)
+    saved = []
+    try:
+        for i, m in enumerate(mats, 1):
+            raw = base64.b64decode(m.get("bytes") or "")
+            if not raw:
+                return 400, {"ok": False, "error": "材料缺少字节内容"}
+            ext = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}.get(
+                (m.get("media_type") or "image/png").split(";")[0], ".png")
+            mid = m.get("id") or f"m{i}"
+            name = f"{mid}{ext}"
+            (workdir / "assets" / name).write_bytes(raw)
+            saved.append({"material_id": mid, "role": m.get("role") or "package_photos",
+                          "page_index": int(m.get("page_index") or 1),
+                          "media_type": (m.get("media_type") or "image/png").split(";")[0],
+                          "file": f"assets/{name}", "bytes": len(raw)})
+        case = {"case_id": test_id, "declaration": declaration, "review_date": review_date,
+                "materials": saved, "channel": "test", "source": "platform_test",
+                "status": "audited", "latest": {}}
+        routed = route_rules(declaration, None, pack_version)
+        keys = [r["key"] for r in routed if r["state"] in ("applicable", "unknown")]
+        if not keys:
+            return 400, {"ok": False, "error": "没有适用规则：申报条件不全或没有匹配条款",
+                         "routes": routed}
+        coverage = {"applicable": len(keys), "ran": len(keys), "truncated": False, "fresh": True}
+        if pack_version is not None:
+            coverage["rule_pack_version"] = pack_version
+        # 测试默认只跑首发 12 条，快；要全量显式传 all=true
+        quick = bool(body.get("quick", True)) and not bool(body.get("all"))
+        if quick and len(keys) > 12:
+            base = [k for k in keys if k.startswith("B001")]
+            rest = sorted(k for k in keys if not k.startswith("B001"))
+            keys = (base[-1:] if base else []) + rest[:12 - (1 if base else 0)]
+            coverage.update({"ran": len(keys), "truncated": True,
+                             "note": "测试默认只跑首发 12 条（B001 + 通用包装规则）；全量传 all=true"})
+        run_id = "R-" + time.strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:4]
+        materials = _case_materials(case)
+        tasks = [{"audit_unit_id": f"{test_id}-{key}", "sample_id": test_id,
+                  "rule_id": key.split("@")[0], "rule_version": key.split("@")[1],
+                  "review_date": review_date, "metadata": declaration, "materials": materials}
+                 for key in keys]
+        rows, gaps, elapsed = run_infer_batch(tasks, workdir, test_id, run_id,
+                                              plugin_role="platform", fresh=True)
+        per_rule = {f"{r.get('rule_id')}@{r.get('rule_version')}": r for r in rows}
+        applicable = {r["key"] for r in routed if r["state"] == "applicable"}
+        judged = {r["key"] for r in routed if r["state"] in ("applicable", "unknown")}
+        attempted = judged.intersection(per_rule)
+        coverage.update(applicable=len(applicable), conditional=len(judged) - len(applicable),
+                        ran=len(attempted),
+                        checked=sum(per_rule[k].get("label") is not None for k in attempted),
+                        unknown_rules=sum(r["state"] == "unknown" and r["key"] not in per_rule
+                                          for r in routed),
+                        truncated=bool(judged - attempted))
+        gaps = [g for g in gaps if isinstance(g, dict)]
+        pre = _precheck_for(case, workdir, gaps=gaps, rule_keys=keys)
+        matrix = []
+        for key in keys:
+            row = per_rule.get(key) or {}
+            matrix.append({"key": key, "label": row.get("label"),
+                           "applicability": row.get("applicability"),
+                           "reason_code": row.get("reason_code"),
+                           "reason": row.get("reason"),
+                           "evidence_facts": [str(e.get("fact"))[:200] for e in
+                                              (row.get("evidence") or []) if e.get("fact")][:3],
+                           "gap": row.get("gap")})
+        status_view = _status_view(rows, gaps, coverage, pre)
+        return 200, {"ok": True, "test_id": test_id, "persisted": False,
+                     "matrix": matrix, "routed": routed, "coverage": coverage,
+                     "gaps": gaps, "precheck": pre,
+                     "todo": precheck.merge_tasks(pre, gaps),
+                     "status_view": status_view, "ms": elapsed,
+                     "observe_mode": MANIFEST.get("observe_mode"), "ingest": notes}
+    except RuntimeError as err:
+        return 500, {"ok": False, "error": str(err)[:600]}
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
 
 
 sys.path.insert(0, str(ROOT / "policy"))
@@ -2171,6 +2604,27 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True, "case": detail})
             except KeyError as err:
                 return self._send(404, {"ok": False, "error": str(err)[:200]})
+        if path == "/api/review-requests":
+            query = urlparse(self.path).query
+            def _rqq(name):
+                for part in query.split("&"):
+                    if part.startswith(name + "="):
+                        return unquote(part.split("=", 1)[1])
+                return None
+            try:
+                rows = _req_rows()
+                status = _rqq("status")
+                if status in ("open", "handled"):
+                    rows = [r for r in rows if (r.get("status") or "open") == status]
+                cid, own = _rqq("case_id"), _rqq("owner")
+                if cid:
+                    rows = [r for r in rows if r.get("case_id") == cid]
+                if own:
+                    rows = [r for r in rows if r.get("owner") == own]
+                rows.sort(key=lambda r: r.get("at") or "", reverse=True)
+                return self._send(200, {"ok": True, "items": rows, "stats": _req_stats()})
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
         if path == "/api/gaps":
             query = urlparse(self.path).query
             role = "merchant" if "role=merchant" in query else "platform"
@@ -2228,13 +2682,23 @@ class Handler(BaseHTTPRequestHandler):
                 usage = model_settings._policy_module("model_api").usage_summary()
             except Exception as err:
                 usage = {"error": str(err)[:200]}
-            return self._send(200, {"ok": True, "config": model_settings.status(), "usage": usage})
+            month = _month_usage()
+            return self._send(200, {"ok": True, "config": model_settings.status(), "usage": usage,
+                                    "budget": _budget_state(month), "failures": month["failures"],
+                                    "probe": _probe_state()})
         if path == "/api/policy/batches":
             return self._send(200, {"ok": True, "batches": [
                 {"id": k, "label": v["label"],
                  "outputs": (newest_outputs(v["outputs_prefix"]) or {}).name
                  if newest_outputs(v["outputs_prefix"]) else None}
                 for k, v in BATCHES.items()]})
+        if path == "/api/policy/impact":
+            try:
+                query = dict(pair.split("=", 1) for pair in urlparse(self.path).query.split("&") if "=" in pair)
+                code, payload = handle_impact({k: unquote(v) for k, v in query.items()})
+            except Exception as err:
+                code, payload = 500, {"ok": False, "error": str(err)[:300]}
+            return self._send(code, payload)
         return self._static(path)
 
     def do_POST(self):
@@ -2319,13 +2783,26 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as err:
                 return self._send(500, {"ok": False, "error": str(err)[:300]})
         if path == "/api/model/test":
+            profile = body.get("profile") or "vision"
             try:
-                return self._send(200, {"ok": True,
-                                        **model_settings.test(body.get("profile") or "vision")})
+                result = model_settings.test(profile)
             except RuntimeError as err:
+                _probe_save({"ok": False, "profile": profile, "error": str(err)[:300], "kind": "config"})
                 return self._send(400, {"ok": False, "error": str(err)[:300]})
             except Exception as err:
+                _probe_save({"ok": False, "profile": profile,
+                             "error": f"{type(err).__name__} {str(err)[:200]}"})
                 return self._send(502, {"ok": False, "error": f"连接失败：{type(err).__name__} {str(err)[:200]}"})
+            _probe_save({"ok": True, "profile": profile, "model": result.get("model"),
+                         "latency_ms": result.get("latency_ms"), "vision": result.get("vision"),
+                         "usage": result.get("usage")})
+            return self._send(200, {"ok": True, **result})
+        if path == "/api/model/budget":
+            try:
+                _set_budget(body.get("tokens"))
+            except ValueError as err:
+                return self._send(400, {"ok": False, "error": str(err)[:200]})
+            return self._send(200, {"ok": True, "budget": _budget_state()})
         if path == "/api/route":
             try:
                 meta = body.get("metadata") or {}
@@ -2422,6 +2899,12 @@ class Handler(BaseHTTPRequestHandler):
                                         "path": str(path_out.relative_to(ROOT)), "content": content})
             except Exception as err:
                 return self._send(500, {"ok": False, "error": str(err)[:400]})
+        if path == "/api/test/audit":
+            try:
+                code, payload = handle_test_audit(body)
+            except Exception as err:  # noqa: BLE001
+                code, payload = 500, {"ok": False, "error": str(err)[:600]}
+            return self._send(code, payload)
         if path == "/api/cases":
             try:
                 materials, notes = ingest.expand_materials(body.get("materials") or [])
@@ -2429,7 +2912,11 @@ class Handler(BaseHTTPRequestHandler):
                                            materials,
                                            source=body.get("source") or "merchant",
                                            owner=body.get("owner") or "",
-                                           channel=body.get("channel"))
+                                           channel=body.get("channel"),
+                                           shop_id=body.get("shop_id") or "",
+                                           shop_name=body.get("shop_name") or "",
+                                           group_id=body.get("group_id") or "",
+                                           group_name=body.get("group_name") or "")
                 return self._send(200, {"ok": True, "case": case_store.detail(case["case_id"]),
                                         "ingest": notes})
             except ValueError as err:
@@ -2494,6 +2981,23 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as err:
                     code, payload = 500, {"ok": False, "error": str(err)[:600]}
                 return self._send(code, payload)
+        if path == "/api/review-requests":
+            try:
+                row = _req_add(body)
+                return self._send(200, {"ok": True, "item": row, "stats": _req_stats()})
+            except ValueError as err:
+                return self._send(400, {"ok": False, "error": str(err)[:200]})
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
+        req_ack = re.fullmatch(r"/api/review-requests/(Q-[0-9]{8}-[0-9a-f]{4})/ack", path)
+        if req_ack:
+            try:
+                row = _req_ack(req_ack.group(1), body)
+                return self._send(200, {"ok": True, "item": row, "stats": _req_stats()})
+            except KeyError:
+                return self._send(404, {"ok": False, "error": "这条申请不在账上"})
+            except Exception as err:
+                return self._send(500, {"ok": False, "error": str(err)[:400]})
         if path == "/api/precheck":
             try:
                 code, payload = handle_precheck(body)

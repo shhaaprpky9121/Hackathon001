@@ -186,7 +186,7 @@ def _read_material(item, input_dir):
     return data, mime
 
 
-def _write_usage(result, task, started, ok, error=None, model=None):
+def _write_usage(result, task, started, ok, error=None, model=None, status=None, detail=None):
     """一笔识图调用的账：没有这段，用量页就永远只有“测试连通”的流水。"""
     path = os.environ.get("O2_USAGE_FILE")
     if not path:
@@ -211,6 +211,11 @@ def _write_usage(result, task, started, ok, error=None, model=None):
     }
     if error:
         entry["error"] = error
+        # 只记“http_400”看不出是欠费还是图不合规：把状态码和网关回的那段话一起落账
+        if status is not None:
+            entry["status"] = status
+        if detail:
+            entry["error_detail"] = str(detail)[:200]
     try:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with open(path, "a", encoding="utf-8") as handle:
@@ -384,7 +389,10 @@ def observe(task, policy, input_dir, model):
     if fallback and fallback != model:
         models.append(fallback)
     last_error = None
+    stopped = False
     for attempt_model in models:
+        if stopped:
+            break
         body = dict(body_base, model=attempt_model)
         payload = json.dumps(body).encode("utf-8")
         for _ in range(2):  # 解析失败重试一次，降低输出抖动带来的整条 error
@@ -404,16 +412,34 @@ def observe(task, policy, input_dir, model):
             except urllib.error.HTTPError as err:
                 # 4xx 里混着两种：429 是限流，退一下有用；400/401/402/403 是欠费、
                 # 鉴权或参数错，重试与再升一级模型都不会变好，只会让商家白等两轮。
-                _write_usage(None, task, started, False, "http_%s" % err.code, attempt_model)
+                resp_text = ""
+                try:
+                    resp_text = err.read().decode("utf-8", "ignore")[:200]
+                except Exception:  # noqa: BLE001 - 读不到就算了，状态码还在
+                    pass
+                _write_usage(None, task, started, False, "http_%s" % err.code, attempt_model,
+                             status=err.code, detail=resp_text)
                 last_error = ObservationError("observation_gateway_failed")
                 if err.code in (400, 401, 402, 403):
+                    # 欠费、鉴权、余额不足换哪个模型都一样：连 fallback 都别再发，省一次失败请求。
+                    # 参数类 400（图太小、字段不合规）才值得升一级再试一次。
+                    low = resp_text.lower()
+                    if err.code in (401, 402, 403) or any(k in low for k in
+                            ("good standing", "arrearage", "insufficient", "balance", "quota", "欠费")):
+                        stopped = True
                     break
                 time.sleep(2)
                 continue
             except (OSError, ValueError) as err:
                 # 网关偶发 5xx/网络抖动：退一下再试，别把一次抖动直接变成整条 error
-                _write_usage(None, task, started, False, type(err).__name__, attempt_model)
+                _write_usage(None, task, started, False, type(err).__name__, attempt_model,
+                             detail=str(err)[:200])
                 last_error = ObservationError("observation_gateway_failed")
+                if isinstance(err, TimeoutError) or "timed out" in str(err):
+                    # 已经等满超时上限：再重试、再升一级更慢的模型，只会让这条规则
+                    # 多烧一次请求和 60s，网关后台也多一条失败——直接收工。
+                    stopped = True
+                    break
                 time.sleep(2)
                 continue
             try:
