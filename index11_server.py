@@ -1300,15 +1300,20 @@ def _usage_for(run_id):
     return {"calls": calls, "tokens": tokens}
 
 
-def route_rules(declaration, rule_ids=None):
-    """商家不选规则：按申报条件把 62 版筛成“适用/不适用/条件未知”。"""
-    selected = None
-    if rule_ids:
-        # 既接受 "B001@3.0" 精确版本，也接受 "B001" 表示该规则的全部版本
-        live = live_policies()
-        selected = {k for k in live if k in rule_ids or k.split("@")[0] in rule_ids}
+def route_rules(declaration, rule_ids=None, pack_version=None):
+    """按申报条件路由，可选商家版正式规则包。"""
     active = _active_versions()
     policies = live_policies()
+    if pack_version is not None:
+        # 版本按钮切换 B001；60 条正式进阶规则共用，额外导入的规则由平台管理。
+        active["B001"] = pack_version
+        policies = {key: policy for key, policy in policies.items()
+                    if key.split("@", 1)[0] in active
+                    and (not key.startswith("B001@") or key == f"B001@{pack_version}")}
+    selected = None
+    if rule_ids:
+        # 既接受 "B001@3.0" 精确版本，也接受 "B001" 表示可用版本。
+        selected = {key for key in policies if key in rule_ids or key.split("@", 1)[0] in rule_ids}
     rows = []
     for key, policy in sorted(policies.items()):
         if selected is not None and key not in selected:
@@ -1454,8 +1459,17 @@ def handle_case_audit(body):
         case, home = case_store.load(case_id)
     except KeyError:
         return 404, {"ok": False, "error": f"没有该审核件：{case_id}"}
+    plugin_role = "merchant" if case.get("channel") == "merchant" else "platform"
+    try:
+        switches = plugin_switches({**body, "plugin_role": plugin_role}) if "plugins" in body else {}
+    except ValueError as err:
+        return 400, {"ok": False, "error": str(err)}
     requested = body.get("rule_ids")
-    routed = route_rules(case.get("declaration") or {}, requested)
+    previous_coverage = (case.get("latest") or {}).get("coverage") or {}
+    pack_version = body.get("rule_pack_version", previous_coverage.get("rule_pack_version"))
+    if pack_version not in (None, "3.0", "3.1"):
+        return 400, {"ok": False, "error": "规则版本须为 3.0 或 3.1"}
+    routed = route_rules(case.get("declaration") or {}, requested, pack_version)
     if requested:
         keys = [r["key"] for r in routed]
     else:
@@ -1469,6 +1483,8 @@ def handle_case_audit(body):
     all_rules = bool(body.get("all"))
     coverage = {"applicable": len(keys), "ran": len(keys), "truncated": False,
                 "fresh": bool(body.get("fresh", True) is not False)}
+    if pack_version is not None:
+        coverage["rule_pack_version"] = pack_version
     if not requested and not all_rules and len(keys) > 12:
         base = [k for k in keys if k.startswith("B001")]
         rest = sorted(k for k in keys if not k.startswith("B001"))
@@ -1490,9 +1506,7 @@ def handle_case_audit(body):
     started = time.time()
     fresh = body.get("fresh", True) is not False
     rows, gaps, elapsed = run_infer_batch(
-        tasks, workdir, case_id, run_id,
-        plugin_role="merchant" if case.get("channel") == "merchant" else "platform",
-        fresh=fresh)
+        tasks, workdir, case_id, run_id, plugin_role=plugin_role, fresh=fresh)
     per_rule = {}
     for row in rows:
         key = f"{row.get('rule_id')}@{row.get('rule_version')}"
@@ -1568,7 +1582,7 @@ def handle_case_audit(body):
         coverage.update({"merged": True, "rerun": rerun_count})
     if requested:
         scope = ((case.get("latest") or {}).get("routed") if coverage.get("merged") else None)
-        scope = scope or route_rules(case.get("declaration") or {})
+        scope = scope or route_rules(case.get("declaration") or {}, pack_version=pack_version)
         routed = list({r["key"]: r for r in [*scope, *routed]}.values())
     applicable = {r["key"] for r in routed if r["state"] == "applicable"}
     attempted = applicable.intersection(per_rule)
@@ -1580,6 +1594,19 @@ def handle_case_audit(body):
     gap_by_rule = gaps
     usage = _usage_for(run_id)
     pre = _precheck_for(case, workdir, gaps=gap_by_rule, rule_keys=keys)
+    evidence_check = None
+    if "o2.evidence" in switches:
+        if switches["o2.evidence"]:
+            tasks_by_id = {task["audit_unit_id"]: task for task in tasks}
+            completed = [row for row in rows if row.get("execution_status") == "completed"
+                         and row.get("audit_unit_id") in tasks_by_id]
+            if completed:
+                evidence_check, _ = run_evidence_check(
+                    [tasks_by_id[row["audit_unit_id"]] for row in completed], completed, workdir)
+            else:
+                evidence_check = {"invocations": 0, "status": "audit_failed"}
+        else:
+            evidence_check = {"invocations": 0, "status": "disabled"}
     # 落盘的预测要与矩阵里看到的同一条：降级过的行也要写进 prediction.jsonl
     merged_rows = [per_rule.get(f"{r.get('rule_id')}@{r.get('rule_version')}", r) for r in rows]
     case = case_store.add_run(case_id, run_id, merged_rows, per_rule, gap_by_rule,
@@ -1603,6 +1630,7 @@ def handle_case_audit(body):
                        # 前三条证据原文给页面直接用，省得为了看依据再拉一遍详情
                        "evidence_facts": [str(e.get("fact"))[:200] for e in
                                           (row.get("evidence") or []) if e.get("fact")][:3],
+                       "evidence_items": row.get("evidence") or [],
                        "self_check": row.get("self_check"),
                        "gap": row.get("gap")})
     shot_cards = shot_guide.cards({"gaps": gap_by_rule})
@@ -1616,6 +1644,7 @@ def handle_case_audit(body):
     return 200, {"ok": True, "case_id": case_id, "run_id": run_id,
                  "status": case.get("status"), "matrix": matrix, "routed": routed,
                  "coverage": coverage, "self_check": self_check,
+                 "evidence_check": evidence_check,
                  "gaps": gap_by_rule, "usage": usage, "precheck": pre,
                  "tasks": pre.get("tasks") or [],
                  "todo": precheck.merge_tasks(pre, gap_by_rule),
@@ -1632,34 +1661,40 @@ except Exception as _error:  # 引擎缺了就走子进程兜底，不阻塞服�
     infer_mod = None
     sys.stderr.write("批量审核不可用：%s\n" % _error)
 
-def check_evidence(task, row, workdir):
-    """在独立进程中对当前规则的预测执行已注册的证据插件。"""
+def run_evidence_check(tasks, rows, workdir):
+    """一次核验同一审核件本轮完成的预测，共用原图 OCR。"""
     try:
         evaluator = load_evaluators()["plugins"].get("o2.evidence")
         if not evaluator:
-            return {"ok": False, "invocations": 0, "error": "证据依据插件不可用"}
-        key = f"{task['rule_id']}@{task['rule_version']}"
+            return {"ok": False, "invocations": 0, "error": "证据依据插件不可用"}, []
+        policies = live_policies()
+        keys = {f"{task['rule_id']}@{task['rule_version']}" for task in tasks}
         context = {"schema_version": "1.3.1", "purpose": "single_audit",
                    "assets_root": str(workdir),
                    "ocr": os.environ.get("O2_EVIDENCE_OCR", "auto"),
                    "ocr_lang": os.environ.get("O2_EVIDENCE_OCR_LANG", "eng"),
-                   "rule_policies": {key: live_policies()[key]}}
-        report, meta = run_plugin(evaluator["entry"], [task], [row], [], context,
+                   "rule_policies": {key: policies[key] for key in keys if key in policies}}
+        report, meta = run_plugin(evaluator["entry"], tasks, rows, [], context,
                                   timeout=evaluator["timeout"], plugin_dir=evaluator["dir"],
                                   manifest=evaluator["manifest"])
     except Exception as error:  # 核验失败不影响审核结论
-        return {"ok": False, "error": str(error)}
+        return {"ok": False, "invocations": 0, "error": str(error)}, []
     if meta.get("error_code"):
         detail = (report.get("errors") or [{}])[0]
         return {"ok": False, "invocations": meta["invocations"],
-                "error": detail.get("detail") or meta["error_code"]}
-    metrics = report["metrics"]
-    unit = next(iter(report["diagnostics"]), {})
+                "error": detail.get("detail") or meta["error_code"]}, []
     return {"ok": True, "invocations": meta["invocations"], "ms": meta["duration_ms"],
-            **metrics, "verified_facts": unit.get("verified_facts", []),
+            **report["metrics"], "warnings": [error["code"] for error in report["errors"]]}, report["diagnostics"]
+
+
+def check_evidence(task, row, workdir):
+    summary, units = run_evidence_check([task], [row], workdir)
+    if not summary["ok"]:
+        return summary
+    unit = next(iter(units), {})
+    return {**summary, "verified_facts": unit.get("verified_facts", []),
             "rule_checks": unit.get("rule_checks", []),
-            "issues": unit.get("issues", [])[:8],
-            "warnings": [error["code"] for error in report["errors"]]}
+            "issues": unit.get("issues", [])[:8]}
 
 
 PUSH_FILE = ROOT / "push.local.json"
@@ -2294,7 +2329,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/route":
             try:
                 meta = body.get("metadata") or {}
-                routed = route_rules(meta)
+                pack_version = body.get("rule_pack_version")
+                if pack_version not in (None, "3.0", "3.1"):
+                    return self._send(400, {"ok": False, "error": "规则版本须为 3.0 或 3.1"})
+                routed = route_rules(meta, pack_version=pack_version)
                 applicable = [r["key"] for r in routed if r["state"] == "applicable"]
                 missing = [k for k in ("market", "category", "power_mode", "declared_model")
                            if not meta.get(k)]
@@ -2309,6 +2347,7 @@ class Handler(BaseHTTPRequestHandler):
                     "ok": True,
                     "declaration_ready": not missing,
                     "missing": missing,
+                    "total_rules": len(routed),
                     "applicable": len(applicable),
                     "not_applicable": sum(1 for r in routed if r["state"] == "not_applicable"),
                     "unknown": sum(1 for r in routed if r["state"] == "unknown"),

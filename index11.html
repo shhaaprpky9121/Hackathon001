@@ -416,7 +416,7 @@ button.lg:hover{background:#4338ca;border-color:#4338ca}
 input[type=text],input[type=date],input[type=number],select,textarea{height:38px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe;font-size:13.5px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.12);background:#fff}
 input::placeholder{color:#b3b9c6}
-select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%238a90a0' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 12px;padding-right:32px}
+select,select.rvsel:focus{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%238a90a0' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 12px;padding-right:32px}
 
 table{font-size:13px}
 th{padding:11px 12px;background:#f8f9fc;border-bottom:1px solid var(--line);font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--muted2);text-transform:none}
@@ -1147,12 +1147,6 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
           <div class="sub" id="d-sub">选择规则版本，提交申报和材料，查看审核结论与证据。</div>
           <div id="d-service" class="note" role="status"></div>
         </div>
-        <div class="rv-mini" id="rv-wrap">
-          <select id="rv-sel" class="rvsel" aria-label="选择规则版本">
-            <option value="3.0">规则版本 3.0</option>
-            <option value="3.1">规则版本 3.1</option>
-          </select>
-        </div>
       </div>
 
       <div id="d-retry" class="hide"></div>
@@ -1251,22 +1245,32 @@ body[data-role="platform"] aside .brand b{background:linear-gradient(118deg,#0b8
 
           <div class="card" id="card-plugins">
             <div class="card-hd"><span class="ttl">本次启用插件</span><span class="note" id="sess-note">不勾 = 本次不参与</span></div>
-            <div class="row" style="gap:18px;flex-wrap:wrap;margin:2px 0 10px">
-              <div class="row" style="gap:8px">
-                <button type="button" class="sw" id="sw-evidence" style="padding:0" role="switch" aria-checked="false" aria-label="证据依据插件" disabled><i aria-hidden="true"></i></button>
-                <b style="font-size:13px">证据依据</b><span class="note">给依据与证据</span>
+            <div class="desk-plugin-controls" id="desk-plugin-controls">
+              <div class="desk-plugin-option">
+                <button type="button" class="desk-plugin-toggle" id="sw-evidence" role="switch" aria-checked="false" aria-label="证据依据插件" disabled>
+                  <span class="sw" aria-hidden="true"></span>证据依据
+                </button>
+                <span class="note">给依据与证据</span>
               </div>
-              <div class="row" style="gap:8px">
-                <button type="button" class="sw" id="sw-quality" style="padding:0" role="switch" aria-checked="false" aria-label="结论质量插件" disabled><i aria-hidden="true"></i></button>
-                <b style="font-size:13px">结论质量</b><span class="note">出 A / M / U / Q</span>
+              <div class="desk-plugin-option">
+                <button type="button" class="desk-plugin-toggle" id="sw-quality" role="switch" aria-checked="false" aria-label="结论质量插件" disabled>
+                  <span class="sw" aria-hidden="true"></span>结论质量
+                </button>
+                <span class="note">出 A / M / U / Q</span>
               </div>
             </div>
-            <div class="row" style="gap:10px;margin-top:2px;align-items:center">
+            <div class="row" id="desk-plugin-actions" style="gap:10px;margin-top:2px;align-items:center">
               <span class="note" style="flex:1" data-keep="1">按勾选计分</span>
               <button class="sm" id="d-plugin-up">＋ 上传插件</button>
             </div>
           </div>
 
+          <div class="desk-review-options hide" id="desk-review-options" role="group" aria-label="本次审核选项">
+            <select id="rv-sel" class="rvsel" aria-label="规则版本">
+              <option value="3.0">规则版本 3.0</option>
+              <option value="3.1">规则版本 3.1</option>
+            </select>
+          </div>
           <div class="run-row">
             <button class="primary lg" id="d-run">开始审核</button>
             <span id="d-run-stage" class="note" style="margin-left:12px"></span>
@@ -1888,12 +1892,20 @@ body[data-role="merchant"]{
   --vz-pass:#1f8a5c; --vz-rej:#c2453d; --vz-amb:#a9762a;
 }
 
-/* 提交页规则版本切换（独立类名，不复用 .seg） */
+/* 提交页审核选项 */
 .desk-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .desk-hd-l{min-width:0;flex:1}
-.rv-mini{flex:0 0 auto;padding-top:4px}
-.rvsel{width:auto;min-width:0;padding:5px 8px;border:1px solid var(--line2);border-radius:6px;
-       background:#fff;color:var(--ink);font-size:12.5px;line-height:1.4;font-family:inherit;cursor:pointer}
+.desk-review-options,.desk-plugin-controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}
+.desk-review-options{margin:0 0 12px}
+#card-plugins .desk-plugin-controls{margin:2px 0 10px}
+.desk-plugin-option{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px}
+.desk-review-options .desk-plugin-option .note{display:none}
+.desk-plugin-toggle{display:inline-flex;align-items:center;gap:8px;height:auto;padding:0;border:0;background:transparent;font-weight:600}
+.desk-review-options :is(.desk-plugin-toggle,.rvsel){height:38px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background-color:var(--paper)}
+.desk-review-options :is(.desk-plugin-toggle,.rvsel):hover:not(:disabled){border-color:var(--accent)}
+.desk-review-options .desk-plugin-toggle[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.desk-plugin-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.desk-review-options .rvsel{width:auto;min-width:0;padding-right:32px;color:var(--ink);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
 </style>
       <div class="row" id="diff-pick" style="gap:8px;margin:0 0 8px;align-items:center">
         <span class="note">选版本对比</span>
@@ -2719,7 +2731,7 @@ function go(v){
     $("#d-sub").textContent = ROLE === "merchant"
       ? "传实拍图和型号，自动出判定矩阵与待补清单。"
       : "选规则、交材料，看结论与证据。";
-    // 商家侧收起来：不暴露“选规则 / 加载产物 / 手工录事实 / 插件开关”这些内部旋钮
+    // 商家按申报自动选规则，仅保留规则版本与本次插件开关。
     const m = ROLE === "merchant";
     $("#card-rule").classList.toggle("hide", m);
 
@@ -4361,7 +4373,7 @@ function refreshRoute(){
       package_longest_edge_mm: num("f-edge")
     };
     try {
-      const r = await postJSON("/api/route", {metadata: meta});
+      const r = await postJSON("/api/route", {metadata: meta, rule_pack_version: DESK_VER});
       if (seq !== ROUTE_SEQ) return;
       if (!r || r.ok === false) throw new Error((r && r.error) || "路由没返回");
       if (!r.declaration_ready) {
@@ -4456,24 +4468,14 @@ function setDeskVersion(v){
   localStorage.setItem(RV_KEY, DESK_VER);
   renderRuleVersion();
   if (typeof updateDeclSummary === "function") updateDeclSummary();
+  refreshRoute();
 }
 
-/* 提交时按所选版本：活动版就交给服务端路由；选了另一版就显式指定 B001 的版本 */
-async function buildAuditBody(declaration){
-  try {
-    const rr = await postJSON("/api/route", {metadata: declaration});
-    const planned = (rr && rr.planned) || [];
-    if (!planned.length) return {};
-    const b = planned.find(k => String(k).startsWith("B001@"));
-    const active = b ? String(b).split("@")[1] : "3.0";
-    if (active === DESK_VER) return {};
-    return {rule_ids: planned.map(k => String(k).startsWith("B001@") ? "B001@" + DESK_VER : k)};
-  } catch (e) {
-    return {};
-  }
+function merchantAuditPlugins(){
+  return {plugins: {"o2.evidence": marketOn("o2.evidence")}};
 }
 
-/* 商家侧：不选规则、不选版本，提交即路由；平台侧仍可指定规则单跑 */
+/* 商家侧按申报条件路由；平台侧可指定规则单跑 */
 async function submitAuto(){
   const button = $("#d-run");
   if (button.disabled) return;
@@ -4518,7 +4520,7 @@ async function submitAuto(){
     if (isRefill) {
       caseId = RETRY.caseId;
       const refillRules = (RETRY.ruleIds || []).filter(Boolean);
-      const refillBody = {materials};
+      const refillBody = {materials, ...merchantAuditPlugins()};
       if (refillRules.length) { refillBody.rule_ids = refillRules; refillBody.merge = true; }
       data = await postJSON("/api/cases/" + encodeURIComponent(caseId) + "/audit", refillBody);
       if (DS.revision !== revision) return;
@@ -4529,7 +4531,7 @@ async function submitAuto(){
         owner: MERCHANT_ID, channel: "merchant", source: "merchant"});
       caseId = created.case.case_id;
       if (DS.revision !== revision) return;
-      const auditBody = await buildAuditBody(declaration);
+      const auditBody = {rule_pack_version: DESK_VER, ...merchantAuditPlugins()};
       data = await postJSON("/api/cases/" + encodeURIComponent(caseId) + "/audit", auditBody);
       if (DS.revision !== revision) return;
       caseInfo = created.case;
@@ -4544,7 +4546,7 @@ async function submitAuto(){
   } catch (e) {
     $("#d-result").innerHTML = '<div class="res-empty">提交没跑通<br>' + esc(e.message) + "</div>";
   } finally {
-    button.disabled = false; button.textContent = "开始审核";
+    button.disabled = false; button.textContent = "提交审核";
     if (stage) stage.textContent = "";
   }
 }
@@ -4738,7 +4740,8 @@ async function retryOriginal(caseId, button){
   if (button) { button.disabled = true; button.textContent = "重试中…"; }
   try {
     // 只重跑这一件已有的材料与申报，不打开补材料流程、不追加任何文件
-    const data = await postJSON("/api/cases/" + encodeURIComponent(caseId) + "/audit", {});
+    const data = await postJSON("/api/cases/" + encodeURIComponent(caseId) + "/audit",
+      ROLE === "merchant" ? merchantAuditPlugins() : {});
     toast("原件重试完成：" + (data.matrix || []).length + " 条 · 件号与材料沿用");
     if (typeof openCase === "function") await openCase(caseId);
   } catch (e) {
@@ -4843,7 +4846,8 @@ async function nextShotUpload(caseId, cardId, input){
       bytes: await fileBytes(file)
     }];
     const d = await postJSON(`/api/cases/${encodeURIComponent(caseId)}/rerun`, {
-      materials, rule_ids: [card.rule_key], merge: true, fresh: true
+      materials, rule_ids: [card.rule_key], merge: true, fresh: true,
+      ...(ROLE === "merchant" ? merchantAuditPlugins() : {})
     });
     const detail = await (await fetch("/api/cases/" + encodeURIComponent(caseId))).json();
     const got = (d.matrix || []).find(m => m.key === card.rule_key) || {};
@@ -4859,7 +4863,8 @@ async function nextShotRerun(caseId, ruleKey, cardId, button){
   if (button) { button.disabled = true; button.textContent = "重跑中…"; }
   try {
     const d = await postJSON(`/api/cases/${encodeURIComponent(caseId)}/rerun`, {
-      rule_ids: [ruleKey], merge: true, fresh: true
+      rule_ids: [ruleKey], merge: true, fresh: true,
+      ...(ROLE === "merchant" ? merchantAuditPlugins() : {})
     });
     const detail = await (await fetch("/api/cases/" + encodeURIComponent(caseId))).json();
     const got = (d.matrix || []).find(m => m.key === ruleKey) || {};
@@ -4869,6 +4874,14 @@ async function nextShotRerun(caseId, ruleKey, cardId, button){
     if (button) { button.disabled = false; button.textContent = "只重跑这一条"; }
     toast("重跑没跑通：" + e.message);
   }
+}
+
+function refreshMerchantAuditPlugins(data){
+  const host = $("#d-result");
+  if (!host.querySelector(".merchant-audit-result")) return;
+  const evidence = marketOn("o2.evidence");
+  host.querySelectorAll(".merchant-audit-evidence").forEach(el => el.classList.toggle("hide", !evidence));
+  refreshDeskQuality(data);
 }
 
 function renderAutoResult(caseId, data, caseInfo){
@@ -4931,10 +4944,13 @@ function renderAutoResult(caseId, data, caseInfo){
       <td class="mono" style="padding:6px 4px">${esc(m.key)}</td>
       <td style="padding:6px 4px">${m.applicability === "not_applicable" ? '<span class="note">不适用</span>' : (failed ? '<span class="note" style="color:var(--amb)">未能观察</span>' : esc(labelToken(m.label) || "—"))}</td>
       <td class="note" style="padding:6px 4px">${esc((m.reason || "—").slice(0, 140))}
-        ${facts ? '<div style="margin-top:4px;color:var(--muted2)">依据：' + facts + "</div>" : ""}</td>
+        <div class="merchant-audit-evidence">
+          ${m.evidence_items?.length ? caseEvidence(caseId, caseInfo.materials || [], m.evidence_items)
+            : (facts ? '<div style="margin-top:4px;color:var(--muted2)">依据：' + facts + "</div>" : "")}
+        </div></td>
       <td style="padding:6px 4px">${evBadge}${m.gap ? '<span class="ru-pill dup" style="margin-left:4px">缺证据</span>' : (!evBadge ? '<span class="note">—</span>' : "")}</td></tr>`;
   }).join("");
-  $("#d-result").innerHTML = `<div class="card">
+  $("#d-result").innerHTML = `<div class="card merchant-audit-result">
       <div class="card-hd"><span class="ttl">审核结论</span>
         <span class="note">${esc(caseId)} · ${esc(retryOnly ? data.status_view.title : (CASE_STATUS_CN[data.status] || data.status || ""))}</span></div>
       ${renderStatus(data.status_view, caseId, !!nextShot)}
@@ -4962,8 +4978,11 @@ function renderAutoResult(caseId, data, caseInfo){
           const applicable = routed.filter(r => r.state === "applicable");
           return `<div style="margin:10px 0 6px;font-size:12.5px">按申报（${esc(dm)}）路由：<b>${applicable.length}</b> 条适用 · ${na} 条不适用 · ${unk} 条申报不足；本次实跑 ${matrix.length} 条。</div>`
         })()}
-        <div class="note">你这次提交的材料（${(caseInfo.materials || []).length} 张）${roleSummary ? " · 自动归类：" + esc(roleSummary) : ""}：</div>
-        <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 4px">${imgs}</div>
+        <div class="merchant-audit-evidence">
+          <div class="note">你这次提交的材料（${(caseInfo.materials || []).length} 张）${roleSummary ? " · 自动归类：" + esc(roleSummary) : ""}：</div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 4px">${imgs}</div>
+          ${renderEvidenceCheck(data.evidence_check)}
+        </div>
         ${matrix.length > 12 ? `<details class="mx-fold" style="margin-top:10px"><summary>逐条矩阵 ${matrix.length} 条 · 展开</summary>` : ""}
         <table style="width:100%;margin-top:10px;border-collapse:collapse">
           <thead><tr><th align="left">规则</th><th align="left">结论</th><th align="left">理由 / 依据</th><th align="left">缺口</th></tr></thead>
@@ -4977,6 +4996,7 @@ function renderAutoResult(caseId, data, caseInfo){
         <button class="sm" onclick="go('mycases')">我的提交</button>
       </div>
     </div>`;
+  refreshMerchantAuditPlugins(data);
   setDeskFocus(true);
   CASE_DB = null;
 }
@@ -5238,9 +5258,9 @@ function nextAction(result){
 }
 const deskQualityReports = new WeakMap();
 function refreshDeskQuality(result){
-  const host = $("#d-result"), verdict = host.querySelector(".verdict");
+  const host = $("#d-result"), verdict = host.querySelector(".verdict, .merchant-audit-result .status-hero");
   const existing = host.querySelector(".desk-quality-summary");
-  if (!verdict || ROLE !== "platform" || !MARKET || !marketOn("o2.quality")) {
+  if (!verdict || !MARKET || !marketOn("o2.quality")) {
     existing?.remove();
     return;
   }
@@ -5675,11 +5695,14 @@ function applyRoleCopy(){
   const m = ROLE === "merchant";
   // 平台专属元素：商家侧一律隐藏（导入规则、演练、模型密钥等）
   document.querySelectorAll(".only-platform").forEach(el => el.classList.toggle("hide", m));
-  // 规则版本卡只给商家侧（平台侧用自己那张「规则版本」卡）
-  const rvCard = $("#rv-wrap");
-  if (rvCard) {
-    rvCard.classList.toggle("hide", !m);
-    if (m) setTimeout(renderRuleVersion, 0);
+  const options = $("#desk-review-options");
+  const plugins = $("#desk-plugin-controls");
+  options.classList.toggle("hide", !m);
+  if (m) {
+    options.append(plugins);
+    renderRuleVersion();
+  } else {
+    $("#desk-plugin-actions").before(plugins);
   }
   const empty = $("#d-result .res-empty");
   if (empty && !empty.dataset.live) {
@@ -6138,7 +6161,8 @@ async function runMBNew(files, hostSel){
         owner: MERCHANT_ID, channel:"merchant", source:"merchant"});
       rows[i].caseId = created.case.case_id;
       rows[i].why = "判定中…"; mbNewRows(rows, hostSel);
-      const d = await postJSON("/api/cases/" + encodeURIComponent(rows[i].caseId) + "/audit", {});
+      const d = await postJSON("/api/cases/" + encodeURIComponent(rows[i].caseId) + "/audit",
+        ROLE === "merchant" ? {rule_pack_version: DESK_VER, ...merchantAuditPlugins()} : {});
       const v = mbOverall(d);
       rows[i].st = v.st; rows[i].why = v.why; rows[i].ms = d.ms;
     } catch (e) {
@@ -7858,20 +7882,23 @@ async function clearUsage(){
 }
 
 function refreshAuditAfterToggle(pid){
-  if (pid === "o2.evidence" && DS.lastResult && DS.lastCtx) {
+  if (ROLE === "merchant" && window.__RES?.data && ["o2.evidence", "o2.quality"].includes(pid)) {
+    refreshMerchantAuditPlugins(window.__RES.data);
+  }
+  if (ROLE === "platform" && pid === "o2.evidence" && DS.lastResult && DS.lastCtx) {
     renderDeskResult(DS.lastResult, DS.lastCtx.artifact, DS.lastCtx.photos, DS.lastCtx.manual);
     decorateCaseStrip(DS.lastResult.case_id);
   }
   if (pid === "o2.quality") {
     renderQualityControls();
-    if (DS.lastResult) refreshDeskQuality(DS.lastResult);
+    if (ROLE === "platform" && DS.lastResult) refreshDeskQuality(DS.lastResult);
   }
 }
 function renderDeskSwitches(){
   for (const [selector, pid] of Object.entries(AUDIT_PLUGINS)) {
     const button = $(selector);
     const on = !!MARKET && marketOn(pid);
-    button.classList.toggle("on", on);
+    button.querySelector(".sw").classList.toggle("on", on);
     button.setAttribute("aria-checked", String(on));
     button.disabled = !MARKET || pluginChangePending;
     button.onclick = async () => {
